@@ -25,8 +25,8 @@ Curated technical references actively used or directly relevant to Minotaur Ches
 ## 2. Permissive Engines & HCE Research References
 
 ### Permissive Deep NNUE Engines (Browser UCI WASM Candidates)
-- **`Arasan v25+` (`jdart1/arasan-chess`, C++, MIT, ~3400+ Elo):** Target default MIT browser UCI engine alongside `Maia-2` (also shares clean provenance symmetry with our `Arasan v22.3.0` classical HCE core).
-- **`Caissa` (`Witek902/Caissa`, C++, MIT)** and **`Viridithas` (`cosmobobak/viridithas`, Rust, MIT):** Strong (~3400–3600+ Elo) clean-room MIT NNUE fallback candidates for single-threaded WASM compilation.
+- **`Caissa 2.0` (`Witek902/Caissa` + `Witek902/Caissa-Nets`, C++, MIT, ~3600+ Elo, `MultiPV` + `UCI_ShowWDL`):** Pre-configured default MIT browser UCI engine in `web/`, compiled as a single-file UCI-over-WASI `.wasm` (`ratchet-chess/wasi-adapted`, MIT) hosted on Hugging Face (`sac-winged-bat/caissa-wasi-adapted`) and executed via Minotaur's MIT UCI-over-WASI Web Worker adapter (`web/src/engines/uciWasiHost.ts` + `uciWasiWorker.ts`, protocol adapted from `ratchet-chess/uci-over-wasi`, MIT; no COOP/COEP required).
+- **`Arasan v26+` (`jdart1/arasan-chess`, C++, MIT, ~3400+ Elo)** and **`Viridithas` (`cosmobobak/viridithas`, Rust, MIT, ~3600+ Elo):** Alternative permissive MIT NNUE engines compatible with custom runtime UCI URLs.
 - **`Stockfish` (GPL-3.0):** Used **strictly** as an optional external local binary in gitignored `data/` over UCI subprocess for ad hoc offline benchmarking (`tools/eval_hce_vs_stockfish.py`) — **never** linked or bundled in distributed code or public browser defaults.
 
 ### Alternative Clean-Room Classical HCE References (Back-Pocket / Research)

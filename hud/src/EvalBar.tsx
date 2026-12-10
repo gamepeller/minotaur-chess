@@ -223,7 +223,7 @@ export function UciEngineNotice({
           <p className="mt-0.5 break-words leading-relaxed text-neutral-300/90">
             {isError
               ? (uciError ?? 'Check the configured engine URL and try again.')
-              : 'Load Stockfish / UCI to drive the live evaluation bar.'}
+              : 'Load a browser UCI engine to drive the live evaluation bar.'}
           </p>
         </div>
       </div>

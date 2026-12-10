@@ -55,7 +55,7 @@ Building frontend power and Ariadne synthesis **before** freezing `telemetry` `1
 - [ ] **PGN / FEN / Move-Tree Navigation & Ply Scrubber:** Load FEN or PGN, step through full move history and variations, and scrub plies with live **Ply-Scrubbing X-Ray** watching holes, pins, and tethers bloom/snap in real time.
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
 - [ ] **HUD Layer Studio:** Panel/preset switcher to toggle individual layers, presets, piece sets, and board colors cleanly.
-- [ ] **Unified Permissive Engine Defaults (`Arasan + Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable, pair the pre-configured MIT `Maia-2` ONNX default with a single-threaded Emscripten WASM build of **Arasan (MIT)** (or MIT fallback) across both the public repo and the sandbox mirror.
+- [ ] **Unified Permissive Engine Defaults (`Arasan v26+` WASI Pipeline + `Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable; `web/` and the sandbox mirror now ship with MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) + MIT `Maia-2` pre-configured out of the box, with a queued CI build & hosting pipeline for up-to-date single-file `Arasan v26+` WASI to consolidate the runtime engine stack.
 - [ ] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via [ADR-0002](adr/0002-sandbox-mirror-valve.md).
 
 ---

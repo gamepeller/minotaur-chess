@@ -1,6 +1,12 @@
 // BOUNDARY: Thin generic UCI Web Worker transport (do not add C2/C3 domain logic or engine-specific hacks here).
 // If deep-engine features or backend integration are needed, file an issue in issues/ instead.
 import { fetchCachedText } from './assetCache';
+import type {
+  WasiExecutionMode,
+  WasiWorkerErrorMessage,
+  WasiWorkerInitMessage,
+  WasiWorkerLoadedMessage,
+} from './uciWasiWorker';
 
 export type UciScoreBound = 'lowerbound' | 'upperbound';
 
@@ -40,15 +46,53 @@ export interface UciSearchResult {
 
 export interface UciWorkerLike {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror?: ((event: ErrorEvent) => void) | null;
   postMessage: (message: unknown) => void;
   terminate: () => void;
 }
 
 export interface UciWorkerClientOptions {
-  /** Optional worker factory for testing or custom transports. */
+  /** Optional classic JS worker factory for testing or custom transports. */
   workerFactory?: (url: string) => UciWorkerLike;
+  /** Optional standalone UCI-over-WASI worker factory for testing or custom transports. */
+  wasiWorkerFactory?: () => UciWorkerLike;
   /** Max time to wait for an in-flight search's `bestmove` after sending `stop` (default: 5000ms). */
   stopDrainTimeoutMs?: number;
+}
+
+export function isStandaloneWasiUciUrl(url: string): boolean {
+  const clean = url.trim().split(/[?#]/, 1)[0] ?? '';
+  return /\.wasm$/i.test(clean);
+}
+
+export function resolveAbsoluteAssetUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (typeof globalThis.location === 'undefined') return trimmed;
+  try {
+    return new URL(trimmed, globalThis.location.href).href;
+  } catch {
+    return trimmed;
+  }
+}
+
+function isWasiLoadedMessage(data: unknown): data is WasiWorkerLoadedMessage {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    '__minotaurWasiLoaded' in data &&
+    (data as Record<string, unknown>).__minotaurWasiLoaded === true
+  );
+}
+
+function isWasiErrorMessage(data: unknown): data is WasiWorkerErrorMessage {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    '__minotaurWasiError' in data &&
+    (data as Record<string, unknown>).__minotaurWasiError === true &&
+    typeof (data as Record<string, unknown>).error === 'string'
+  );
 }
 
 export function inferCompanionWasmUrl(jsUrl: string, explicitWasmUrl?: string): string {
@@ -163,20 +207,26 @@ export class UciWorkerClient {
   private blobUrl: string | null = null;
   private listeners = new Set<(line: string) => void>();
   private engineName: string | null = null;
+  private wasiExecutionMode: WasiExecutionMode | null = null;
+  private advertisedOptions = new Set<string>();
   private ready = false;
   private searchSeq = 0;
   private cancelActiveSearch: (() => void) | null = null;
   private workerSearching = false;
   private stopSentForCurrentSearch = false;
   private bestmoveDrainResolvers: Array<() => void> = [];
-  private pendingWaitCancelers = new Set<() => void>();
+  private pendingWaitCancelers = new Set<(reason?: Error) => void>();
   private lastMultiPv: number | null = null;
   private opChain: Promise<void> = Promise.resolve();
   private readonly workerFactory: (url: string) => UciWorkerLike;
+  private readonly wasiWorkerFactory: () => UciWorkerLike;
   private readonly stopDrainTimeoutMs: number;
 
   constructor(options: UciWorkerClientOptions = {}) {
     this.workerFactory = options.workerFactory ?? ((url) => new Worker(url));
+    this.wasiWorkerFactory =
+      options.wasiWorkerFactory ??
+      (() => new Worker(new URL('./uciWasiWorker.ts', import.meta.url), { type: 'module' }));
     this.stopDrainTimeoutMs = options.stopDrainTimeoutMs ?? 5_000;
   }
 
@@ -184,42 +234,90 @@ export class UciWorkerClient {
     return this.engineName;
   }
 
+  get wasiMode(): WasiExecutionMode | null {
+    return this.wasiExecutionMode;
+  }
+
   get isReady(): boolean {
     return this.ready;
   }
 
-  async init(jsUrl: string, explicitWasmUrl?: string, timeoutMs = 20_000): Promise<string> {
+  async init(jsOrWasmUrl: string, explicitWasmUrl?: string, timeoutMs = 20_000): Promise<string> {
     this.dispose();
-    const trimmedJsUrl = jsUrl.trim();
-    if (!trimmedJsUrl) {
-      throw new Error('UCI engine JS URL is empty');
-    }
+    const trimmedPrimary = jsOrWasmUrl.trim();
+    const trimmedExplicitWasm = explicitWasmUrl?.trim() ?? '';
 
-    const wasmUrl = inferCompanionWasmUrl(trimmedJsUrl, explicitWasmUrl);
-    let workerUrl: string;
-    if (isSameOriginUrl(trimmedJsUrl) || !/^https?:\/\//i.test(trimmedJsUrl)) {
-      workerUrl = wasmUrl ? `${trimmedJsUrl}#${encodeURIComponent(wasmUrl)}` : trimmedJsUrl;
+    const standaloneWasmUrl = isStandaloneWasiUciUrl(trimmedPrimary)
+      ? trimmedPrimary
+      : !trimmedPrimary && isStandaloneWasiUciUrl(trimmedExplicitWasm)
+        ? trimmedExplicitWasm
+        : '';
+
+    let worker: UciWorkerLike;
+    if (standaloneWasmUrl) {
+      worker = this.wasiWorkerFactory();
+      this.worker = worker;
+      const resolvedWasmUrl = resolveAbsoluteAssetUrl(standaloneWasmUrl);
+      const loadTimeoutMs = Math.max(timeoutMs, 180_000);
+      const loaded = await this.waitForWasiWorkerLoad(worker, resolvedWasmUrl, loadTimeoutMs);
+      this.wasiExecutionMode = loaded.mode;
     } else {
-      const scriptSource = await fetchCachedText(trimmedJsUrl);
-      const bootstrap = buildCrossOriginUciWorkerBootstrap(
-        trimmedJsUrl,
-        scriptSource,
-        explicitWasmUrl,
-      );
-      const blob = new Blob([bootstrap], { type: 'application/javascript' });
-      this.blobUrl = URL.createObjectURL(blob);
-      workerUrl = wasmUrl ? `${this.blobUrl}#${encodeURIComponent(wasmUrl)}` : this.blobUrl;
+      if (!trimmedPrimary) {
+        throw new Error('UCI engine URL is empty');
+      }
+
+      const wasmUrl = inferCompanionWasmUrl(trimmedPrimary, explicitWasmUrl);
+      let workerUrl: string;
+      if (isSameOriginUrl(trimmedPrimary) || !/^https?:\/\//i.test(trimmedPrimary)) {
+        workerUrl = wasmUrl ? `${trimmedPrimary}#${encodeURIComponent(wasmUrl)}` : trimmedPrimary;
+      } else {
+        const scriptSource = await fetchCachedText(trimmedPrimary);
+        const bootstrap = buildCrossOriginUciWorkerBootstrap(
+          trimmedPrimary,
+          scriptSource,
+          explicitWasmUrl,
+        );
+        const blob = new Blob([bootstrap], { type: 'application/javascript' });
+        this.blobUrl = URL.createObjectURL(blob);
+        workerUrl = wasmUrl ? `${this.blobUrl}#${encodeURIComponent(wasmUrl)}` : this.blobUrl;
+      }
+
+      worker = this.workerFactory(workerUrl);
+      this.worker = worker;
     }
 
-    const worker = this.workerFactory(workerUrl);
-    this.worker = worker;
+    worker.onerror = (event: ErrorEvent) => {
+      const err = new Error(event.message || 'UCI worker encountered a runtime error');
+      for (const cancelWait of [...this.pendingWaitCancelers]) {
+        cancelWait(err);
+      }
+    };
+
     worker.onmessage = (event: MessageEvent<unknown>) => {
-      const text = typeof event.data === 'string' ? event.data : String(event.data ?? '');
+      if (isWasiErrorMessage(event.data)) {
+        const err = new Error(event.data.error);
+        for (const cancelWait of [...this.pendingWaitCancelers]) {
+          cancelWait(err);
+        }
+        return;
+      }
+      if (isWasiLoadedMessage(event.data)) {
+        return;
+      }
+      if (typeof event.data !== 'string') {
+        if (event.data == null || typeof event.data === 'object') return;
+      }
+      const text = typeof event.data === 'string' ? event.data : String(event.data);
       for (const rawLine of text.split(/\r?\n/)) {
         const line = rawLine.trim();
         if (!line) continue;
         if (line.startsWith('id name ')) {
           this.engineName = line.slice('id name '.length).trim();
+        } else if (line.startsWith('option name ')) {
+          const match = /^option name (.+?)\s+type\s+/i.exec(line);
+          if (match?.[1]) {
+            this.advertisedOptions.add(match[1].trim().toLowerCase());
+          }
         }
         const isBestmove = line.startsWith('bestmove ');
         if (isBestmove) {
@@ -283,7 +381,9 @@ export class UciWorkerClient {
       if (clearHash) {
         this.send('ucinewgame');
       }
-      if (this.lastMultiPv !== multiPv) {
+      const supportsMultiPv =
+        this.advertisedOptions.size === 0 || this.advertisedOptions.has('multipv');
+      if (supportsMultiPv && this.lastMultiPv !== multiPv) {
         this.send(`setoption name MultiPV value ${multiPv}`);
         this.lastMultiPv = multiPv;
       }
@@ -427,7 +527,9 @@ export class UciWorkerClient {
       this.blobUrl = null;
     }
     this.listeners.clear();
+    this.advertisedOptions.clear();
     this.engineName = null;
+    this.wasiExecutionMode = null;
     this.ready = false;
     this.lastMultiPv = null;
     this.opChain = Promise.resolve();
@@ -485,6 +587,68 @@ export class UciWorkerClient {
     }
   }
 
+  private waitForWasiWorkerLoad(
+    worker: UciWorkerLike,
+    wasmUrl: string,
+    timeoutMs: number,
+  ): Promise<WasiWorkerLoadedMessage> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        this.pendingWaitCancelers.delete(onCancel);
+      };
+
+      const onCancel = (reason?: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(reason ?? new Error('UCI WASI worker disposed while loading WASM module'));
+      };
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error(`Timed out after ${timeoutMs}ms loading WASI UCI engine: ${wasmUrl}`));
+      }, timeoutMs);
+
+      worker.onerror = (event: ErrorEvent) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error(event.message || 'UCI WASI worker failed to initialize'));
+      };
+
+      worker.onmessage = (event: MessageEvent<unknown>) => {
+        if (settled) return;
+        if (isWasiLoadedMessage(event.data)) {
+          settled = true;
+          cleanup();
+          resolve(event.data);
+        } else if (isWasiErrorMessage(event.data)) {
+          settled = true;
+          cleanup();
+          reject(new Error(event.data.error));
+        }
+      };
+
+      this.pendingWaitCancelers.add(onCancel);
+      try {
+        worker.postMessage({
+          __minotaurWasiInit: true,
+          wasmUrl,
+        } satisfies WasiWorkerInitMessage);
+      } catch (err) {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(err);
+        }
+      }
+    });
+  }
+
   private waitForLine(
     command: string,
     predicate: (line: string) => boolean,
@@ -498,11 +662,11 @@ export class UciWorkerClient {
         this.pendingWaitCancelers.delete(onDispose);
       };
 
-      const onDispose = () => {
+      const onDispose = (reason?: Error) => {
         if (settled) return;
         settled = true;
         cleanup();
-        reject(new Error(`UCI worker disposed while waiting for: ${command}`));
+        reject(reason ?? new Error(`UCI worker disposed while waiting for: ${command}`));
       };
 
       const timer = setTimeout(() => {

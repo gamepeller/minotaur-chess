@@ -1,5 +1,8 @@
 import sandboxDefaults from './sandboxDefaults.json';
 
+export const DEFAULT_UCI_ENGINE_URL =
+  'https://huggingface.co/sac-winged-bat/caissa-wasi-adapted/resolve/main/caissa-2.0.wasm';
+
 export const DEFAULT_MAIA_MODEL_URL =
   'https://huggingface.co/renatospc/maia2-rapid/resolve/main/maia2-rapid.onnx';
 
@@ -21,9 +24,9 @@ export function clampUciSearchDepth(value: unknown, fallback = DEFAULT_UCI_SEARC
 export interface EngineRuntimeConfig {
   /** URL for the compiled 1-ply telemetry WASM module. */
   telemetryWasmUrl: string;
-  /** Optional URL for a single-threaded UCI WASM engine JS wrapper. */
+  /** URL for a standalone UCI-over-WASI `.wasm` engine or single-threaded `.js` UCI worker. */
   uciEngineJsUrl: string;
-  /** Optional explicit .wasm URL for the UCI engine (defaults to swapping .js -> .wasm). */
+  /** Optional explicit companion `.wasm` URL (used only for `.js` UCI workers). */
   uciEngineWasmUrl: string;
   /** Target search depth for the browser UCI engine (clamped to 8..24, default 18). */
   uciSearchDepth: number;
@@ -53,7 +56,9 @@ export function resolveDefaultTelemetryWasmUrl(): string {
 export function getDefaultEngineConfig(): EngineRuntimeConfig {
   return {
     telemetryWasmUrl: resolveDefaultTelemetryWasmUrl(),
-    uciEngineJsUrl: (readEnv('VITE_UCI_ENGINE_JS_URL') || sandboxDefaults.uciEngineJsUrl).trim(),
+    uciEngineJsUrl:
+      (readEnv('VITE_UCI_ENGINE_JS_URL') || sandboxDefaults.uciEngineJsUrl).trim() ||
+      DEFAULT_UCI_ENGINE_URL,
     uciEngineWasmUrl: (readEnv('VITE_UCI_ENGINE_WASM_URL') || sandboxDefaults.uciEngineWasmUrl).trim(),
     uciSearchDepth: clampUciSearchDepth(readEnv('VITE_UCI_SEARCH_DEPTH'), DEFAULT_UCI_SEARCH_DEPTH),
     maiaModelUrl:
@@ -110,6 +115,8 @@ export function getEngineConfig(): EngineRuntimeConfig {
     ...defaults,
     ...overrides,
     telemetryWasmUrl: overrides.telemetryWasmUrl || defaults.telemetryWasmUrl,
+    uciEngineJsUrl: overrides.uciEngineJsUrl || defaults.uciEngineJsUrl,
+    maiaModelUrl: overrides.maiaModelUrl || defaults.maiaModelUrl,
     uciSearchDepth: clampUciSearchDepth(overrides.uciSearchDepth, defaults.uciSearchDepth),
   };
 }

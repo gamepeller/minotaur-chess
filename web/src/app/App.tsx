@@ -184,24 +184,24 @@ export function App() {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-neutral-400">UCI Engine JS URL (single-threaded WASM)</span>
+              <span className="text-neutral-400">UCI Engine URL (.wasm WASI or .js Worker)</span>
               <input
                 type="text"
                 value={draft.uciEngineJsUrl}
                 onChange={(e) => setDraft({ ...draft, uciEngineJsUrl: e.target.value })}
                 className="rounded-md border border-neutral-800 bg-neutral-950 px-2.5 py-1.5 font-mono text-neutral-200"
-                placeholder="https://.../uci-engine-single.js"
+                placeholder="https://.../caissa-2.0.wasm or .../uci-engine.js"
               />
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-neutral-400">UCI Engine WASM URL (optional override)</span>
+              <span className="text-neutral-400">Companion WASM URL (optional, .js workers only)</span>
               <input
                 type="text"
                 value={draft.uciEngineWasmUrl}
                 onChange={(e) => setDraft({ ...draft, uciEngineWasmUrl: e.target.value })}
                 className="rounded-md border border-neutral-800 bg-neutral-950 px-2.5 py-1.5 font-mono text-neutral-200"
-                placeholder="Auto-inferred from JS URL if blank"
+                placeholder="Auto-inferred for .js workers (unused for .wasm WASI)"
               />
             </label>
 

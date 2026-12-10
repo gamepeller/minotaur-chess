@@ -78,11 +78,11 @@ export function useEngineRuntime(config: EngineRuntimeConfig): EngineRuntimeHand
       const jsUrl = (overrideJsUrl ?? cfg.uciEngineJsUrl).trim();
       const wasmUrl = (overrideWasmUrl ?? cfg.uciEngineWasmUrl).trim() || undefined;
 
-      if (!jsUrl) {
+      if (!jsUrl && !wasmUrl) {
         setUci((prev) => ({
           status: 'error',
           label: null,
-          error: 'No UCI engine JS URL is configured. Open Engines to set one.',
+          error: 'No UCI engine URL is configured. Open Engines to set one.',
           version: prev.version,
         }));
         return null;
