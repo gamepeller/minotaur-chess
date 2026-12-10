@@ -8,6 +8,11 @@ export default defineConfig({
     conditions: ['@minotaur-chess/source'],
     dedupe: ['react', 'react-dom'],
   },
+  ssr: {
+    resolve: {
+      conditions: ['@minotaur-chess/source'],
+    },
+  },
   optimizeDeps: {
     include: [
       'react',

@@ -41,9 +41,10 @@ jobs:
         env:
           MIRROR_REPO: ${{ vars.MIRROR_REPO }}
           VALVE_APP_ID: ${{ vars.VALVE_APP_ID }}
+          HAS_VALVE_KEY: ${{ secrets.VALVE_APP_PRIVATE_KEY != '' }}
         run: |
-          if [[ -z "$MIRROR_REPO" || -z "$VALVE_APP_ID" ]]; then
-            echo "::notice::Skipping sandbox mirror sync: vars.MIRROR_REPO or vars.VALVE_APP_ID not configured yet."
+          if [[ -z "$MIRROR_REPO" || -z "$VALVE_APP_ID" || "$HAS_VALVE_KEY" != "true" ]]; then
+            echo "::notice::Skipping sandbox mirror sync: MIRROR_REPO, VALVE_APP_ID, or VALVE_APP_PRIVATE_KEY not configured yet."
             echo "configured=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
