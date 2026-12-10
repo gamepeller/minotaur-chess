@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "notes": "Register large external assets here (e.g., Stockfish external UCI binary for ad hoc eval-sample) with pinned URLs and SHA-256 digests so they stay out of Git.",
+  "assets": [
+    {
+      "name": "stockfish-19-win-x64",
+      "description": "Official Stockfish 19 Windows x86-64 universal binary (GPL-3.0, strictly external UCI subprocess in data/)",
+      "platform": "win32",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip",
+      "sha256": "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7",
+      "target": "downloads/stockfish-windows-x86-64-universal.zip",
+      "extract_to": "stockfish"
+    }
+  ]
+}

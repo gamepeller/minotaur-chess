@@ -1,0 +1,446 @@
+name: Sync Sandbox to Monorepo (PR & Issues)
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'pr/**'
+  workflow_dispatch:
+    inputs:
+      pr_title:
+        description: 'Optional custom PR title (defaults to PR_NOTES.md title or latest commit subject)'
+        required: false
+        default: ''
+
+concurrency:
+  group: pr-to-monorepo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-to-monorepo:
+    if: "!endsWith(github.actor, '[bot]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify valve configuration
+        id: cfg
+        shell: bash
+        env:
+          MONOREPO_REPO: ${{ vars.MONOREPO_REPO }}
+          VALVE_APP_ID: ${{ vars.VALVE_APP_ID }}
+        run: |
+          if [[ -z "$MONOREPO_REPO" || -z "$VALVE_APP_ID" ]]; then
+            echo "::error::Missing repo variables MONOREPO_REPO and/or VALVE_APP_ID."
+            exit 1
+          fi
+          OWNER="${MONOREPO_REPO%%/*}"
+          REPO="${MONOREPO_REPO#*/}"
+          echo "owner=$OWNER" >> "$GITHUB_OUTPUT"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout sandbox branch (full history for change log)
+        uses: actions/checkout@v4
+        with:
+          path: mirror
+          fetch-depth: 0
+
+      - name: Skip bot-originated mirror sync commits
+        id: guard
+        working-directory: mirror
+        shell: bash
+        run: |
+          AUTHOR=$(git log -1 --format='%an')
+          SUBJECT=$(git log -1 --format='%s')
+          if [[ "$AUTHOR" == *"[bot]"* || "$SUBJECT" == "mirror: sync "* || "$SUBJECT" == "mirror: initial sync "* ]]; then
+            echo "::notice::Skipping mirror-sync commit ($AUTHOR: $SUBJECT)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App installation token for monorepo
+        if: steps.guard.outputs.skip != 'true'
+        id: app_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.VALVE_APP_ID }}
+          private-key: ${{ secrets.VALVE_APP_PRIVATE_KEY }}
+          owner: ${{ steps.cfg.outputs.owner }}
+          repositories: ${{ steps.cfg.outputs.repo }}
+
+      - name: Checkout monorepo main
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.MONOREPO_REPO }}
+          ref: main
+          token: ${{ steps.app_token.outputs.token }}
+          path: monorepo
+
+      - name: Process issues/*.md outbox into monorepo GitHub Issues
+        if: steps.guard.outputs.skip != 'true'
+        id: issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          MONOREPO_REPO: ${{ vars.MONOREPO_REPO }}
+          MIRROR_REPO: ${{ github.repository }}
+          MIRROR_REF: ${{ github.ref_name }}
+          MIRROR_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          mirror_root = Path("mirror").resolve()
+          issues_dir = mirror_root / "issues"
+          repo = os.environ["MONOREPO_REPO"]
+          token = os.environ["GH_TOKEN"]
+          mirror_repo = os.environ["MIRROR_REPO"]
+          mirror_ref = os.environ["MIRROR_REF"]
+          mirror_sha = os.environ["MIRROR_SHA"]
+
+          def gh_api(method: str, path: str, payload: dict | None = None):
+              url = f"https://api.github.com{path}"
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              req = urllib.request.Request(
+                  url,
+                  data=data,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          def parse_issue_md(path: Path) -> tuple[str, list[str], str]:
+              raw = path.read_text(encoding="utf-8").strip()
+              title = ""
+              labels: list[str] = ["sandbox"]
+              body = raw
+
+              fm = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", raw, flags=re.DOTALL)
+              if fm:
+                  header, body = fm.group(1), fm.group(2).strip()
+                  for line in header.splitlines():
+                      m = re.match(r"^\s*([A-Za-z0-9_-]+)\s*:\s*(.+?)\s*$", line)
+                      if not m:
+                          continue
+                      key, val = m.group(1).lower(), m.group(2).strip()
+                      if key == "title":
+                          title = val.strip('"\'')
+                      elif key == "labels":
+                          cleaned = val.strip("[]")
+                          for item in cleaned.split(","):
+                              lbl = item.strip().strip('"\'')
+                              if lbl and lbl not in labels:
+                                  labels.append(lbl)
+
+              if not title:
+                  for line in body.splitlines():
+                      if line.startswith("# "):
+                          title = line[2:].strip()
+                          break
+              if not title:
+                  title = path.stem.replace("-", " ").replace("_", " ").strip().capitalize()
+
+              return title, labels, body
+
+          candidate_files: list[Path] = []
+          if issues_dir.is_dir():
+              for p in sorted(issues_dir.rglob("*.md")):
+                  if p.name.lower() == "readme.md":
+                      continue
+                  if p.read_text(encoding="utf-8").strip():
+                      candidate_files.append(p)
+
+          filed_summary: list[str] = []
+          if candidate_files:
+              open_by_file: dict[str, tuple[int, str]] = {}
+              all_by_hash: dict[str, tuple[int, str]] = {}
+              try:
+                  existing = gh_api("GET", f"/repos/{repo}/issues?state=all&per_page=100&sort=updated&direction=desc")
+                  for item in existing:
+                      if "pull_request" in item:
+                          continue
+                      body_text = item.get("body") or ""
+                      m_file = re.search(r"<!--\s*sandbox-issue-file:\s*([^\s]+)\s*-->", body_text)
+                      if m_file and item.get("state") == "open":
+                          open_by_file[m_file.group(1)] = (item["number"], item["title"])
+                      m_hash = re.search(r"<!--\s*sandbox-issue-hash:\s*([a-f0-9]+)\s*-->", body_text)
+                      if m_hash:
+                          all_by_hash[m_hash.group(1)] = (item["number"], item["title"])
+              except urllib.error.HTTPError as exc:
+                  print(f"::warning::Could not list existing monorepo issues ({exc.code}): {exc.reason}")
+
+              valid_labels: set[str] | None = None
+              try:
+                  label_items = gh_api("GET", f"/repos/{repo}/labels?per_page=100")
+                  valid_labels = {item["name"] for item in label_items}
+              except urllib.error.HTTPError:
+                  valid_labels = None
+
+              for md_file in candidate_files:
+                  rel_posix = md_file.relative_to(mirror_root).as_posix()
+                  content_hash = hashlib.sha256(md_file.read_bytes()).hexdigest()[:16]
+                  existing_match = open_by_file.get(rel_posix) or all_by_hash.get(content_hash)
+                  if existing_match:
+                      num, existing_title = existing_match
+                      print(f"Issue already filed for {rel_posix}: #{num} ({existing_title})")
+                      filed_summary.append(f"- #{num} — {existing_title} (`{rel_posix}`)")
+                      continue
+
+                  title, labels, body = parse_issue_md(md_file)
+                  applied_labels = (
+                      [lbl for lbl in labels if lbl in valid_labels]
+                      if valid_labels is not None
+                      else labels
+                  )
+                  full_body = (
+                      f"{body}\n\n"
+                      f"---\n"
+                      f"Filed automatically from sandbox outbox `{rel_posix}` "
+                      f"(`{mirror_repo}@{mirror_sha[:7]}` on `{mirror_ref}`).\n"
+                      f"<!-- sandbox-issue-file: {rel_posix} -->\n"
+                      f"<!-- sandbox-issue-hash: {content_hash} -->\n"
+                  )
+                  try:
+                      created = gh_api(
+                          "POST",
+                          f"/repos/{repo}/issues",
+                          {"title": title, "body": full_body, "labels": applied_labels},
+                      )
+                      num = created["number"]
+                      print(f"Created issue #{num}: {title}")
+                      filed_summary.append(f"- #{num} — {title} (`{rel_posix}`)")
+                  except urllib.error.HTTPError as exc:
+                      err_body = exc.read().decode("utf-8", errors="replace")
+                      if exc.code == 403:
+                          print(
+                              f"::warning::Could not create issue for {rel_posix} (HTTP 403). "
+                              "Enable 'Issues: Read and write' permission on your GitHub App."
+                          )
+                      else:
+                          print(f"::warning::Failed to create issue for {rel_posix} (HTTP {exc.code}): {err_body}")
+
+          Path("filed_issues.md").write_text("\n".join(filed_summary), encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"filed_count={len(filed_summary)}\n")
+          PY
+
+      - name: Sync allowed UI changes into monorepo/web/ and monorepo/hud/src/
+        if: steps.guard.outputs.skip != 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import shutil
+          from pathlib import Path
+
+          mirror_root = Path("mirror").resolve()
+          monorepo_root = Path("monorepo").resolve()
+          web_root = monorepo_root / "web"
+          hud_src_root = monorepo_root / "hud" / "src"
+
+          def sync_tree(src_root: Path, dst_root: Path, skip_rel_posix: set[str] = set()) -> None:
+              src_files: dict[Path, Path] = {}
+              if src_root.is_dir():
+                  for p in src_root.rglob("*"):
+                      if not p.is_file():
+                          continue
+                      rel = p.relative_to(src_root)
+                      if rel.as_posix() in skip_rel_posix:
+                          continue
+                      src_files[rel] = p
+
+              if dst_root.is_dir():
+                  for existing in list(dst_root.rglob("*")):
+                      if not existing.is_file():
+                          continue
+                      rel = existing.relative_to(dst_root)
+                      if rel.as_posix() in skip_rel_posix:
+                          continue
+                      if rel not in src_files:
+                          existing.unlink()
+
+              for rel, src in src_files.items():
+                  dst = dst_root / rel
+                  dst.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, dst)
+
+              if dst_root.is_dir():
+                  for d in sorted((p for p in dst_root.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+                      try:
+                          d.rmdir()
+                      except OSError:
+                          pass
+
+          # 1. Sync allowed web/src/** (excluding sandboxDefaults.json) and web/index.html
+          sync_tree(
+              mirror_root / "src",
+              web_root / "src",
+              skip_rel_posix={"engines/sandboxDefaults.json"},
+          )
+          if (mirror_root / "index.html").is_file():
+              shutil.copy2(mirror_root / "index.html", web_root / "index.html")
+
+          # Restore monorepo Tailwind v4 @source path in web/src/index.css
+          css_path = web_root / "src" / "index.css"
+          if css_path.is_file():
+              css_text = css_path.read_text(encoding="utf-8")
+              css_text = css_text.replace(
+                  '@import "tailwindcss" source("../src");\n@source "../index.html";\n@source "../packages/hud/src";',
+                  '@import "tailwindcss";\n@source "../../hud/src";',
+              )
+              css_text = css_text.replace('@source "../packages/hud/src";', '@source "../../hud/src";')
+              css_path.write_text(css_text, encoding="utf-8")
+
+          # 2. Sync editable packages/hud/src/** -> monorepo/hud/src/**
+          sync_tree(mirror_root / "packages" / "hud" / "src", hud_src_root)
+          PY
+
+      - name: Push documented PR branch and open/update Pull Request in monorepo
+        if: steps.guard.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          MONOREPO_REPO: ${{ vars.MONOREPO_REPO }}
+          MIRROR_REPO: ${{ github.repository }}
+          MIRROR_REF: ${{ github.ref_name }}
+          MIRROR_SHA: ${{ github.sha }}
+          CUSTOM_TITLE: ${{ inputs.pr_title }}
+          VALVE_APP_ID: ${{ vars.VALVE_APP_ID }}
+        run: |
+          if [[ -z "$(git -C monorepo status --porcelain -- web hud)" ]]; then
+            echo "::notice::No UI diffs in web/ or hud/ to open a PR for in $MONOREPO_REPO."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          mirror_root = Path("mirror").resolve()
+          monorepo_root = Path("monorepo").resolve()
+          mirror_repo = os.environ["MIRROR_REPO"]
+          mirror_ref = os.environ["MIRROR_REF"]
+          mirror_sha = os.environ["MIRROR_SHA"]
+          custom_title = os.environ.get("CUSTOM_TITLE", "").strip()
+
+          notes_path = mirror_root / "PR_NOTES.md"
+          notes_title = ""
+          notes_body = ""
+          if notes_path.is_file():
+              raw = notes_path.read_text(encoding="utf-8").strip()
+              if raw and "<!-- sandbox-pr-notes-template -->" not in raw:
+                  notes_body = raw
+                  for line in raw.splitlines():
+                      if line.startswith("# "):
+                          candidate = line[2:].strip()
+                          if candidate and candidate.lower() != "pr change notes":
+                              notes_title = candidate
+                              break
+                      m = re.match(r"^\s*title\s*:\s*(.+?)\s*$", line, flags=re.IGNORECASE)
+                      if m and not notes_title:
+                          notes_title = m.group(1).strip('"\'')
+
+          log_raw = subprocess.check_output(
+              ["git", "-C", str(mirror_root), "log", "--format=%H%x1f%an%x1f%s%x1f%b%x1e", "-n", "30"],
+              text=True,
+          )
+          sandbox_commits: list[tuple[str, str, str]] = []
+          for entry in log_raw.split("\x1e"):
+              entry = entry.strip()
+              if not entry:
+                  continue
+              parts = entry.split("\x1f")
+              if len(parts) < 4:
+                  continue
+              sha, author, subject, body = parts[0], parts[1], parts[2].strip(), parts[3].strip()
+              if "[bot]" in author or subject.startswith("mirror: sync ") or subject.startswith("mirror: initial sync "):
+                  break
+              sandbox_commits.append((sha[:7], subject, body))
+
+          latest_subject = sandbox_commits[0][1] if sandbox_commits else ""
+
+          subprocess.check_call(["git", "-C", str(monorepo_root), "add", "-A", "--", "web", "hud"])
+          diff_stat = subprocess.check_output(
+              ["git", "-C", str(monorepo_root), "diff", "--cached", "--stat", "--", "web", "hud"],
+              text=True,
+          ).strip()
+
+          slug = re.sub(r"^pr/", "", mirror_ref)
+          slug = re.sub(r"[^A-Za-z0-9._-]+", "-", slug).strip("-") or "sandbox-update"
+          pr_title = custom_title or notes_title or latest_subject or f"sandbox: {slug} (from {mirror_ref})"
+
+          sections: list[str] = []
+          if notes_body:
+              sections.append(f"## Sandbox Change Notes (`PR_NOTES.md`)\n\n{notes_body}")
+          else:
+              sections.append(
+                  "## Sandbox Change Notes\n\n"
+                  "_No custom `PR_NOTES.md` notes provided (tip: edit `PR_NOTES.md` in the sandbox before pushing to include structured rationale)._"
+              )
+
+          if sandbox_commits:
+              commit_lines = []
+              for short_sha, subj, body in sandbox_commits:
+                  line = f"- `{short_sha}` {subj}"
+                  if body:
+                      indented = "\n".join(f"  > {b}" for b in body.splitlines() if b.strip())
+                      line = f"{line}\n{indented}"
+                  commit_lines.append(line)
+              sections.append("## Sandbox Commits Included\n\n" + "\n".join(commit_lines))
+
+          filed_issues_text = Path("filed_issues.md").read_text(encoding="utf-8").strip() if Path("filed_issues.md").is_file() else ""
+          if filed_issues_text:
+              sections.append("## Issues Filed from Sandbox (`issues/`)\n\n" + filed_issues_text)
+
+          if diff_stat:
+              sections.append(f"## Files Changed (`web/`, `hud/`)\n\n```text\n{diff_stat}\n```")
+
+          sections.append(
+              "## Valve Metadata & Firewall\n\n"
+              f"- **Source repo:** `{mirror_repo}`\n"
+              f"- **Source branch:** `{mirror_ref}`\n"
+              f"- **Source commit:** `{mirror_sha}`\n"
+              "- **Mapped automatically:** `src/**` + `index.html` → `web/`, `packages/hud/src/**` → `hud/src/`.\n"
+              "- **Excluded automatically:** `packages/telemetry/**`, `packages/ariadne/**`, `contracts/**`, `public/wasm/**`, `docs/**`, `issues/**`, `PR_NOTES.md`, `AGENTS.md`, `README.md`, `package.json`, `tsconfig.json`, `vite.config.ts`, `src/engines/sandboxDefaults.json`, `.env`, `.github/**`, `package-lock.json`, and mirror metadata."
+          )
+
+          Path("pr_title.txt").write_text(pr_title, encoding="utf-8")
+          Path("pr_slug.txt").write_text(slug, encoding="utf-8")
+          Path("pr_body.md").write_text("\n\n".join(sections) + "\n", encoding="utf-8")
+          PY
+
+          SLUG=$(cat pr_slug.txt)
+          TITLE=$(cat pr_title.txt)
+          PR_BRANCH="sandbox-pr/${SLUG}"
+
+          cd monorepo
+          git config user.name "minotaur-valve[bot]"
+          git config user.email "${VALVE_APP_ID}+minotaur-valve[bot]@users.noreply.github.com"
+
+          git checkout -B "$PR_BRANCH"
+          git add -A -- web hud
+          git commit -m "sandbox(${SLUG}): ${TITLE}" \
+            -m "Mirrored from ${MIRROR_REPO}@${MIRROR_SHA} (${MIRROR_REF})."
+
+          git push --force origin "$PR_BRANCH"
+
+          EXISTING=$(gh pr list --repo "$MONOREPO_REPO" --head "$PR_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -n "$EXISTING" ]]; then
+            gh pr edit "$EXISTING" --repo "$MONOREPO_REPO" --title "$TITLE" --body-file ../pr_body.md
+            echo "Updated existing PR #${EXISTING} in ${MONOREPO_REPO}."
+          else
+            gh pr create --repo "$MONOREPO_REPO" --base main --head "$PR_BRANCH" --title "$TITLE" --body-file ../pr_body.md
+          fi

@@ -1,0 +1,7 @@
+{
+  "telemetryWasmUrl": "",
+  "uciEngineJsUrl": "",
+  "uciEngineWasmUrl": "",
+  "maiaModelUrl": "",
+  "onnxWasmBaseUrl": ""
+}

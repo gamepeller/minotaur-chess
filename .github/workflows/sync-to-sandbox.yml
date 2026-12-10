@@ -1,0 +1,175 @@
+name: Sync Standalone App to Sandbox Mirror
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'hud/**'
+      - 'ariadne/**'
+      - 'telemetry/ts/**'
+      - 'telemetry/engine/**'
+      - 'telemetry/contracts/**'
+      - 'docs/**'
+      - 'toolchains.json'
+      - 'tools/export_sandbox.py'
+      - 'tools/sandbox_templates/**'
+      - '.github/workflows/sync-to-sandbox.yml'
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: 'Target branch in the sandbox mirror repo (default: main)'
+        required: false
+        default: 'main'
+      force_reset:
+        description: 'Rewrite target branch as a single clean commit instead of fast-forward tree replace'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-to-sandbox
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check mirror configuration
+        id: cfg
+        shell: bash
+        env:
+          MIRROR_REPO: ${{ vars.MIRROR_REPO }}
+          VALVE_APP_ID: ${{ vars.VALVE_APP_ID }}
+        run: |
+          if [[ -z "$MIRROR_REPO" || -z "$VALVE_APP_ID" ]]; then
+            echo "::notice::Skipping sandbox mirror sync: vars.MIRROR_REPO or vars.VALVE_APP_ID not configured yet."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OWNER="${MIRROR_REPO%%/*}"
+          REPO="${MIRROR_REPO#*/}"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "owner=$OWNER" >> "$GITHUB_OUTPUT"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout monorepo
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Load pinned Emscripten version from toolchains.json
+        if: steps.cfg.outputs.configured == 'true'
+        id: tc
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          tc = json.loads(open("toolchains.json", encoding="utf-8").read())
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"emscripten={tc['emscripten']}\n")
+          PY
+
+      - name: Setup Emscripten (pinned) & Ninja
+        if: steps.cfg.outputs.configured == 'true'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ steps.tc.outputs.emscripten }}
+
+      - if: steps.cfg.outputs.configured == 'true'
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Build standalone minotaur_telemetry.wasm
+        if: steps.cfg.outputs.configured == 'true'
+        working-directory: telemetry/engine
+        shell: bash
+        run: |
+          emcmake cmake --preset wasm
+          cmake --build --preset wasm
+          mkdir -p ../ts/dist ../../web/public/wasm
+          cp build-wasm/minotaur_telemetry.wasm ../ts/dist/minotaur_telemetry.wasm
+          cp build-wasm/minotaur_telemetry.wasm ../../web/public/wasm/minotaur_telemetry.wasm
+          SIZE=$(stat -c%s build-wasm/minotaur_telemetry.wasm)
+          echo "WASM bundle size: ${SIZE} bytes"
+
+      - name: Export standalone sandbox tree
+        if: steps.cfg.outputs.configured == 'true'
+        shell: bash
+        env:
+          SANDBOX_UCI_ENGINE_JS_URL: ${{ vars.SANDBOX_UCI_ENGINE_JS_URL }}
+          SANDBOX_UCI_ENGINE_WASM_URL: ${{ vars.SANDBOX_UCI_ENGINE_WASM_URL }}
+          SANDBOX_MAIA_MODEL_URL: ${{ vars.SANDBOX_MAIA_MODEL_URL }}
+          SANDBOX_ONNX_WASM_BASE_URL: ${{ vars.SANDBOX_ONNX_WASM_BASE_URL }}
+        run: |
+          python3 tools/export_sandbox.py \
+            --out build/sandbox \
+            --source-repo "${{ github.repository }}" \
+            --source-ref "${{ github.ref_name }}" \
+            --source-sha "${{ github.sha }}"
+
+      - name: Mint GitHub App installation token for mirror repo
+        if: steps.cfg.outputs.configured == 'true'
+        id: app_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.VALVE_APP_ID }}
+          private-key: ${{ secrets.VALVE_APP_PRIVATE_KEY }}
+          owner: ${{ steps.cfg.outputs.owner }}
+          repositories: ${{ steps.cfg.outputs.repo }}
+
+      - name: Push fast-forward tree snapshot to mirror repo
+        if: steps.cfg.outputs.configured == 'true'
+        shell: bash
+        env:
+          MIRROR_REPO: ${{ vars.MIRROR_REPO }}
+          MIRROR_TOKEN: ${{ steps.app_token.outputs.token }}
+          TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
+          FORCE_RESET: ${{ inputs.force_reset || false }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_REF: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          REMOTE_URL="https://x-access-token:${MIRROR_TOKEN}@github.com/${MIRROR_REPO}.git"
+          MIRROR_DIR="$(pwd)/build/mirror-checkout"
+          rm -rf "$MIRROR_DIR"
+
+          git clone "$REMOTE_URL" "$MIRROR_DIR"
+          cd "$MIRROR_DIR"
+
+          git config user.name "minotaur-valve[bot]"
+          git config user.email "${{ vars.VALVE_APP_ID }}+minotaur-valve[bot]@users.noreply.github.com"
+
+          if [[ "$FORCE_RESET" == "true" ]]; then
+            git checkout --orphan "__fresh_mirror_root"
+            git rm -rf . >/dev/null 2>&1 || true
+          elif git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
+            git checkout -B "$TARGET_BRANCH" "origin/${TARGET_BRANCH}"
+          else
+            git checkout --orphan "$TARGET_BRANCH"
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -a "${GITHUB_WORKSPACE}/build/sandbox/." .
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::notice::Mirror ${MIRROR_REPO}@${TARGET_BRANCH} is already up to date."
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git diff --cached --name-only)
+          if [[ "$CHANGED_FILES" == ".mirror-manifest.json" && "$FORCE_RESET" != "true" ]]; then
+            echo "::notice::Only mirror manifest metadata changed; skipping redundant mirror commit."
+            exit 0
+          fi
+
+          SHORT_SHA="${SOURCE_SHA:0:7}"
+          git commit -m "mirror: sync ${SOURCE_REPO}@${SHORT_SHA} (${SOURCE_REF})" \
+            -m "Source: ${SOURCE_REPO}@${SOURCE_SHA} (${SOURCE_REF})"
+
+          if [[ "$FORCE_RESET" == "true" ]]; then
+            git branch -M "$TARGET_BRANCH"
+            git push --force origin "$TARGET_BRANCH"
+          else
+            git push origin "$TARGET_BRANCH"
+          fi

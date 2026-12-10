@@ -1,0 +1,30 @@
+{
+  "name": "@minotaur-chess/telemetry",
+  "version": "0.3.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Headless 1-ply chess telemetry WASM client and TypeScript contract types for Minotaur Chess.",
+  "exports": {
+    ".": {
+      "@minotaur-chess/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./wasm": "./dist/minotaur_telemetry.wasm"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "ajv": "^8.17.1",
+    "chess.js": "^1.4.0",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.1"
+  }
+}

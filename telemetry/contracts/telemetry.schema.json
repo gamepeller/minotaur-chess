@@ -1,0 +1,487 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minotaur-chess.dev/contracts/telemetry.schema.json",
+  "title": "PositionTelemetry",
+  "description": "1-ply chess telemetry payload emitted by telemetry/engine/ (minotaur_telemetry.wasm). Every key is always present (null or [] when empty). Piece-level cp is owner-relative; side/summary cp is White-relative. UI visual buckets are owned by hud/.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/TelemetryError" },
+    { "$ref": "#/$defs/TelemetryPosition" }
+  ],
+  "$defs": {
+    "Square": {
+      "type": "string",
+      "pattern": "^[a-h][1-8]$"
+    },
+    "NullableSquare": {
+      "type": ["string", "null"],
+      "pattern": "^[a-h][1-8]$"
+    },
+    "SideColor": {
+      "type": "string",
+      "enum": ["w", "b"]
+    },
+    "PieceLetter": {
+      "type": "string",
+      "enum": ["P", "N", "B", "R", "Q", "K"]
+    },
+    "ColoredPiece": {
+      "type": "string",
+      "enum": ["wP", "wN", "wB", "wR", "wQ", "wK", "bP", "bN", "bB", "bR", "bQ", "bK"]
+    },
+    "UciMove": {
+      "type": "string",
+      "pattern": "^[a-h][1-8][a-h][1-8][nbrq]?$"
+    },
+    "EndgameDrawReason": {
+      "type": "string",
+      "enum": [
+        "stalemate",
+        "insufficient_material",
+        "fifty_move",
+        "knn_vs_k",
+        "wrong_bishop_rook_pawn",
+        "no_mating_material_minor_only",
+        "pawnless_kr_minor_vs_kr",
+        "pawnless_kq_minor_vs_kq",
+        "pawnless_kr_vs_minor",
+        "pawnless_kq_vs_krr_krb_krn",
+        "pawnless_krr_vs_krb_krn",
+        "pawnless_kbb_vs_minor_or_rook",
+        "pawnless_kbn_vs_minor_or_rook",
+        "pawnless_knn_vs_piece",
+        "pawnless_kqr_vs_kq_minor",
+        "opposite_colored_bishops"
+      ]
+    },
+    "TelemetryTerm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cp", "in_tev", "ref", "ref2"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "cp": { "type": "integer" },
+        "in_tev": { "type": "boolean" },
+        "ref": { "$ref": "#/$defs/NullableSquare" },
+        "ref2": { "$ref": "#/$defs/NullableSquare" },
+        "mg_cp": { "type": "integer" },
+        "eg_cp": { "type": "integer" }
+      }
+    },
+    "SquareTerm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cp", "in_tev", "side", "ref", "ref2"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "cp": { "type": "integer" },
+        "in_tev": { "type": "boolean" },
+        "side": { "$ref": "#/$defs/SideColor" },
+        "ref": { "$ref": "#/$defs/NullableSquare" },
+        "ref2": { "$ref": "#/$defs/NullableSquare" },
+        "mg_cp": { "type": "integer" },
+        "eg_cp": { "type": "integer" }
+      }
+    },
+    "PinInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "pinner", "target"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["abs", "rel"] },
+        "pinner": { "$ref": "#/$defs/Square" },
+        "target": { "$ref": "#/$defs/Square" }
+      }
+    },
+    "PieceTelemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sq", "color", "type", "value", "tactics"],
+      "properties": {
+        "sq": { "$ref": "#/$defs/Square" },
+        "color": { "$ref": "#/$defs/SideColor" },
+        "type": { "$ref": "#/$defs/PieceLetter" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["base_material_cp", "true_effective_value_cp", "terms"],
+          "properties": {
+            "base_material_cp": { "type": "integer", "minimum": 0 },
+            "true_effective_value_cp": { "type": "integer" },
+            "terms": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/TelemetryTerm" }
+            }
+          }
+        },
+        "tactics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pin",
+            "attackers",
+            "defenders",
+            "xray_attackers",
+            "xray_defenders",
+            "attacks",
+            "sole_defender_of",
+            "overloaded",
+            "is_hanging",
+            "is_loose",
+            "safe_move_count",
+            "legal_move_count",
+            "exposure_see_cp",
+            "best_capture_see_cp"
+          ],
+          "properties": {
+            "pin": {
+              "oneOf": [
+                { "$ref": "#/$defs/PinInfo" },
+                { "type": "null" }
+              ]
+            },
+            "attackers": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "defenders": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "xray_attackers": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "xray_defenders": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "attacks": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "sole_defender_of": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "overloaded": { "type": "boolean" },
+            "is_hanging": { "type": "boolean" },
+            "is_loose": { "type": "boolean" },
+            "safe_move_count": { "type": "integer", "minimum": 0 },
+            "legal_move_count": { "type": "integer", "minimum": 0 },
+            "exposure_see_cp": { "type": "integer", "minimum": 0 },
+            "best_capture_see_cp": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "SquareTelemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sq", "piece", "attackers", "xray", "control", "lva", "flags", "terms"],
+      "properties": {
+        "sq": { "$ref": "#/$defs/Square" },
+        "piece": {
+          "oneOf": [
+            { "$ref": "#/$defs/ColoredPiece" },
+            { "type": "null" }
+          ]
+        },
+        "attackers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["w", "b"],
+          "properties": {
+            "w": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "b": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+          }
+        },
+        "xray": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["w", "b"],
+          "properties": {
+            "w": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "b": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+          }
+        },
+        "control": { "type": "integer" },
+        "lva": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["w", "b"],
+          "properties": {
+            "w": { "oneOf": [{ "$ref": "#/$defs/PieceLetter" }, { "type": "null" }] },
+            "b": { "oneOf": [{ "$ref": "#/$defs/PieceLetter" }, { "type": "null" }] }
+          }
+        },
+        "flags": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pawn_attacked_by_w",
+            "pawn_attacked_by_b",
+            "hole_for_w",
+            "hole_for_b",
+            "outpost_for_w",
+            "outpost_for_b",
+            "king_zone_w",
+            "king_zone_b",
+            "space_w",
+            "space_b",
+            "center",
+            "extended_center"
+          ],
+          "properties": {
+            "pawn_attacked_by_w": { "type": "boolean" },
+            "pawn_attacked_by_b": { "type": "boolean" },
+            "hole_for_w": { "type": "boolean" },
+            "hole_for_b": { "type": "boolean" },
+            "outpost_for_w": { "type": "boolean" },
+            "outpost_for_b": { "type": "boolean" },
+            "king_zone_w": { "type": "boolean" },
+            "king_zone_b": { "type": "boolean" },
+            "space_w": { "type": "boolean" },
+            "space_b": { "type": "boolean" },
+            "center": { "type": "boolean" },
+            "extended_center": { "type": "boolean" }
+          }
+        },
+        "terms": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SquareTerm" }
+        }
+      }
+    },
+    "KingDangerAttacker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attacker", "units", "base_cp"],
+      "properties": {
+        "attacker": { "$ref": "#/$defs/Square" },
+        "units": { "type": "integer", "minimum": 1 },
+        "base_cp": { "type": "integer", "maximum": 0 }
+      }
+    },
+    "SideTelemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_cp",
+        "bishop_pair",
+        "castling",
+        "development",
+        "pawns",
+        "king",
+        "space",
+        "safe_mobility_total",
+        "terms"
+      ],
+      "properties": {
+        "material_cp": { "type": "integer", "minimum": 0 },
+        "bishop_pair": { "type": "boolean" },
+        "castling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["k", "q"],
+          "properties": {
+            "k": { "type": "boolean" },
+            "q": { "type": "boolean" }
+          }
+        },
+        "development": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minors_off_back_rank", "castled"],
+          "properties": {
+            "minors_off_back_rank": { "type": "integer", "minimum": 0 },
+            "castled": { "type": "boolean" }
+          }
+        },
+        "pawns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["islands", "isolated", "doubled", "backward", "passed"],
+          "properties": {
+            "islands": { "type": "integer", "minimum": 0, "maximum": 4 },
+            "isolated": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "doubled": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "backward": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "passed": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+          }
+        },
+        "king": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sq",
+            "danger_cp",
+            "danger_attackers",
+            "danger_base_sum_cp",
+            "danger_multiplier",
+            "attack_units",
+            "shelter_pips",
+            "flight_squares",
+            "enemy_safe_checks",
+            "enemy_mate_in_1"
+          ],
+          "properties": {
+            "sq": { "$ref": "#/$defs/Square" },
+            "danger_cp": { "type": "integer", "maximum": 0 },
+            "danger_attackers": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/KingDangerAttacker" }
+            },
+            "danger_base_sum_cp": { "type": "integer", "maximum": 0 },
+            "danger_multiplier": { "type": "number", "minimum": 1.0 },
+            "attack_units": { "type": "integer", "minimum": 0 },
+            "shelter_pips": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "flight_squares": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "enemy_safe_checks": { "type": "array", "items": { "$ref": "#/$defs/UciMove" } },
+            "enemy_mate_in_1": { "type": "array", "items": { "$ref": "#/$defs/UciMove" } }
+          }
+        },
+        "space": { "type": "integer", "minimum": 0 },
+        "safe_mobility_total": { "type": "integer", "minimum": 0 },
+        "terms": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TelemetryTerm" }
+        }
+      }
+    },
+    "MoveLedgerEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uci",
+        "san",
+        "piece",
+        "capture",
+        "promotion",
+        "check",
+        "mate",
+        "stalemate",
+        "dest_see_cp",
+        "hangs",
+        "breaks_defense_of",
+        "uncovers"
+      ],
+      "properties": {
+        "uci": { "$ref": "#/$defs/UciMove" },
+        "san": { "type": "string", "minLength": 2 },
+        "piece": { "$ref": "#/$defs/PieceLetter" },
+        "capture": {
+          "oneOf": [
+            { "type": "string", "enum": ["P", "N", "B", "R", "Q"] },
+            { "type": "null" }
+          ]
+        },
+        "promotion": {
+          "oneOf": [
+            { "type": "string", "enum": ["N", "B", "R", "Q"] },
+            { "type": "null" }
+          ]
+        },
+        "check": { "type": "boolean" },
+        "mate": { "type": "boolean" },
+        "stalemate": { "type": "boolean" },
+        "dest_see_cp": { "type": "integer" },
+        "hangs": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "breaks_defense_of": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "uncovers": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+      }
+    },
+    "TelemetryError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "error"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "0.3.0" },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string", "enum": ["invalid_fen", "invalid_uci", "internal_error"] },
+            "message": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "TelemetryPosition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "engine",
+        "fen",
+        "side_to_move",
+        "status",
+        "in_check",
+        "pieces",
+        "squares",
+        "sides",
+        "moves",
+        "summary"
+      ],
+      "properties": {
+        "schema_version": { "type": "string", "const": "0.3.0" },
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["core", "hce", "build"],
+          "properties": {
+            "core": { "type": "string", "minLength": 1 },
+            "hce": { "type": "string", "minLength": 1 },
+            "build": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fen": { "type": "string", "minLength": 1 },
+        "side_to_move": { "$ref": "#/$defs/SideColor" },
+        "status": {
+          "type": "string",
+          "enum": ["ongoing", "checkmate", "stalemate", "insufficient", "fifty_move"]
+        },
+        "in_check": { "type": "boolean" },
+        "pieces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PieceTelemetry" }
+        },
+        "squares": {
+          "type": "array",
+          "minItems": 64,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/SquareTelemetry" }
+        },
+        "sides": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["w", "b"],
+          "properties": {
+            "w": { "$ref": "#/$defs/SideTelemetry" },
+            "b": { "$ref": "#/$defs/SideTelemetry" }
+          }
+        },
+        "moves": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MoveLedgerEntry" }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "phase_mg_ratio",
+            "material_cp",
+            "positional_total_cp",
+            "king_safety_cp",
+            "max_see_cp",
+            "second_max_threat_cp",
+            "tactical_see_adjustment_cp",
+            "endgame_draw_scale",
+            "endgame_draw_reason",
+            "total_1ply_cp"
+          ],
+          "properties": {
+            "phase_mg_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+            "material_cp": { "type": "integer" },
+            "positional_total_cp": { "type": "integer" },
+            "king_safety_cp": { "type": "integer" },
+            "max_see_cp": { "type": "integer", "minimum": 0 },
+            "second_max_threat_cp": { "type": "integer", "minimum": 0 },
+            "tactical_see_adjustment_cp": { "type": "integer" },
+            "endgame_draw_scale": { "type": "number", "minimum": 0, "maximum": 1 },
+            "endgame_draw_reason": {
+              "oneOf": [
+                { "$ref": "#/$defs/EndgameDrawReason" },
+                { "type": "null" }
+              ]
+            },
+            "total_1ply_cp": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}

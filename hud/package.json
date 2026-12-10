@@ -1,0 +1,46 @@
+{
+  "name": "@minotaur-chess/hud",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Modular React chess HUD components, SDF control washes, tactical overlays, inspector panels, and pure view-models for Minotaur Chess.",
+  "exports": {
+    ".": {
+      "@minotaur-chess/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "react-chessboard": "^5.12.4"
+  },
+  "peerDependencies": {
+    "@minotaur-chess/telemetry": "^0.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@minotaur-chess/telemetry": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@minotaur-chess/telemetry": "workspace:*",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.1"
+  }
+}

@@ -1,0 +1,280 @@
+{
+  "schema_version": "0.3.0",
+  "hce_source": "arasan@v22.3.0-port",
+  "provenances": ["arasan_v22_3", "custom_1ply"],
+  "terms": [
+    {
+      "id": "pst",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Piece-square placement"
+    },
+    {
+      "id": "safe_mobility",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Safe mobility"
+    },
+    {
+      "id": "restricted_mobility",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Restricted mobility"
+    },
+    {
+      "id": "outpost",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Outpost"
+    },
+    {
+      "id": "outpost_supported",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Pawn-defended outpost"
+    },
+    {
+      "id": "rook_open_file",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Rook on open file"
+    },
+    {
+      "id": "rook_7th",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Rook on 7th rank"
+    },
+    {
+      "id": "connected_rooks_7th",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Connected rooks on 7th (with {ref})"
+    },
+    {
+      "id": "rook_behind_passer",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Rook behind passed pawn on {ref}"
+    },
+    {
+      "id": "trapped_bishop",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Trapped bishop"
+    },
+    {
+      "id": "trapped_rook",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Trapped rook"
+    },
+    {
+      "id": "bad_bishop",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Bad bishop (blocked by own pawns)"
+    },
+    {
+      "id": "queen_out_early",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Premature queen development"
+    },
+    {
+      "id": "pin_abs",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Pinned to {ref2} by {ref}"
+    },
+    {
+      "id": "passed_pawn",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Passed pawn"
+    },
+    {
+      "id": "connected_passer",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Connected passed pawn"
+    },
+    {
+      "id": "blocked_pawn",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Blocked pawn"
+    },
+    {
+      "id": "isolated_pawn",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Isolated pawn"
+    },
+    {
+      "id": "doubled_pawn",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Doubled pawn"
+    },
+    {
+      "id": "backward_pawn",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Backward pawn"
+    },
+    {
+      "id": "pawn_space",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Advanced pawn space"
+    },
+    {
+      "id": "threat_by_lesser",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Threatened by {ref}"
+    },
+    {
+      "id": "pawn_push_threat",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Pawn-push threat from {ref}"
+    },
+    {
+      "id": "endgame_king_threat",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Endgame king threat from {ref}"
+    },
+    {
+      "id": "king_endgame_activity",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Endgame king activity"
+    },
+    {
+      "id": "king_pawn_proximity",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Endgame king-pawn proximity"
+    },
+    {
+      "id": "king_passer_proximity",
+      "scope": "piece",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Endgame king-passer proximity"
+    },
+    {
+      "id": "center_pawn_control",
+      "scope": "square",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Central pawn control"
+    },
+    {
+      "id": "bishop_pair",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Bishop pair"
+    },
+    {
+      "id": "bishop_pawn_placement",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Pawns on enemy bishop's color"
+    },
+    {
+      "id": "king_shelter",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "King pawn shelter"
+    },
+    {
+      "id": "king_defenders",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Pieces defending king zone"
+    },
+    {
+      "id": "outside_passer",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Outside passed pawn"
+    },
+    {
+      "id": "minor_for_pawns",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Minor piece vs. pawns"
+    },
+    {
+      "id": "exchange_imbalance",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Exchange imbalance (R vs. minor)"
+    },
+    {
+      "id": "rook_vs_two_minors",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Rook vs. two minors"
+    },
+    {
+      "id": "queen_vs_rooks",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Queen vs. two rooks"
+    },
+    {
+      "id": "queen_vs_three_minors",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Queen vs. three minors"
+    },
+    {
+      "id": "simplification_bonus",
+      "scope": "side",
+      "in_tev": true,
+      "provenance": "arasan_v22_3",
+      "label_template": "Simplification advantage (trade pieces, keep pawns)"
+    }
+  ]
+}

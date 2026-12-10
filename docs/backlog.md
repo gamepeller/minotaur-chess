@@ -1,0 +1,54 @@
+# Minotaur Chess — Backlog & Open Engineering Calls
+
+Active open engineering decisions, promoted ideas queued for upcoming phases, and intentionally deferred items. Canonical architecture lives in [architecture.md](architecture.md); phased milestones live in [roadmap.md](roadmap.md); curated references live in [sources.md](sources.md).
+
+---
+
+## 🟡 Active Open Engineering Calls
+
+### Phase 1 (`hud/` + `web/`)
+- **UI Composition Architecture (`ADR-0003`, planned):** Design the clean abstraction layer breaking up `GameView.tsx`, `hudViewModel.ts`, `TelemetryInspectorPanel.tsx`, and `SquareHudLayer.tsx` (evaluating a declarative board-layer registry, multi-stage board pipeline, unified interaction state machine, shared HUD context/store, and composable workbench panel layout).
+- **`hud/` External Consumer Styling Boundary:** Decide how external React applications consume `@minotaur-chess/hud` styles — shipping Tailwind-scanned source + an optional prebuilt CSS bundle vs. splitting headless hooks/view-models from a default styled kit.
+- **Single-Threaded MIT `Arasan v25+` WASM Build & Hosting:** Verify or compile a single-threaded Emscripten WASM build of `Arasan v25+` (`jdart1/arasan-chess`, MIT) + its `.nnue` network (no `SharedArrayBuffer` / COOP-COEP requirement so it works seamlessly inside Google AI Studio and GitHub Pages), and pin a permissive hosting URL alongside MIT `Maia-2` ONNX weights. *(Fallback permissive MIT NNUE candidates if Arasan's single-threaded WASM build hits friction: `Caissa` or `Viridithas`.)*
+- **Macro Spatial & Endgame Geometry Derivation Boundary:** Determine which Phase 1 HUD metrics (Center Control Diamond `d4/e4/d5/e5`, Development count, Total Army Safe Moves, Rule of the Square, Opposition / Key Squares) can be derived cleanly in TypeScript from existing `squares[]` + `pieces[]` vs. which genuinely benefit from C++ bitboard fields in Phase 3.
+
+### Phase 2 (`ariadne/`)
+- **Opening EPD Dataset Packaging (`lichess-org/chess-openings`, CC0):** Decide whether to ship a compact pre-indexed EPD→ECO/name bundle directly inside `@minotaur-chess/ariadne` (zero network latency) or expose a pluggable/lazy-loaded dataset adapter to keep bundle size minimal.
+- **Offline Lichess Puzzle Corpus Verification Harness:** Add an ad hoc verification script under `tools/` that runs `ariadne/`'s multi-ply motif detector and explanations against sampled rows of the CC0 `lichess_db_puzzle.csv` corpus to measure precision/recall across multi-ply Lichess themes (`deflection`, `attraction`, `interference`, `clearance`, `intermezzo`, `sacrifice`, `quietMove`, etc.).
+- **Game-Level PGN Digest:** Extend `ariadne/` beyond single-position and PV sweeps to summarize full games (turning points, pseudo- vs. true sacrifice timeline, positional trajectory curves, and full-game LLM digests).
+
+### DevEx & Infrastructure
+- **Cross-Platform `justfile` (Linux / macOS + Windows):** Convert Windows PowerShell-specific recipes (`New-Item`, `Copy-Item`, `Set-Location`, `npm.cmd`, `$emsdk`) in `justfile` to cross-platform recipes (or thin Python helper entrypoints) ahead of Linux migration.
+- **Frontend Linting / Formatting:** Add `eslint` + `prettier` or `biome` across `telemetry/ts/`, `ariadne/`, `hud/`, and `web/` if code-style drift appears beyond `tsc --noEmit` and `vitest`.
+- **Optional `just serve` Alias:** Decide whether to alias `serve: preview` in `justfile` for convenience alongside `just dev` and `just preview`.
+- **GitHub Issue Labels:** Create lightweight GitHub Issue labels (`telemetry`, `ariadne`, `hud`, `web`, `ui-composition`, `sandbox`) when the public repository is pushed.
+
+---
+
+## 💡 Promoted Ideas Queue (Harvested R&D)
+
+Useful enhancements preserved from earlier R&D that fit naturally into Minotaur once their prerequisite phase lands:
+
+- **9-Category Bitboard Heuristic Highlights:** Beyond Phase 3's Category A items, additional pure 0/1-ply spatial lenses worth evaluating on demand:
+  - *Exact BFS Knight-Hop Distance Map (`0–6` hops)* on hover over a knight or target square.
+  - *Voronoi / Territory Ownership & Stockfish Space Mask* (`c–f` files, 2× weight behind friendly pawns).
+  - *King Cut-Off Zones & Endgame Opposition / 3 Key Squares* masks for pawn and rook endgames.
+  - *Bad Bishop / Pawn-Color Clash & Long-Diagonal Control* lenses.
+- **Shallow-Search "Chinese Room" Benchmark (`tools/`):** Automated evaluation measuring the Elo ceiling of a pure 1-ply + SEE bot reading only `minotaur_telemetry.wasm` (benchmarking how much spatial bookkeeping the telemetry core resolves without tree search).
+- **Optional Permissive Syzygy Tablebase Probing (`Fathom`, MIT):** Optional C/WASM or public API (`tablebase.lichess.ovh`) integration for exact `<= 7`-piece WDL/DTZ alongside `endgame_draw_scale`.
+- **Low-Priority — Compact Binary Telemetry Schema / Wire Format:** Add an optional binary encoding (e.g., flat typed arrays / compact binary struct layout alongside JSON) to eliminate `yyjson` stringify + `JSON.parse()` overhead for ultra-high-volume PV sweeps and batch corpus evaluation.
+
+---
+
+## 🧊 Intentionally Deferred / Back-Pocket
+
+- **Upstream Arasan `v22.3.0` HCE Quirks & Potential Weight Re-Tuning:**
+  - Bugs found inside upstream Arasan `v22.3.0` itself are intentionally preserved verbatim inside `telemetry/engine/src/hce_arasan.cpp` so Arasan's Texel-tuned weights (`telemetry/engine/third_party/arasan/arasan_params.h`) remain calibrated without eval drift.
+  - Specifically tracked: `PAWN_PUSH_THREAT` double-push dead code (`scoring.cpp:1303-1329`, `rank_mask[1]`/`[6]` off-by-one + target-vs-landing safety mask). (`Board::canCastle(ColorType)` is already fixed per-side in `hce_arasan.cpp` with zero current impact since `TRAPPED_ROOK == 0`.)
+  - Revisit only if running a full Texel re-tuning pass or swapping/adding another classical HCE backend.
+- **Category B 0/1-Ply Blind Spots ([research/telemetry-hce-blind-spots.md](research/telemetry-hce-blind-spots.md)):**
+  - Static endgame zugzwang detection (high false-positive risk without null-move search — better proven in `ariadne/` using engine evals).
+  - Geometric fortress & blockade recognition (complex pawn-barrier topology; risk of false draw calls when sacrifices break through).
+  - Custom Texel re-tuning of 1-ply HCE weights (breaks upstream Arasan `v22.3.0` provenance parity).
+  - Full color-complex dominance hole networks (risks violating quiet-by-default HUD legibility).
+- **Swappable Classical HCE Backends:** `hce_arasan.{h,cpp}` is isolated behind `evaluate_arasan_hce(const chess::Board&)` so alternative permissive HCEs (`Lynx` MIT ~3340 CCRL pure-HCE, `Euwe` Apache-2.0) can be evaluated or added later without changing the telemetry contract.

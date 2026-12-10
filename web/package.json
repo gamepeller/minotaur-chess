@@ -1,0 +1,35 @@
+{
+  "name": "minotaur-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Standalone browser workbench app composing @minotaur-chess/telemetry, @minotaur-chess/ariadne, and @minotaur-chess/hud.",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@minotaur-chess/ariadne": "workspace:*",
+    "@minotaur-chess/hud": "workspace:*",
+    "@minotaur-chess/telemetry": "workspace:*",
+    "chess.js": "^1.4.0",
+    "onnxruntime-web": "^1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

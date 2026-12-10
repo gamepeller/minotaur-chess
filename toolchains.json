@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "notes": "Single source of truth for pinned Minotaur Chess toolchain versions. CI workflows read these directly; run `just doctor` to compare local installed versions against this file.",
+  "python": "3.12.16",
+  "uv": "0.13.9",
+  "node": "26.13.1",
+  "pnpm": "12.23.0",
+  "emscripten": "7.0.1",
+  "cmake": "4.4.4",
+  "ninja": "1.13.2",
+  "just": "1.59.0"
+}

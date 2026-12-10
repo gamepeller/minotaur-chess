@@ -1,0 +1,15 @@
+{
+  "name": "minotaur-chess",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm --filter minotaur-web dev",
+    "preview": "pnpm --filter minotaur-web preview",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  }
+}

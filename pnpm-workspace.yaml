@@ -1,0 +1,11 @@
+packages:
+  - telemetry/ts
+  - ariadne
+  - hud
+  - web
+
+allowBuilds:
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - '@types/react@19.3.1'

@@ -1,0 +1,39 @@
+# Dependencies & environments
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Build outputs
+telemetry/engine/build/
+telemetry/engine/build-wasm/
+telemetry/ts/dist/
+ariadne/dist/
+hud/dist/
+web/dist/
+web/public/wasm/
+build/
+dist/
+
+# Large external assets & local runtime state (populated via tools/fetch_assets.py)
+data/*
+!data/.gitkeep
+*.onnx
+*.pt
+*.pth
+*.pgn
+*.csv
+*.zst
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+.env
+.env.local

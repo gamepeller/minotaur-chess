@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minotaur-chess.dev/contracts/preview.schema.json",
+  "title": "MovePreview",
+  "description": "Drag-preview diff payload returned by telemetry_preview_move(fen, uci).",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/PreviewError" },
+    { "$ref": "#/$defs/PreviewDiff" }
+  ],
+  "$defs": {
+    "Square": {
+      "type": "string",
+      "pattern": "^[a-h][1-8]$"
+    },
+    "SquarePair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "#/$defs/Square" },
+        "to": { "$ref": "#/$defs/Square" }
+      }
+    },
+    "UncoveredLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slider", "to", "via"],
+      "properties": {
+        "slider": { "$ref": "#/$defs/Square" },
+        "to": { "$ref": "#/$defs/Square" },
+        "via": { "$ref": "#/$defs/Square" }
+      }
+    },
+    "PreviewError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "error"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "0.3.0" },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string", "enum": ["invalid_fen", "invalid_uci", "internal_error"] },
+            "message": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "PreviewDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "fen_before",
+        "uci",
+        "fen_after",
+        "legal",
+        "dest_see_cp",
+        "dest_tally",
+        "broken_defenses",
+        "new_attacks",
+        "new_defenses",
+        "uncovered_lines",
+        "newly_hanging",
+        "safe_mobility",
+        "summary_delta"
+      ],
+      "properties": {
+        "schema_version": { "type": "string", "const": "0.3.0" },
+        "kind": { "type": "string", "const": "preview" },
+        "fen_before": { "type": "string", "minLength": 1 },
+        "uci": { "type": "string", "minLength": 4 },
+        "fen_after": { "type": ["string", "null"] },
+        "legal": { "type": "boolean" },
+        "dest_see_cp": { "type": "integer" },
+        "dest_tally": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attackers", "defenders"],
+          "properties": {
+            "attackers": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "defenders": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+          }
+        },
+        "broken_defenses": { "type": "array", "items": { "$ref": "#/$defs/SquarePair" } },
+        "new_attacks": { "type": "array", "items": { "$ref": "#/$defs/SquarePair" } },
+        "new_defenses": { "type": "array", "items": { "$ref": "#/$defs/SquarePair" } },
+        "uncovered_lines": { "type": "array", "items": { "$ref": "#/$defs/UncoveredLine" } },
+        "newly_hanging": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "safe_mobility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["piece_before", "piece_after", "side_before", "side_after"],
+          "properties": {
+            "piece_before": { "type": "integer", "minimum": 0 },
+            "piece_after": { "type": "integer", "minimum": 0 },
+            "side_before": { "type": "integer", "minimum": 0 },
+            "side_after": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "summary_delta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total_1ply_cp", "positional_total_cp", "tactical_see_adjustment_cp"],
+          "properties": {
+            "total_1ply_cp": { "type": "integer" },
+            "positional_total_cp": { "type": "integer" },
+            "tactical_see_adjustment_cp": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}
