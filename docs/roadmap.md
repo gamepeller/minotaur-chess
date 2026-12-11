@@ -1,6 +1,6 @@
 # Minotaur Chess — Phased Roadmap
 
-Product philosophy and tool boundaries live in [architecture.md](architecture.md); open engineering calls and deferred items live in [backlog.md](backlog.md); curated references and licensing rules live in [sources.md](sources.md).
+Product philosophy and tool boundaries live in [architecture.md](architecture.md); the priority × complexity backlog and deferred items live in [backlog.md](backlog.md); curated references and licensing rules live in [sources.md](sources.md).
 
 ---
 

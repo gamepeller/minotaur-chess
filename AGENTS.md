@@ -7,7 +7,7 @@ Read this before editing code, changing contracts, or adding dependencies.
 - **Architecture, philosophy & tool boundaries:** [docs/architecture.md](docs/architecture.md)
 - **Technical data model & semantic boundaries:** [docs/data-model.md](docs/data-model.md)
 - **Phased roadmap & milestones:** [docs/roadmap.md](docs/roadmap.md)
-- **Open implementation calls & deferred items:** [docs/backlog.md](docs/backlog.md)
+- **Backlog (priority × complexity matrix) & deferred items:** [docs/backlog.md](docs/backlog.md)
 - **Curated references & license traps:** [docs/sources.md](docs/sources.md)
 - **Architecture Decision Records:** [docs/adr/](docs/adr/)
 - **0/1-ply blind-spot research catalog:** [docs/research/telemetry-hce-blind-spots.md](docs/research/telemetry-hce-blind-spots.md)

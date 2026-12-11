@@ -40,7 +40,7 @@ flowchart LR
 - [docs/architecture.md](docs/architecture.md) — Core philosophy, 4-tool boundaries, Facts vs. Synthesis vs. UI razor, and ply-horizon motif split
 - [docs/data-model.md](docs/data-model.md) — High-level technical map of `telemetry/` outputs, `ariadne/` semantic aggregations, and the `hud/` presentation boundary
 - [docs/roadmap.md](docs/roadmap.md) — Phased roadmap (`Frontend Composition & Power → Bootstrap Ariadne → Finalize Telemetry → Freeze Schema 1.0`)
-- [docs/backlog.md](docs/backlog.md) — Active open calls, promoted ideas, and deferred engineering items
+- [docs/backlog.md](docs/backlog.md) — Priority × complexity task matrix, open decisions, and deferred engineering items
 - [docs/sources.md](docs/sources.md) — Curated engines, datasets, libraries, prior art, and permissive vs. copyleft licensing reference
 - [docs/adr/](docs/adr/) — Architecture Decision Records
 - [docs/research/telemetry-hce-blind-spots.md](docs/research/telemetry-hce-blind-spots.md) — 0/1-ply HCE & SEE blind-spot synthesis and Category A/B/C scope framework

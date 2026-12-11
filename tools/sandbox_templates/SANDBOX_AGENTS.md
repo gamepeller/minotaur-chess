@@ -15,7 +15,7 @@ Full monorepo documentation is mirrored into `docs/` for context. **Do not edit 
 | [docs/architecture.md](docs/architecture.md) | **Core philosophy & 4-tool boundaries.** Facts (`telemetry/`) vs. Synthesis (`ariadne/`) vs. Adapter/Workbench (`web/`) vs. Agnostic Presentation (`hud/`), 4-layer interaction grammar, ply-horizon motif split, and explicit non-goals. |
 | [docs/data-model.md](docs/data-model.md) | **Technical data-flow mental map.** Concise overview of `telemetry/` payloads, `ariadne/` `ChessFact` semantics, `web/` Minotaur→HUD translation, and `@minotaur-chess/hud`'s agnostic boundary. |
 | [docs/roadmap.md](docs/roadmap.md) | **Phased build plan.** Phase 1 (`hud/` + `web/` UI composition overhaul, permissive piece SVGs, modular widgets, PGN scrubber, Arasan + Maia-2 defaults) → Phase 2 (`ariadne/`) → Phase 3 (`telemetry/`) → Phase 4 (`1.0.0` freeze). |
-| [docs/backlog.md](docs/backlog.md) | **Open engineering calls & deferred items.** Active decisions, promoted R&D ideas, and back-pocket HCE notes. |
+| [docs/backlog.md](docs/backlog.md) | **Backlog & deferred items.** Priority × complexity task matrix (Quick Wins / Chip Away / Fill-ins / Someday), open decisions, and back-pocket HCE notes. |
 | [docs/adr/](docs/adr/) | **Architecture Decision Records.** Architecture, provenance, and sandbox mirroring decisions. |
 | [docs/sources.md](docs/sources.md) | Curated dependencies, permissive piece artwork licenses, datasets, and licensing traps to avoid. |
 | [docs/research/telemetry-hce-blind-spots.md](docs/research/telemetry-hce-blind-spots.md) | 0/1-ply HCE & SEE blind-spot research catalog (Category A/B/C framework). |
