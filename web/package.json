@@ -13,20 +13,26 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@minotaur-chess/ariadne": "workspace:*",
     "@minotaur-chess/hud": "workspace:*",
     "@minotaur-chess/telemetry": "workspace:*",
     "chess.js": "^1.4.0",
+    "flexlayout-react": "^0.11.2",
+    "lucide-react": "^1.89.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.13.0",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.2",
     "vite": "^8.3.8",

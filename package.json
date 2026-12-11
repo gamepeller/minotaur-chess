@@ -11,5 +11,8 @@
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
     "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10"
   }
 }

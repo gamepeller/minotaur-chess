@@ -27,7 +27,7 @@ interface SquareColorInputProps {
   onCommit: (nextHex: string) => void;
 }
 
-function BoardSwatchIcon({
+export function BoardSwatchIcon({
   lightSquare,
   darkSquare,
   className = 'h-3.5 w-3.5',
@@ -196,23 +196,31 @@ const HUE_STOPS = [
   { offset: '100%', color: '#FF0000' },
 ] as const;
 
+export interface BoardColorPickerPanelProps {
+  colors: BoardColors;
+  onChange: (next: BoardColors) => void;
+  onClose?: () => void;
+}
+
 /**
- * Out-of-the-way collapsible popover for customizing chessboard light/dark square colors.
- * Supports HSV sliders, native color pickers, editable hex inputs, and desaturated HUD-safe presets.
+ * Standalone board color editor body (HSV sliders, hex/native inputs, presets) suitable
+ * for mounting inside any host popover/portal (e.g., @base-ui/react Popover) or inline panel.
  */
-export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
-  const [open, setOpen] = useState(false);
+export function BoardColorPickerPanel({
+  colors,
+  onChange,
+  onClose,
+}: BoardColorPickerPanelProps) {
   const [activeSlot, setActiveSlot] = useState<SquareSlot>('lightSquare');
   const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(colors.lightSquare));
-  const containerRef = useRef<HTMLDivElement>(null);
   const gradientPrefix = useId();
+  const idPrefix = useId();
 
   const isDefault = boardColorsEqual(colors, DEFAULT_BOARD_COLORS);
   const activeHex = colors[activeSlot];
 
-  // Keep HSV draft synced when switching slots or picking presets/hex/native colors,
-  // while preserving the current hue if saturation or value is 0 (achromatic).
   useEffect(() => {
+    void activeSlot;
     setHsv((prev) => {
       if (hsvToHex(prev).toUpperCase() === activeHex.toUpperCase()) {
         return prev;
@@ -225,6 +233,171 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
       };
     });
   }, [activeHex, activeSlot]);
+
+  const handleHsvChange = (patch: Partial<HsvColor>) => {
+    const nextHsv: HsvColor = { ...hsv, ...patch };
+    setHsv(nextHsv);
+    const nextHex = hsvToHex(nextHsv);
+    onChange({
+      ...colors,
+      [activeSlot]: nextHex,
+    });
+  };
+
+  const satStart = hsvToHex({ h: hsv.h, s: 0, v: hsv.v });
+  const satEnd = hsvToHex({ h: hsv.h, s: 100, v: hsv.v });
+  const valEnd = hsvToHex({ h: hsv.h, s: hsv.s, v: 100 });
+
+  return (
+    <div className="w-80 space-y-3 rounded-lg border border-neutral-700/90 bg-neutral-900/95 p-3 shadow-xl backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-neutral-200">Board Colors</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                lightSquare: colors.darkSquare,
+                darkSquare: colors.lightSquare,
+              })
+            }
+            title="Swap light and dark square colors"
+            className="rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-200 focus-visible:outline-2 focus-visible:outline-neutral-400"
+          >
+            Swap
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange({ ...DEFAULT_BOARD_COLORS })}
+            disabled={isDefault}
+            title="Reset to default board colors"
+            className="rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-neutral-400"
+          >
+            Reset
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close board colors"
+              className="ml-0.5 rounded px-1.5 py-0.5 text-xs text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-neutral-400"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        <SquareColorInput
+          id={`${idPrefix}-light`}
+          label="Light"
+          value={colors.lightSquare}
+          selected={activeSlot === 'lightSquare'}
+          onSelect={() => setActiveSlot('lightSquare')}
+          onCommit={(lightSquare) => onChange({ ...colors, lightSquare })}
+        />
+        <SquareColorInput
+          id={`${idPrefix}-dark`}
+          label="Dark"
+          value={colors.darkSquare}
+          selected={activeSlot === 'darkSquare'}
+          onSelect={() => setActiveSlot('darkSquare')}
+          onCommit={(darkSquare) => onChange({ ...colors, darkSquare })}
+        />
+      </div>
+
+      <div className="space-y-1.5 rounded-lg border border-neutral-800 bg-neutral-950/80 p-2.5">
+        <div className="flex items-center justify-between text-[10px] text-neutral-400">
+          <span>
+            Tuning{' '}
+            <strong className="font-semibold text-neutral-200">
+              {activeSlot === 'lightSquare' ? 'Light' : 'Dark'}
+            </strong>{' '}
+            square (HSV)
+          </span>
+          <span className="font-mono text-neutral-500">{activeHex}</span>
+        </div>
+
+        <HsvSliderRow
+          id={`${idPrefix}-hsv-h`}
+          label="H"
+          value={hsv.h}
+          max={359}
+          unit="°"
+          gradientId={`${gradientPrefix}-hue`}
+          stops={HUE_STOPS}
+          onChange={(h) => handleHsvChange({ h })}
+        />
+        <HsvSliderRow
+          id={`${idPrefix}-hsv-s`}
+          label="S"
+          value={hsv.s}
+          max={100}
+          unit="%"
+          gradientId={`${gradientPrefix}-sat`}
+          stops={[
+            { offset: '0%', color: satStart },
+            { offset: '100%', color: satEnd },
+          ]}
+          onChange={(s) => handleHsvChange({ s })}
+        />
+        <HsvSliderRow
+          id={`${idPrefix}-hsv-v`}
+          label="V"
+          value={hsv.v}
+          max={100}
+          unit="%"
+          gradientId={`${gradientPrefix}-val`}
+          stops={[
+            { offset: '0%', color: '#000000' },
+            { offset: '100%', color: valEnd },
+          ]}
+          onChange={(v) => handleHsvChange({ v })}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-[10px] font-medium text-neutral-400">
+          Presets (low-saturation for clear HUD washes)
+        </span>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Board color presets">
+          {BOARD_COLOR_PRESETS.map((preset) => {
+            const active = boardColorsEqual(colors, preset.colors);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onChange({ ...preset.colors })}
+                aria-pressed={active}
+                title={`${preset.label} (${preset.colors.lightSquare} / ${preset.colors.darkSquare})`}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-neutral-400 ${
+                  active
+                    ? 'border-neutral-500 bg-neutral-800 text-neutral-100'
+                    : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                }`}
+              >
+                <BoardSwatchIcon
+                  lightSquare={preset.colors.lightSquare}
+                  darkSquare={preset.colors.darkSquare}
+                />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Out-of-the-way collapsible popover for customizing chessboard light/dark square colors.
+ * Supports HSV sliders, native color pickers, editable hex inputs, and desaturated HUD-safe presets.
+ */
+export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -248,20 +421,6 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
-
-  const handleHsvChange = (patch: Partial<HsvColor>) => {
-    const nextHsv: HsvColor = { ...hsv, ...patch };
-    setHsv(nextHsv);
-    const nextHex = hsvToHex(nextHsv);
-    onChange({
-      ...colors,
-      [activeSlot]: nextHex,
-    });
-  };
-
-  const satStart = hsvToHex({ h: hsv.h, s: 0, v: hsv.v });
-  const satEnd = hsvToHex({ h: hsv.h, s: 100, v: hsv.v });
-  const valEnd = hsvToHex({ h: hsv.h, s: hsv.s, v: 100 });
 
   return (
     <div ref={containerRef} className="relative inline-block">
@@ -288,146 +447,13 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
           id="board-color-popover"
           role="dialog"
           aria-label="Board background colors"
-          className="absolute right-0 top-full z-30 mt-2 w-80 space-y-3 rounded-xl border border-neutral-700/90 bg-neutral-900/95 p-3 shadow-xl backdrop-blur-sm"
+          className="absolute right-0 top-full z-30 mt-2"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-neutral-200">Board Colors</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    lightSquare: colors.darkSquare,
-                    darkSquare: colors.lightSquare,
-                  })
-                }
-                title="Swap light and dark square colors"
-                className="rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-200 focus-visible:outline-2 focus-visible:outline-neutral-400"
-              >
-                Swap
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange({ ...DEFAULT_BOARD_COLORS })}
-                disabled={isDefault}
-                title="Reset to default board colors"
-                className="rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-neutral-400"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close board colors"
-                className="ml-0.5 rounded px-1.5 py-0.5 text-xs text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-neutral-400"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-
-          {/* Click either square card to target it with the HSV sliders */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <SquareColorInput
-              id="board-light-square-color"
-              label="Light"
-              value={colors.lightSquare}
-              selected={activeSlot === 'lightSquare'}
-              onSelect={() => setActiveSlot('lightSquare')}
-              onCommit={(lightSquare) => onChange({ ...colors, lightSquare })}
-            />
-            <SquareColorInput
-              id="board-dark-square-color"
-              label="Dark"
-              value={colors.darkSquare}
-              selected={activeSlot === 'darkSquare'}
-              onSelect={() => setActiveSlot('darkSquare')}
-              onCommit={(darkSquare) => onChange({ ...colors, darkSquare })}
-            />
-          </div>
-
-          {/* Live HSV sliders for the selected square */}
-          <div className="space-y-1.5 rounded-lg border border-neutral-800 bg-neutral-950/80 p-2.5">
-            <div className="flex items-center justify-between text-[10px] text-neutral-400">
-              <span>
-                Tuning{' '}
-                <strong className="font-semibold text-neutral-200">
-                  {activeSlot === 'lightSquare' ? 'Light' : 'Dark'}
-                </strong>{' '}
-                square (HSV)
-              </span>
-              <span className="font-mono text-neutral-500">{activeHex}</span>
-            </div>
-
-            <HsvSliderRow
-              id="board-hsv-h"
-              label="H"
-              value={hsv.h}
-              max={359}
-              unit="°"
-              gradientId={`${gradientPrefix}-hue`}
-              stops={HUE_STOPS}
-              onChange={(h) => handleHsvChange({ h })}
-            />
-            <HsvSliderRow
-              id="board-hsv-s"
-              label="S"
-              value={hsv.s}
-              max={100}
-              unit="%"
-              gradientId={`${gradientPrefix}-sat`}
-              stops={[
-                { offset: '0%', color: satStart },
-                { offset: '100%', color: satEnd },
-              ]}
-              onChange={(s) => handleHsvChange({ s })}
-            />
-            <HsvSliderRow
-              id="board-hsv-v"
-              label="V"
-              value={hsv.v}
-              max={100}
-              unit="%"
-              gradientId={`${gradientPrefix}-val`}
-              stops={[
-                { offset: '0%', color: '#000000' },
-                { offset: '100%', color: valEnd },
-              ]}
-              onChange={(v) => handleHsvChange({ v })}
-            />
-          </div>
-
-          {/* Desaturated HUD-safe presets + Classic */}
-          <div className="space-y-1.5">
-            <span className="block text-[10px] font-medium text-neutral-400">
-              Presets (low-saturation for clear HUD washes)
-            </span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Board color presets">
-              {BOARD_COLOR_PRESETS.map((preset) => {
-                const active = boardColorsEqual(colors, preset.colors);
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => onChange({ ...preset.colors })}
-                    aria-pressed={active}
-                    title={`${preset.label} (${preset.colors.lightSquare} / ${preset.colors.darkSquare})`}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-neutral-400 ${
-                      active
-                        ? 'border-neutral-500 bg-neutral-800 text-neutral-100'
-                        : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
-                    }`}
-                  >
-                    <BoardSwatchIcon
-                      lightSquare={preset.colors.lightSquare}
-                      darkSquare={preset.colors.darkSquare}
-                    />
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <BoardColorPickerPanel
+            colors={colors}
+            onChange={onChange}
+            onClose={() => setOpen(false)}
+          />
         </div>
       )}
     </div>

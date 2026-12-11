@@ -24,10 +24,13 @@ just preview     # http://localhost:4173
 
 ## Structure
 
-- **`web/src/minotaur/`:** Minotaur→HUD translation adapter (`hudAdapter.ts`), Ariadne-backed inspector (`MinotaurInspectorPanel.tsx`), and curated test positions (`presetPositions.ts`) — maps canonical `w`/`b` `@minotaur-chess/telemetry` + `@minotaur-chess/ariadne` outputs and `boardOrientation` into pure data-model-agnostic `@minotaur-chess/hud` props.
-- **`web/src/game/`:** Browser workbench views (`GameView.tsx`), transactional `chess.js` game state (`gamePositionState.ts`), FEN/EPD sanitization (`fenUtils.ts`), viewport sizing (`boardLayout.ts`), random position client (`randomFenClient.ts`), and Maia/UCI sidebar panels (`MaiaMovesPanel.tsx`, `UciEngineNotice.tsx`).
-- **`web/src/engines/`:** Browser WASM/ONNX runtime & worker adapters (`telemetryRuntime.ts`, `uciWorkerClient.ts`, `uciWasiHost.ts`, `maiaWorkerClient.ts`, `maiaCodec.ts`, `engineTypes.ts`, `engineConfig.ts`, `useEngineRuntime.ts`).
-- **`web/src/app/`:** Application shell and engine configuration drawer.
+- **`web/src/workspace/`:** 2-layer Sovereign Board, high-density `flexlayout-react` shell, and per-host Overlay Widget docking system (`WorkbenchShell.tsx`, `SovereignBoardLayer.tsx`, `TopDockRail.tsx`, `OverlayWidgetSystem.tsx`, `overlayWidgets.ts`, `panelRegistry.ts`, `layoutModel.ts`, `flexlayoutTheme.css`, `WorkspaceActionsContext.tsx`).
+- **`web/src/state/`:** Selector-based `zustand` workbench store (`workbenchStore.ts`, `WorkbenchStoreProvider.tsx`) decoupling panels from prop-drilling and isolating 60fps board hover updates.
+- **`web/src/panels/` & `web/src/widgets/`:** 13 granular, pinnable dockable panels (`PositionSummary`, multi-instance sticky/pinnable `SquareReceipt`, `MovePreview`, `LiveContext`, `HudControls`, standalone `VisualKey`, `BoardMirror`, `UciEval`, `OnePlyEval`, `Position`, `UciEngine`, `Maia`, `EngineSettings`) plus 4 Overlay Widgets (`board-controls`, `board-stage-tools`, `hud-quick`, `engine-status`) that dock on the Top Rail, inside & on top of any panel or board viewport edge, or free-float.
+- **`web/src/minotaur/`:** Declarative Board-Layer Registry (`layerRegistry.ts`), pure-TS Interaction FSM (`interactionFsm.ts`), Ariadne→HUD adapter (`hudAdapter.ts`), and curated test positions (`presetPositions.ts`).
+- **`web/src/game/`:** Transactional `chess.js` game state (`gamePositionState.ts`), FEN/EPD sanitization (`fenUtils.ts`), Maia auto-reply helpers (`boardLayout.ts`), random position client (`randomFenClient.ts`), and Maia/UCI subviews (`MaiaMovesPanel.tsx`, `UciEngineNotice.tsx`).
+- **`web/src/engines/`:** Root-mounted headless runtime controllers (`EngineControllers.tsx`, `useEngineRuntime.ts`) and browser WASM/ONNX worker adapters (`telemetryRuntime.ts`, `uciWorkerClient.ts`, `uciWasiHost.ts`, `maiaWorkerClient.ts`, `maiaCodec.ts`, `engineTypes.ts`, `engineConfig.ts`).
+- **`web/src/app/`:** Minimal application entrypoint composing `EngineRuntimeProvider` above `WorkbenchShell`.
 
 ---
 
@@ -40,7 +43,7 @@ just preview     # http://localhost:4173
   - `VITE_TELEMETRY_WASM_URL`
   - `VITE_UCI_ENGINE_JS_URL` / `VITE_UCI_ENGINE_WASM_URL` / `VITE_UCI_SEARCH_DEPTH` (default `18`, clamped `8..24`)
   - `VITE_MAIA_MODEL_URL` / `VITE_ONNX_WASM_BASE_URL`
-- **Defaults & Overrides:** `Maia-2` (`renatospc/maia2-rapid` MIT ONNX on Hugging Face) is pre-configured as the default model URL (loaded on demand when requested); Phase 1.4 adds a permissive MIT single-threaded UCI WASM engine default (**Arasan** target) across both `minotaur-web` and the sandbox mirror, while keeping all custom UCI/Maia URLs runtime-configurable.
+- **Defaults & Overrides:** MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) and MIT `Maia-2` (`renatospc/maia2-rapid` ONNX) are pre-configured as on-demand development defaults (with pinned revisions, browser SHA-256 verification, and an automated `Arasan v26+` WASI pipeline tracked in [docs/backlog.md](../docs/backlog.md)), while keeping all custom UCI/Maia URLs runtime-configurable.
 
 ---
 
@@ -56,4 +59,4 @@ just test-sandbox
 
 ## Upcoming Workbench Milestones
 
-See [docs/roadmap.md](../docs/roadmap.md) for active Phase 1–2 work: breaking up the monolithic `GameView.tsx` into a composable panel shell, adding PGN/move-tree navigation & Ply-Scrubbing X-Ray, live play vs. Maia-2/UCI with optional clock, HUD Layer Studio, and Phase 2 Ariadne PV-Sweep + 1-click LLM fact report export.
+See [docs/roadmap.md](../docs/roadmap.md) and [ADR-0004](../docs/adr/0004-sovereign-board-flexlayout-workbench.md) for active Phase 1.2–2 work: permissive piece sets, click-to-move + promotion picker, hold-to-peek hotkeys, PGN/move-tree navigation & Ply-Scrubbing X-Ray, live play vs. Maia-2/UCI with optional clock, and Phase 2 Ariadne PV-Sweep + 1-click LLM fact report export.

@@ -8,15 +8,15 @@ Product philosophy and tool boundaries live in [architecture.md](architecture.md
 
 - **`telemetry/` (`v0.3.0`, package & schema in lockstep):** Standalone `minotaur_telemetry.wasm` (`238.4 KB`), isolated faithful Arasan v22.3.0 HCE (39 pure terms, 107/113 params), pin-aware SEE, 1-ply tactics, drag-preview diffs, stronger-side-aware `endgame_draw_scale` + `endgame_draw_reason`, JSON Schemas, and verified Vitest + Python `wasmtime` suites.
 - **`ariadne/` (`v0.1.0` — Phase 1.0 complete):** Headless, orientation-agnostic single-position semantic aggregation (`ChessFact` stream, 55-entry `FACT_CATALOG`, 4 lossless projections, canonical `w`/`b` combat tallies & strategic zones), ready for Phase 2 multi-ply synthesis.
-- **`hud/` (`@minotaur-chess/hud`) & `web/` (`minotaur-web`):** Data-model-agnostic React board/shader/widget primitives (`hud/`, zero imports from `telemetry/`, `ariadne/`, or `chess.js`) composed by `web/src/minotaur/` + `web/src/game/` with 1-ply SDF control wash, Ariadne-backed inspector & corner badges, drag-preview diff, board flip, unified 1-ply & UCI eval bars, Maia-2 `onnxruntime-web` predictions + auto-reply, random FEN fetcher, and verified flattened sandbox export (`just test-sandbox`).
+- **`hud/` (`@minotaur-chess/hud`) & `web/` (`minotaur-web` — Phase 1.1 complete):** Data-model-agnostic React board/shader/widget primitives (`hud/`, decoupled 3-layer `<MemoizedChessboard>` + direct `<SdfWashCanvas>`, zero imports from `telemetry/`, `ariadne/`, or `chess.js`) composed by `web/`'s 2-layer Sovereign Board + `flexlayout-react` dockable workbench, per-host Overlay Widget system, 13 granular pinnable panels, declarative HUD Layer Registry, Interaction FSM, selector-based `zustand` store, root-mounted headless WASM/UCI (`Caissa 2.0` MIT)/`Maia-2` controllers, and verified flattened sandbox export (`just test-sandbox`).
 
 ---
 
 ## Build Order
 
 ```text
-Phase 1.0 (Complete): Data Model Map + Ariadne Bootstrap + Agnostic hud/ Extraction
-   └─▶ Phase 1.1–1.4 (Next): Frontend Composition Overhaul & Workbench Power (hud/ + web/)
+Phase 1.0–1.1 (Complete): Data Model Map + Ariadne Bootstrap + Agnostic hud/ + Sovereign-Board Workbench
+   └─▶ Phase 1.2–1.4 (Next): Piece Sets, Click-to-Move/Peek, Macro HUD Widgets & Move Tree (hud/ + web/)
           └─▶ Phase 2: Full Ariadne Multi-Ply Synthesis (PV-Sweep, Motifs, ECO, LLM Reports)
                  └─▶ Phase 3: Finalize Telemetry (0/1-ply blind spots & geometric motifs)
                         └─▶ Phase 4: Freeze Schema 1.0.0 & Public OSS Launch
@@ -36,17 +36,13 @@ Completed in [ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md) and do
 - [x] **Make `@minotaur-chess/hud` 100% Data-Model-Agnostic:** Generalized `hud/` into pure board/SDF/overlay/bar/chrome primitives (`react-chessboard` as sole runtime dependency; zero imports from `telemetry/`, `ariadne/`, or `chess.js`, enforced by `hudIsolation.test.ts`), relocated Minotaur→HUD translation & Ariadne inspector into `web/src/minotaur/`, and relocated game/engine modules into `web/src/game/` and `web/src/engines/`.
 - [x] **Sync Repo Boundaries & Flowcharts:** Added [ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md) and aligned flowcharts and boundary descriptions across `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/data-model.md`, package READMEs, and `SANDBOX_AGENTS.md`.
 
-### 1.1 Rethink UI Composition & Abstractions (Next — Informed by `1.0`)
-**The Problem:** Phase 1.0 cleanly separated chess semantics (`ariadne/`), Minotaur visual mapping (`web/src/minotaur/`), and agnostic UI primitives (`hud/`), but composition inside `web/` still has structural scaling bottlenecks:
-- `web/src/game/GameView.tsx` (25+ `useState` hooks) hardcodes a rigid 3-column layout, prop-drills 15+ props per panel, and mixes board layout/resizing, WASM caching, UCI streaming, Maia auto-play, and FEN loading in one component.
-- `web/src/minotaur/hudAdapter.ts` and `web/src/minotaur/MinotaurInspectorPanel.tsx` still wire visual channels, legend swatches, and solo filters across multiple manual switch/render touchpoints whenever a new visual cue is added.
-- Interaction modes (`dragFrom`, `hoveredSquare`, `soloOverlay`, `hoveredMaiaMove`) rely on manual state resets scattered across callbacks — before click-to-move, promotion, hold-to-peek hotkeys, ply-scrubbing, or active-recall are even added.
+### 1.1 ✅ Completed — Sovereign-Board `flexlayout-react` Workbench & Composable UI Core
+Completed in [ADR-0004](adr/0004-sovereign-board-flexlayout-workbench.md):
 
-**Required Outcomes (concrete React/state architecture designed before refactoring):**
-- [ ] **Self-contained HUD layers:** Adding a new visual cue registers once and automatically wires into board rendering, toggles, solo-preview, hold-to-peek hotkeys, presets, and the visual key legend.
-- [ ] **Composable `hud/` exports:** Independently mountable board, layer controls, visual legend, receipts, bars, and charts with first-class presets (`"1-Ply Facts"`, `"Tactics"`, `"Positional"`, `"Full Workbench"`, custom profiles).
-- [ ] **Conflict-free board interactions:** Cleanly coordinate hover, drag, click-to-move, promotion picker, solo-preview, hold-to-peek hotkeys, and ply-scrubbing without fighting flags.
-- [ ] **Thin composable `web/` workbench shell:** Break `GameView.tsx` into isolated hooks (telemetry, UCI, Maia, game tree) and toggleable/dockable workbench panels.
+- [x] **Self-contained HUD Layer Registry (`web/src/minotaur/layerRegistry.ts`):** Every board visual cue registers once and drives board rendering, per-cue/per-group toggles, 4 HUD presets (`1-Ply Facts`, `Tactics`, `Positional`, `Clean Board`), hover-to-solo, and the standalone `Visual Key` panel.
+- [x] **Conflict-free Board Interaction FSM (`web/src/minotaur/interactionFsm.ts`):** Pure-TS discriminated-union state machine (`idle`, `hovering`, `selected`, `dragging`, `promoting`, `soloPreview`, `peeking`) with sticky `lastHoveredSquare` and explicit precedence rules ready for Phase 1.2 click-to-move, promotion, and hold-to-peek hotkeys.
+- [x] **2-Layer Sovereign Board + High-Density `flexlayout-react` Shell & Overlay Widgets (`web/src/workspace/`):** Layer 0 renders the sovereign Board at exact user-set `sizePx` (never auto-grows/shrinks from panels, `Pin to Center` toggle, built-in + standalone dockable Eval Bars); Layer 1 hosts `flexlayout-react` with an indestructible transparent click-through `board-spacer` (allowing panels to be placed freely *over* the board + synced `Board Mirror`); a dedicated Overlay Widget system (`overlayWidgets.ts`, `OverlayWidgetSystem.tsx`) lets lightweight toolbars (`board-controls`, `board-stage-tools`, `hud-quick`, `engine-status`) with micro grip handles dock on the 34px Top Rail, dock **inside and on top of** any panel or the board viewport edge (horizontal or auto-vertical), or free-float with collapsible icon pills, container-query flexible panel margins, and WYSIWYG `Copy / Import Layout JSON`.
+- [x] **Granular Pinnable Panels, Board Drag Performance & Headless Engine Controllers:** Replaced monolithic `GameView.tsx` and `MinotaurInspectorPanel.tsx` with a selector-based `zustand` store (`web/src/state/`), root-mounted `EngineRuntimeProvider`, and 13 focused panels (`position-summary`, multi-instance sticky/pinnable `square-receipt`, `move-preview`, `live-context`, `hud-controls`, `visual-key`, `board-mirror`, `eval-uci`, `eval-1ply`, `position`, `uci-engine`, `maia`, `engine-settings`); eliminated board drag/drop stutter via `allowDragOffBoard: true`, 3-layer `<MemoizedChessboard>` decoupling, and direct `<SdfWashCanvas>` rendering — verified by Node + `happy-dom` tests, `Biome`, live Chromium checks, and `just test-sandbox`.
 
 ### 1.2 Core Board UX & Permissive Piece Artwork (`hud/`)
 - [ ] Bundle permissive piece SVG sets (**Chessnut** Apache-2.0 and **Fantasy / Spatial** MIT) with a clean piece-set switcher via `react-chessboard`'s `pieces` stage.
@@ -63,7 +59,7 @@ Completed in [ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md) and do
 ### 1.4 Full Browser Workbench & Permissive Default Engines (`web/`)
 - [ ] **PGN / FEN / Move-Tree Navigation & Ply Scrubber:** Load FEN or PGN, step through full move history and variations, and scrub plies with live **Ply-Scrubbing X-Ray** watching holes, pins, and tethers bloom/snap in real time.
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
-- [ ] **HUD Layer Studio:** Panel/preset switcher to toggle individual layers, presets, piece sets, and board colors cleanly.
+- [ ] **HUD Layer Studio Polish:** Extend the Phase 1.1 `HUD Controls` and `Visual Key` panels with Phase 1.2 piece-set selection and configurable hold-to-peek hotkey bindings.
 - [ ] **Unified Permissive Engine Defaults (`Arasan v26+` WASI Pipeline + `Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable; `web/` and the sandbox mirror now ship with MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) + MIT `Maia-2` pre-configured out of the box, with a queued CI build & hosting pipeline for up-to-date single-file `Arasan v26+` WASI to consolidate the runtime engine stack.
 - [ ] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via the one-way sandbox mirror workflow.
 

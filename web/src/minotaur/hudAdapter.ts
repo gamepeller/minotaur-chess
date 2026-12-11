@@ -198,7 +198,7 @@ export interface SquareRenderState {
 
 /**
  * Memoizable per-ply board synthesis computed once via `@minotaur-chess/ariadne`,
- * shared across both board square adapters and `MinotaurInspectorPanel`.
+ * shared across board square adapters and all telemetry/inspector panels.
  */
 export interface MinotaurBoardModel {
   telemetry: PositionTelemetry;

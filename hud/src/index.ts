@@ -6,6 +6,7 @@ export * from './evalMath';
 export * from './HudChrome';
 export * from './HudOverlay';
 export * from './sdfWash';
+export * from './SdfWashCanvas';
 export * from './squareGeometry';
 export * from './squareHoverTracker';
 export * from './SquareVisualLayer';
