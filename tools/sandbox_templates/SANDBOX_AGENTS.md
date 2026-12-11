@@ -12,10 +12,11 @@ Full monorepo documentation is mirrored into `docs/` for context. **Do not edit 
 
 | Document | Purpose & When to Read |
 | :--- | :--- |
-| [docs/architecture.md](docs/architecture.md) | **Core philosophy & 4-tool boundaries.** Facts (`telemetry/`) vs. Synthesis (`ariadne/`) vs. Presentation (`hud/`) vs. Workbench (`web/`), 4-layer interaction grammar, ply-horizon motif split, and explicit non-goals. |
+| [docs/architecture.md](docs/architecture.md) | **Core philosophy & 4-tool boundaries.** Facts (`telemetry/`) vs. Synthesis (`ariadne/`) vs. Adapter/Workbench (`web/`) vs. Agnostic Presentation (`hud/`), 4-layer interaction grammar, ply-horizon motif split, and explicit non-goals. |
+| [docs/data-model.md](docs/data-model.md) | **Technical data-flow mental map.** Concise overview of `telemetry/` payloads, `ariadne/` `ChessFact` semantics, `web/` Minotaur→HUD translation, and `@minotaur-chess/hud`'s agnostic boundary. |
 | [docs/roadmap.md](docs/roadmap.md) | **Phased build plan.** Phase 1 (`hud/` + `web/` UI composition overhaul, permissive piece SVGs, modular widgets, PGN scrubber, Arasan + Maia-2 defaults) → Phase 2 (`ariadne/`) → Phase 3 (`telemetry/`) → Phase 4 (`1.0.0` freeze). |
 | [docs/backlog.md](docs/backlog.md) | **Open engineering calls & deferred items.** Active decisions, promoted R&D ideas, and back-pocket HCE notes. |
-| [docs/adr/](docs/adr/) | **Architecture Decision Records.** [ADR-0001](docs/adr/0001-minotaur-architecture-and-provenance.md) (4-tool baseline, WASM core, telemetry schema & Arasan v22.3.0 provenance, `react-chessboard` v5 caveats) and [ADR-0002](docs/adr/0002-sandbox-mirror-valve.md) (this mirror valve). |
+| [docs/adr/](docs/adr/) | **Architecture Decision Records.** Architecture, provenance, and sandbox mirroring decisions. |
 | [docs/sources.md](docs/sources.md) | Curated dependencies, permissive piece artwork licenses, datasets, and licensing traps to avoid. |
 | [docs/research/telemetry-hce-blind-spots.md](docs/research/telemetry-hce-blind-spots.md) | 0/1-ply HCE & SEE blind-spot research catalog (Category A/B/C framework). |
 
@@ -37,11 +38,11 @@ Full monorepo documentation is mirrored into `docs/` for context. **Do not edit 
 
 ### Editable Zones (Flow Back to Monorepo PRs)
 - **`packages/hud/src/**`** → maps back to `monorepo/hud/src/` (`@minotaur-chess/hud`).
-  - Modular React UI library: board wrapper (`ChessBoardView.tsx`), HUD layers (`SquareHudLayer.tsx`, `HudOverlay.tsx`, `controlSdfWash.ts`), view-models (`hudViewModel.ts`), inspector (`TelemetryInspectorPanel.tsx`), eval bars, Maia panel, hover/position helpers, piece SVGs, and unit tests.
-  - Keep `packages/hud/src/` strictly decoupled from `src/` (`web/`), `packages/telemetry/`, `packages/ariadne/`, and `onnxruntime-web` — consume telemetry/Ariadne data via plain JSON types/props only (no runtime imports from `telemetry/` or `ariadne/`).
+  - **100% data-model-agnostic** React chessboard & shader primitive library: board wrapper (`ChessBoardView.tsx`), SVG overlay (`HudOverlay.tsx`), declarative square layers (`SquareVisualLayer.tsx`), generic two-channel SDF wash (`sdfWash.ts`), board/island geometry (`squareGeometry.ts`), unified `EvalBar.tsx` + `evalMath.ts`, legend/toggle chrome (`HudChrome.tsx`), board colors (`BoardColorPicker.tsx`, `boardColors.ts`), hover reconciliation (`squareHoverTracker.ts`), piece SVGs, and unit tests.
+  - Keep `packages/hud/src/` strictly free of **any** import (even `import type`) from `src/` (`web/`), `@minotaur-chess/telemetry`, `@minotaur-chess/ariadne`, `chess.js`, or `onnxruntime-web` — enforced by `packages/hud/src/hudIsolation.test.ts` ([ADR-0003](docs/adr/0003-agnostic-hud-and-ariadne-aggregation.md)).
 - **`src/**` (except `src/engines/sandboxDefaults.json`) & `index.html`** → maps back to `monorepo/web/`.
-  - Browser workbench shell (`src/app/App.tsx`), game/workbench views (`src/game/**`), styles (`src/index.css`), and workbench tests.
-  - **Note on `src/engines/**`:** Browser engine transport & runtime hooks (`engineConfig.ts`, `uciWorkerClient.ts`, `maiaWorkerClient.ts`, `maiaCodec.ts`, `telemetryRuntime.ts`, `useEngineRuntime.ts`, `assetCache.ts`). Avoid modifying `src/engines/**` unless explicitly asked for an engine-adapter fix.
+  - Minotaur→HUD translation adapter & Ariadne-backed inspector (`src/minotaur/**`), workbench shell (`src/app/App.tsx`), game views/state/FEN/layout/engine panels (`src/game/**`), styles (`src/index.css`), and workbench tests.
+  - **Note on `src/engines/**`:** Browser engine transport & runtime hooks (`engineConfig.ts`, `engineTypes.ts`, `uciWorkerClient.ts`, `uciWasiHost.ts`, `maiaWorkerClient.ts`, `maiaCodec.ts`, `telemetryRuntime.ts`, `useEngineRuntime.ts`, `assetCache.ts`). Avoid modifying `src/engines/**` unless explicitly asked for an engine-adapter fix.
 
 ### Strictly Read-Only (Automatically Stripped on Upstream PRs — Edits Will Be Discarded)
 - `packages/telemetry/**` (`@minotaur-chess/telemetry`, owned by monorepo `telemetry/ts/`)
@@ -67,7 +68,7 @@ Full monorepo documentation is mirrored into `docs/` for context. **Do not edit 
    - Never use an LLM to invent chess evaluations, tactics, or candidate moves.
 4. **Modular HUD design (`packages/hud/src/`):**
    - Keep HUD layers and widgets cleanly composable across presets (`"1-Ply Facts"`, `"Tactics"`, `"Positional"`, `"Full Workbench"`) via configuration rather than hardcoding workbench panels together.
-   - Keep Phase 1's UI composition goal front-of-mind (see `docs/roadmap.md`): prefer clean composable layers, hooks, and sub-widgets over growing `src/game/GameView.tsx` or `packages/hud/src/hudViewModel.ts` further.
+   - Keep Phase 1's UI composition goal front-of-mind (see `docs/roadmap.md`): prefer clean composable layers, hooks, and sub-widgets over growing `src/game/GameView.tsx` or `src/minotaur/hudAdapter.ts` further.
 5. **`react-chessboard` v5 & Tailwind v4 caveats:**
    - Keep `react-chessboard` wrapped behind `packages/hud/src/ChessBoardView.tsx` with ref-stabilized drag callbacks, and preserve `reconcileSquareHover` (`packages/hud/src/squareHoverTracker.ts`).
    - Reserve built-in `options.arrows` exclusively for player right-click arrows; render HUD sightlines, broken red dashed defense tethers, X-ray rays, and boxes in the sibling SVG overlay.

@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import type { TerminalOutcome } from './evalMath';
+import type { TerminalOutcome } from '@minotaur-chess/hud';
 import { parseAndValidateFen } from './fenUtils';
 
 export interface GamePositionState {
@@ -92,10 +92,6 @@ function replayScratchChess(rootFen: string, uciMoves: readonly string[]): Chess
   return chess;
 }
 
-/**
- * Validates & sanitizes any FEN/EPD string and builds a clean root GamePositionState.
- * Never mutates any external state if loading fails.
- */
 export function createGamePositionState(rawFen: string): GameStateLoadResult {
   const parsed = parseAndValidateFen(rawFen);
   if (!parsed.ok) {
@@ -121,14 +117,6 @@ export function createInitialGamePositionState(): GamePositionState {
   return buildSnapshotFromChess(chess, chess.fen(), []);
 }
 
-/**
- * Pure transactional move transition:
- * - Replays the committed rootFen + uciMoves onto an isolated scratch Chess instance.
- * - Checks legality against generated legal moves BEFORE mutating, separating expected
- *   illegal drops (`kind: 'illegal-move'`) from unexpected runtime faults (`kind: 'error'`).
- * - Computes the next FEN, side to move, and terminal status atomically before returning.
- * - On any failure, the caller's committed GamePositionState is never modified.
- */
 export function applyMoveToState(
   state: GamePositionState,
   move: MoveRequest,
@@ -170,10 +158,6 @@ export function applyMoveToState(
   }
 }
 
-/**
- * Pure transactional undo transition: replays rootFen + uciMoves[0..-1] onto a fresh
- * scratch Chess instance and returns a complete, consistent GamePositionState.
- */
 export function undoMoveInState(state: GamePositionState): UndoTransitionResult {
   if (state.uciMoves.length === 0) {
     return { ok: false, kind: 'nothing-to-undo' };

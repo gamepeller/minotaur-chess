@@ -1,46 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyUciScoreToSnapshot,
   EMPTY_EVAL_SNAPSHOT,
   evalToWhitePercent,
   formatEvalScore,
-  normalizeUciScoreToWhite,
+  formatPawnsFromCp,
+  formatSignedCp,
 } from './evalMath';
 
 describe('evalMath helpers', () => {
-  it('normalizes side-to-move UCI scores to White perspective', () => {
-    expect(normalizeUciScoreToWhite('w', 120)).toEqual({ scoreCp: 120, scoreMate: null });
-    expect(normalizeUciScoreToWhite('b', 120)).toEqual({ scoreCp: -120, scoreMate: null });
-    expect(normalizeUciScoreToWhite('b', undefined, 3)).toEqual({ scoreCp: null, scoreMate: -3 });
-    expect(normalizeUciScoreToWhite('w', undefined, -2)).toEqual({ scoreCp: null, scoreMate: -2 });
-  });
-
-  it('atomically replaces mate scores with centipawn scores without stale mate bleed-through', () => {
-    const afterMate = applyUciScoreToSnapshot(EMPTY_EVAL_SNAPSHOT, 'w', {
-      scoreMate: 2,
-      depth: 12,
-      targetDepth: 18,
-      bestMove: 'd1h5',
-      isSearching: false,
-    });
-    expect(afterMate.scoreMate).toBe(2);
-    expect(afterMate.scoreCp).toBeNull();
-
-    // Switching to a centipawn position MUST clear scoreMate to null
-    const afterCp = applyUciScoreToSnapshot(afterMate, 'b', {
-      scoreCp: -140,
-      depth: 18,
-      targetDepth: 18,
-      bestMove: 'g8f6',
-      isSearching: false,
-    });
-    expect(afterCp.scoreMate).toBeNull();
-    expect(afterCp.scoreCp).toBe(140);
-    expect(afterCp.depth).toBe(18);
-    expect(afterCp.targetDepth).toBe(18);
-  });
-
   it('maps centipawns, mates, and terminal states to White bar percentages', () => {
+    expect(evalToWhitePercent(EMPTY_EVAL_SNAPSHOT)).toBe(50);
     expect(evalToWhitePercent({ scoreCp: 0, scoreMate: null, terminalOutcome: null })).toBeCloseTo(
       50,
       4,
@@ -60,7 +29,8 @@ describe('evalMath helpers', () => {
     );
   });
 
-  it('formats evaluation scores concisely', () => {
+  it('formats evaluation scores and centipawn helpers concisely', () => {
+    expect(formatEvalScore(EMPTY_EVAL_SNAPSHOT)).toBe('—');
     expect(formatEvalScore({ scoreCp: 145, scoreMate: null, terminalOutcome: null })).toBe('+1.5');
     expect(formatEvalScore({ scoreCp: -82, scoreMate: null, terminalOutcome: null })).toBe('-0.8');
     expect(formatEvalScore({ scoreCp: 2, scoreMate: null, terminalOutcome: null })).toBe('0.0');
@@ -70,5 +40,13 @@ describe('evalMath helpers', () => {
       formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'white-mate' }),
     ).toBe('#');
     expect(formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'draw' })).toBe('½');
+
+    expect(formatSignedCp(45)).toBe('+45');
+    expect(formatSignedCp(0)).toBe('0');
+    expect(formatSignedCp(-120)).toBe('-120');
+
+    expect(formatPawnsFromCp(145)).toBe('+1.45');
+    expect(formatPawnsFromCp(0)).toBe('0.00');
+    expect(formatPawnsFromCp(-82)).toBe('-0.82');
   });
 });

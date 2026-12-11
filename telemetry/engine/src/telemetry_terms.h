@@ -1,6 +1,6 @@
 // PROVENANCE: CONTRACT_ABI
 // Closed semantic HCE term registry matching telemetry/contracts/terms.json 1:1.
-// Zero UI visual buckets or display-only synthetic terms live here (ADR-0005 D3).
+// Zero UI visual buckets or display-only synthetic terms live here.
 
 #ifndef CHESS_TELEMETRY_TERMS_H
 #define CHESS_TELEMETRY_TERMS_H

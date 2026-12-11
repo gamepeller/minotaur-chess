@@ -1,4 +1,4 @@
-import type { EngineLoadStatus, MaiaMovePrediction } from './engineTypes';
+import type { EngineLoadStatus, MaiaMovePrediction } from '../engines/engineTypes';
 
 export const MIN_BOARD_SIZE_PX = 320;
 export const DEFAULT_BOARD_SIZE_PCT = 80;
@@ -10,7 +10,6 @@ const BOARD_SIZE_PCT_STORAGE_KEY = 'minotaur:board-size-pct:v1';
  * Computes the largest square board dimension (in CSS pixels) that fits comfortably
  * inside the current viewport width AND height without overflowing or requiring scroll
  * to see the full board + flanking eval bars + collapsed under-board bar.
- * There is no arbitrary pixel ceiling — large / 4K displays scale naturally.
  */
 export function computeMaxBoardSizeForViewport(
   viewportWidth: number,
@@ -20,10 +19,7 @@ export function computeMaxBoardSizeForViewport(
   const safeW = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1440;
   const safeH = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 900;
 
-  // Reserve space for header + page vertical padding + collapsed under-board controls bar.
   const heightBudget = safeH - 172;
-
-  // Reserve horizontal space for side panels + eval bars + outer gaps/padding.
   const leftBarWidth = showLeftEvalBar ? 46 : 0;
   const rightBarWidth = 52;
   let widthBudget: number;
@@ -37,9 +33,6 @@ export function computeMaxBoardSizeForViewport(
   return Math.max(MIN_BOARD_SIZE_PX, Math.floor(Math.min(widthBudget, heightBudget)));
 }
 
-/**
- * Minimum percentage corresponding to `MIN_BOARD_SIZE_PX` for the current screen budget.
- */
 export function computeMinBoardSizePct(maxBoardSizePx: number): number {
   const safeMax = Math.max(MIN_BOARD_SIZE_PX, Math.floor(maxBoardSizePx));
   return Math.min(100, Math.ceil((MIN_BOARD_SIZE_PX / safeMax) * 100));
@@ -60,10 +53,6 @@ export function boardSizePctToPx(pct: number, maxBoardSizePx: number): number {
   return Math.min(safeMax, Math.max(MIN_BOARD_SIZE_PX, px));
 }
 
-/**
- * Computes the next screen-relative board size percentage from a bottom-right corner drag.
- * Projects pointer delta along the 45-degree diagonal and maps back to [minPct, 100].
- */
 export function computeResizedBoardSizePct(
   startPx: number,
   dx: number,
@@ -112,13 +101,6 @@ export interface MaiaAutoReplyCheck {
   movesCount: number;
 }
 
-/**
- * Pure guard ensuring Maia only auto-replies when:
- * - auto-move is enabled,
- * - the user just manually played a move producing `pendingReplyFen`,
- * - predictions have completed for that exact `currentFen` (no stale previous-ply moves),
- * - and the game is still active with at least one legal predicted move.
- */
 export function shouldTriggerMaiaAutoReply({
   autoMoveEnabled,
   pendingReplyFen,

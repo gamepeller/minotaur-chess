@@ -26,11 +26,6 @@ export function normalizeFenInput(raw: string): string {
   return parts.join(' ');
 }
 
-/**
- * Parses a FEN piece-placement field into an 8x8 grid indexed as `grid[rankIdx][fileIdx]`,
- * where `rankIdx = 0` is rank 8 and `rankIdx = 7` is rank 1; `fileIdx = 0` is file 'a'.
- * Returns `null` if the placement field is structurally malformed.
- */
 function parseBoardGrid(placement: string): (string | null)[][] | null {
   const ranks = placement.split('/');
   if (ranks.length !== 8) return null;
@@ -70,11 +65,6 @@ function getPieceAt(
 /**
  * Sanitizes physically impossible castling flags and impossible en passant targets
  * against the actual piece placement before passing a FEN to chess.js.
- *
- * External feeds (notably Chess.com's puzzle API) frequently emit default `KQkq`
- * castling flags even when kings or corner rooks have already moved. Leaving those
- * flags intact causes chess.js v1.4.0 to generate illegal castling moves and crash
- * with an out-of-bounds BigInt Zobrist hash TypeError when a king sits on b8/a8.
  */
 export function sanitizeFenFields(normalizedFen: string): FenSanitizationResult {
   const parts = normalizedFen.trim().split(/\s+/).filter(Boolean);
@@ -94,8 +84,6 @@ export function sanitizeFenFields(normalizedFen: string): FenSanitizationResult 
 
   const notes: string[] = [];
 
-  // 1. Strip any standard castling right whose king or corner rook is not on its home square.
-  //    Leave non-standard/malformed castling tokens untouched so chess.js rejects syntax errors.
   let nextCastling = castling;
   if (castling !== '-' && /^[KQkq]+$/.test(castling)) {
     const whiteKingOnE1 = getPieceAt(grid, 4, 1) === 'K';
@@ -121,8 +109,6 @@ export function sanitizeFenFields(normalizedFen: string): FenSanitizationResult 
     }
   }
 
-  // 2. Clear physically impossible en passant target squares (wrong rank for side to move,
-  //    occupied target/origin square, or missing pushed opponent pawn).
   let nextEp = ep;
   if (ep !== '-' && /^[a-h][36]$/.test(ep)) {
     const fileIdx = ep.charCodeAt(0) - 'a'.charCodeAt(0);
@@ -130,13 +116,11 @@ export function sanitizeFenFields(normalizedFen: string): FenSanitizationResult 
     let epPossible = false;
 
     if (turn === 'w' && epRank === 6) {
-      // Black just double-pushed from rank 7 to rank 5 across rank 6.
       epPossible =
         getPieceAt(grid, fileIdx, 7) === null &&
         getPieceAt(grid, fileIdx, 6) === null &&
         getPieceAt(grid, fileIdx, 5) === 'p';
     } else if (turn === 'b' && epRank === 3) {
-      // White just double-pushed from rank 2 to rank 4 across rank 3.
       epPossible =
         getPieceAt(grid, fileIdx, 2) === null &&
         getPieceAt(grid, fileIdx, 3) === null &&
@@ -172,7 +156,6 @@ export function parseAndValidateFen(raw: string): FenValidationResult {
   const sanitized = sanitizeFenFields(normalized);
   try {
     const chess = new Chess(sanitized.fen);
-    // Dry-run move generation guarantees the position cannot crash chess.js on load or play.
     chess.moves();
     return {
       ok: true,

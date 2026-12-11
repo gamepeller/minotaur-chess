@@ -202,16 +202,10 @@ importers:
 
   hud:
     dependencies:
-      chess.js:
-        specifier: ^1.4.0
-        version: 1.4.0
       react-chessboard:
         specifier: ^5.12.4
         version: 5.12.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
-      '@minotaur-chess/telemetry':
-        specifier: workspace:*
-        version: link:../telemetry/ts
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7

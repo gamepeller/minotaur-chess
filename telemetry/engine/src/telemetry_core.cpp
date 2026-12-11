@@ -2,7 +2,7 @@
 // Thin orchestration layer joining:
 //   1. tactics_1ply.cpp         (CUSTOM_1PLY_TELEMETRY: board facts, tactical flags, move ledger)
 //   2. hce_arasan.cpp           (ARASAN_V22_3_PORT:     faithful Arasan v22.3.0 classical HCE)
-//   3. telemetry_extensions.cpp (CUSTOM_1PLY_TELEMETRY: D9 pile-up, D10 fork SEE, draw scale)
+//   3. telemetry_extensions.cpp (CUSTOM_1PLY_TELEMETRY: king-danger pile-up, fork-rule SEE, draw scale)
 // Zero chess scoring constants or UI concepts live in this file.
 
 #include "telemetry_core.h"
@@ -40,7 +40,7 @@ AnalysisReport analyze_position(std::string_view fen, uint32_t flags) {
     // 2. Faithful Arasan v22.3.0 HCE (material, piece/square/side terms, raw king danger)
     const HceEvalOutput hce_out = evaluate_arasan_hce(board, ctx.sq_to_piece_idx, report);
 
-    // 3. D9 custom nonlinear king-danger pile-up attribution
+    // 3. Custom nonlinear king-danger pile-up attribution
     populate_king_danger_decomp(hce_out, report);
 
     // 4. Sum pure HCE terms into piece TEV and global positional_total_cp (White POV)
@@ -70,7 +70,7 @@ AnalysisReport analyze_position(std::string_view fen, uint32_t flags) {
         }
     }
 
-    // 5. D10 fork-rule SEE adjustment + stronger-side-aware endgame draw scale
+    // 5. Fork-rule SEE adjustment + stronger-side-aware endgame draw scale
     const TacticalSeeAdjustment tac_adj = compute_tactical_see_adjustment(report, stm_idx);
     const int material_cp    = report.sides[0].material_cp - report.sides[1].material_cp;
     const int king_safety_cp = report.sides[0].king_danger_cp - report.sides[1].king_danger_cp;

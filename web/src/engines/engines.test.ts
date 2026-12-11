@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  applyUciScoreToSnapshot,
+  EMPTY_UCI_EVAL_SNAPSHOT,
+  normalizeUciScoreToWhite,
+} from './engineTypes';
+import {
   clampUciSearchDepth,
   DEFAULT_UCI_ENGINE_URL,
   DEFAULT_UCI_SEARCH_DEPTH,
@@ -568,5 +573,38 @@ describe('maiaWorkerClient & maiaCodec helpers', () => {
     expect(topBlack).toHaveLength(5);
     expect(topBlack[0].uci).toBe('e7e5');
     expect(topBlack[0].san).toBe('e5');
+  });
+});
+
+describe('engineTypes UCI score normalization', () => {
+  it('normalizes side-to-move UCI scores to White perspective', () => {
+    expect(normalizeUciScoreToWhite('w', 120)).toEqual({ scoreCp: 120, scoreMate: null });
+    expect(normalizeUciScoreToWhite('b', 120)).toEqual({ scoreCp: -120, scoreMate: null });
+    expect(normalizeUciScoreToWhite('b', undefined, 3)).toEqual({ scoreCp: null, scoreMate: -3 });
+    expect(normalizeUciScoreToWhite('w', undefined, -2)).toEqual({ scoreCp: null, scoreMate: -2 });
+  });
+
+  it('atomically replaces mate scores with centipawn scores without stale mate bleed-through', () => {
+    const afterMate = applyUciScoreToSnapshot(EMPTY_UCI_EVAL_SNAPSHOT, 'w', {
+      scoreMate: 2,
+      depth: 12,
+      targetDepth: 18,
+      bestMove: 'd1h5',
+      isSearching: false,
+    });
+    expect(afterMate.scoreMate).toBe(2);
+    expect(afterMate.scoreCp).toBeNull();
+
+    const afterCp = applyUciScoreToSnapshot(afterMate, 'b', {
+      scoreCp: -140,
+      depth: 18,
+      targetDepth: 18,
+      bestMove: 'g8f6',
+      isSearching: false,
+    });
+    expect(afterCp.scoreMate).toBeNull();
+    expect(afterCp.scoreCp).toBe(140);
+    expect(afterCp.depth).toBe(18);
+    expect(afterCp.targetDepth).toBe(18);
   });
 });

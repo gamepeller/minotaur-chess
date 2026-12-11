@@ -5,6 +5,7 @@ Read this before editing code, changing contracts, or adding dependencies.
 ## 1. Source of Truth & Scope Discipline
 
 - **Architecture, philosophy & tool boundaries:** [docs/architecture.md](docs/architecture.md)
+- **Technical data model & semantic boundaries:** [docs/data-model.md](docs/data-model.md)
 - **Phased roadmap & milestones:** [docs/roadmap.md](docs/roadmap.md)
 - **Open implementation calls & deferred items:** [docs/backlog.md](docs/backlog.md)
 - **Curated references & license traps:** [docs/sources.md](docs/sources.md)
@@ -14,6 +15,10 @@ Read this before editing code, changing contracts, or adding dependencies.
 - **Shared cross-language telemetry contracts:** `telemetry/contracts/` (`telemetry.schema.json`, `preview.schema.json`, `terms.json`).
 
 **Scope razor:** Minotaur Chess is a stateless, browser-first 4-tool perception, synthesis, and modular HUD toolkit. Keep all four tools free of backend servers, user accounts, database persistence, or embedded LLM API clients. When making a major architectural decision, add a concise ADR under `docs/adr/`.
+
+**Structure is not set in stone (docs, code, schemas, contracts):** If the existing organization, file boundaries, schema shape, or code architecture feels fundamentally lacking or problematic for the task, raise that structural issue with the user and resolve it immediately *before* piling changes onto it — bloating or hacking around the wrong shape only compounds confusion and tech debt.
+
+**Never silently ignore glaring issues:** If you incidentally uncover a serious bug, contradiction, design flaw, or structural problem in docs, code, schemas, or tests, never quietly gloss over it just because it is out of scope for the current task — always bring it explicitly to the user's attention so it can be resolved or tracked.
 
 ---
 
@@ -28,11 +33,11 @@ Read this before editing code, changing contracts, or adding dependencies.
 
 2. **Four-tool separation of concerns (zero hard cross-library runtime coupling):**
    - **`telemetry/` (`@minotaur-chess/telemetry`, `minotaur-telemetry`):** Strictly **0/1-ply searchless single-FEN facts** (`FEN + flags -> PositionTelemetry`, `FEN + UCI -> MovePreview`). Zero multi-ply search, zero UI buckets or display-only centipawn hacks, zero DOM/React imports. Package versions track `schema_version` in lockstep (`0.3.0`).
-   - **`ariadne/` (`@minotaur-chess/ariadne`):** Headless synthesis library consuming telemetry JSON payloads + optional engine PVs/evals (type-only contract reference; zero hard runtime dependency on WASM or `telemetry/`). Owns PV-Sweep ("Unmaterialized Value Curve"), PV-linked static weakness X-ray, ply-to-ply diffs, multi-ply / eval-dependent motif recognition & explanations, deterministic Opening/ECO + glossary lookups, and LLM-consumable structured fact reports. Zero React/DOM coupling.
-   - **`hud/` (`@minotaur-chess/hud`):** Modular React 19 UI library consuming plain JSON props (zero hard runtime dependency on `telemetry/`, `ariadne/`, `web/`, or `onnxruntime-web`). Owns all visual buckets, quantization, labels, board layers, widgets, and composable presets.
-   - **`web/` (`minotaur-web`):** Private standalone browser workbench — the single place that wires `@minotaur-chess/{telemetry,ariadne,hud}` together with browser Web Worker UCI and `onnxruntime-web` Maia-2 clients. Runs 100% client-side with zero backend server dependency.
+   - **`ariadne/` (`@minotaur-chess/ariadne`):** Headless semantic aggregation & synthesis library consuming telemetry JSON payloads + optional engine PVs/evals (type-only contract reference; zero hard runtime dependency on WASM or `telemetry/`). Owns canonical `w`/`b` `ChessFact` extraction, 55-entry `FACT_CATALOG`, lossless domain/horizon/role/salience projections, canonical combat tallies & strategic zones, and *(Phase 2)* PV-Sweep ("Unmaterialized Value Curve"), PV-linked static weakness X-ray, ply-to-ply diffs, multi-ply / eval-dependent motif recognition & explanations, deterministic Opening/ECO + glossary lookups, and LLM-consumable structured fact reports. Zero React/DOM, orientation, or visual-channel coupling.
+   - **`hud/` (`@minotaur-chess/hud`):** Strictly **data-model-agnostic** React 19 chessboard, SVG overlay, SDF shader, and generic widget primitive library (`react-chessboard` as sole runtime dependency; **zero imports** — not even `import type` — of `@minotaur-chess/telemetry`, `@minotaur-chess/ariadne`, `chess.js`, `web/`, or `onnxruntime-web`, enforced by `hud/src/hudIsolation.test.ts`).
+   - **`web/` (`minotaur-web`):** Private standalone browser workbench — the single place that wires `@minotaur-chess/{telemetry,ariadne,hud}` together with browser Web Worker UCI and `onnxruntime-web` Maia-2 clients, owning the Minotaur→HUD translation adapter (`web/src/minotaur/`), Ariadne-backed inspector, game state, FEN validation, and viewport layout. Runs 100% client-side with zero backend server dependency.
 
-3. **Single standalone WASM telemetry core ([ADR-0001](docs/adr/0001-minotaur-architecture-and-provenance.md)):**
+3. **Single standalone WASM telemetry core:**
    - `telemetry/engine/` compiles strictly to standalone WASI/WASM (`minotaur_telemetry.wasm`) via Emscripten — no native C++ DLL target.
    - Both `telemetry/ts/` (browser + Node/Vitest) and `telemetry/python/` (`wasmtime`) execute the exact same `.wasm` binary for bit-for-bit identical output.
    - Keep `hce_arasan.{h,cpp}` strictly isolated from searchless 1-ply extensions (`see.*`, `tactics_1ply.*`, `telemetry_extensions.*`, `preview_diff.*`) with top-of-file `PROVENANCE:` headers.

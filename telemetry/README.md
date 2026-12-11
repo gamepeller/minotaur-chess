@@ -26,7 +26,7 @@ Package versions (`@minotaur-chess/telemetry` and `minotaur-telemetry`) track th
 - **1-ply searchless bitboard geometry & SEE:** pin-aware Static Exchange Evaluation (`exposure_see_cp`, `best_attack_see_cp`, `dest_see_cp`), absolute & relative pins, sole/overloaded defenders, hanging pieces, X-ray attackers, 1-ply mate/safe checks, centipawn-only King Danger pile-up attribution, turn-aware fork-rule `tactical_see_adjustment_cp`, and stronger-side-aware `endgame_draw_scale` + 16-value `endgame_draw_reason`.
 - **On-demand drag-preview diff (`MovePreview`):** destination SEE, broken defense tethers (filtered to friendly pieces actually attacked post-move), new attacks/defenses, uncovered slider rays, newly hanging pieces, and safe-mobility delta.
 
-See [docs/adr/0001-minotaur-architecture-and-provenance.md](../docs/adr/0001-minotaur-architecture-and-provenance.md) for full conventions, sign rules, and Arasan provenance, and [docs/roadmap.md](../docs/roadmap.md) for planned Phase 3 0/1-ply geometric extensions before the `1.0.0` freeze.
+See [docs/roadmap.md](../docs/roadmap.md) for planned Phase 3 0/1-ply geometric extensions before the `1.0.0` freeze.
 
 ---
 

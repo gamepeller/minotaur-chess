@@ -22,6 +22,15 @@ just preview     # http://localhost:4173
 
 ---
 
+## Structure
+
+- **`web/src/minotaur/`:** Minotaur→HUD translation adapter (`hudAdapter.ts`), Ariadne-backed inspector (`MinotaurInspectorPanel.tsx`), and curated test positions (`presetPositions.ts`) — maps canonical `w`/`b` `@minotaur-chess/telemetry` + `@minotaur-chess/ariadne` outputs and `boardOrientation` into pure data-model-agnostic `@minotaur-chess/hud` props.
+- **`web/src/game/`:** Browser workbench views (`GameView.tsx`), transactional `chess.js` game state (`gamePositionState.ts`), FEN/EPD sanitization (`fenUtils.ts`), viewport sizing (`boardLayout.ts`), random position client (`randomFenClient.ts`), and Maia/UCI sidebar panels (`MaiaMovesPanel.tsx`, `UciEngineNotice.tsx`).
+- **`web/src/engines/`:** Browser WASM/ONNX runtime & worker adapters (`telemetryRuntime.ts`, `uciWorkerClient.ts`, `uciWasiHost.ts`, `maiaWorkerClient.ts`, `maiaCodec.ts`, `engineTypes.ts`, `engineConfig.ts`, `useEngineRuntime.ts`).
+- **`web/src/app/`:** Application shell and engine configuration drawer.
+
+---
+
 ## Browser Engines Configuration
 
 `web/src/engines/` runs all inference locally in the browser (using Cache Storage for downloaded weights/WASM and single-threaded workers requiring no `SharedArrayBuffer` / COOP-COEP headers):
@@ -37,7 +46,7 @@ just preview     # http://localhost:4173
 
 ## Sandbox Export
 
-`web/` + vendored `packages/{telemetry,ariadne,hud}/src/` + compiled `minotaur_telemetry.wasm` + `contracts/` + `docs/` can be exported as a flat standalone npm/Vite project (for Google AI Studio or browser sandboxes — see [ADR-0002](../docs/adr/0002-sandbox-mirror-valve.md)):
+`web/` + vendored `packages/{telemetry,ariadne,hud}/src/` + compiled `minotaur_telemetry.wasm` + `contracts/` + `docs/` can be exported as a flat standalone npm/Vite project (for Google AI Studio or browser sandboxes):
 
 ```sh
 just test-sandbox

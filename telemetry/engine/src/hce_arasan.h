@@ -3,7 +3,7 @@
 // threatScore, calcPawnData, pawnScore, calcCover, calcStorm, calcKingEndgamePosition,
 // scoreEndgame, adjustMaterialScore) over Disservin's chess.hpp.
 //
-// Strict boundary (ADR-0005 D1):
+// Strict boundary:
 //   - Zero SEE, zero 1-ply HUD tactics, zero drag-preview diff, zero UI buckets.
 //   - Only Arasan v22.3.0 weights and scoring rules live here.
 
@@ -44,7 +44,7 @@ struct HceEvalOutput {
 // scaled by `mat_scale` (MATERIAL_SCALE[atk_mat] in 0..128), returning owner-relative <= 0 cp.
 int arasan_king_attack_curve_cp(int raw_weight, int mat_scale) noexcept;
 
-// Compute solo attacker units for a single piece (used by D9 pile-up attribution).
+// Compute solo attacker units for a single piece (used by king-danger pile-up attribution).
 int arasan_solo_attacker_units(int piece_units, int near_hits, int ring_sz) noexcept;
 
 // Populate all Arasan v22.3.0 base_material_cp, piece/square/side HCE terms,

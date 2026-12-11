@@ -3,7 +3,7 @@
 // Upstream reference: jdart1/arasan-chess tag v22.3.0 (MIT, commit 2dbc0649dc6d4f726f041b4c359308e76ffa5795)
 //   src/scoring.cpp, src/scoring.h, src/params.cpp, src/params.h, src/material.h, src/board.h
 //
-// Coverage (ADR-0005): 107 / 113 upstream tuned parameters wired (0 dead params).
+// Coverage: 107 / 113 upstream tuned parameters wired (0 dead params).
 //
 // INTENTIONAL OMISSION MANIFEST (6 / 113 tuned params + excluded upstream routines):
 //   1. specialCaseEndgame (KBNK, KRK, KQK mop-up; KING_DISTANCE_BASIS, KING_DISTANCE_MULT)

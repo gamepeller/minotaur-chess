@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { parseAndValidateFen } from '@minotaur-chess/hud';
+import { parseAndValidateFen } from './fenUtils';
 
 export type RandomPositionSource = 'lichess-game' | 'lichess-puzzle' | 'chesscom-puzzle';
 

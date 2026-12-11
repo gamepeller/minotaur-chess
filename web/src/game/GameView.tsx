@@ -9,65 +9,79 @@ import {
   useState,
 } from 'react';
 import {
-  applyMoveToState,
-  applyUciScoreToSnapshot,
-  BOARD_SIZE_PCT_STEP,
   BoardColorPicker,
-  boardSizePctToPx,
-  buildAmbientMap,
-  buildCandidateUci,
-  buildControlSdfDataUrl,
-  buildDragPreviewLines,
-  buildHoverLines,
-  buildMovesByFromSquare,
+  buildSdfWashDataUrl,
   ChessBoardView,
+  EMPTY_EVAL_SNAPSHOT,
+  EvalBar,
+  formatEvalScore,
+  formatSignedCp,
+  loadBoardColors,
+  saveBoardColors,
+  SquareOverlay,
+  SquareUnderlay,
+  type BoardColors,
+  type EvalBarDeltaBadge,
+  type HudOverlayLine,
+} from '@minotaur-chess/hud';
+import type { MovePreview, PositionTelemetry } from '@minotaur-chess/telemetry';
+import {
+  BOARD_SIZE_PCT_STEP,
+  boardSizePctToPx,
   clampBoardSizePct,
   computeMaxBoardSizeForViewport,
   computeMinBoardSizePct,
   computeResizedBoardSizePct,
-  createGamePositionState,
-  createInitialGamePositionState,
   DEFAULT_BOARD_SIZE_PCT,
-  DEFAULT_HUD_LAYER_SETTINGS,
-  EMPTY_EVAL_SNAPSHOT,
-  EvalBar,
-  loadBoardColors,
   loadBoardSizePct,
-  MaiaMovesPanel,
-  OnePlyEvalBar,
   pickMaiaAutoReplyMove,
-  resolveControlWashMode,
-  saveBoardColors,
   saveBoardSizePct,
   shouldTriggerMaiaAutoReply,
-  SquareOverlay,
-  SquareUnderlay,
-  TELEMETRY_PRESET_POSITIONS,
-  TelemetryInspectorPanel,
-  UciEngineNotice,
+} from './boardLayout';
+import {
+  applyMoveToState,
+  createGamePositionState,
+  createInitialGamePositionState,
   undoMoveInState,
-  type BoardColors,
   type GamePositionState,
-  type HudLayerSettings,
-  type HudOverlayLine,
-  type HudSoloFilter,
-  type MaiaEloLevel,
-  type MaiaMovePrediction,
-  type UciEvalSnapshot,
-} from '@minotaur-chess/hud';
-import type { MovePreview, PositionTelemetry } from '@minotaur-chess/telemetry';
+} from './gamePositionState';
+import { MaiaMovesPanel } from './MaiaMovesPanel';
 import {
   fetchRandomPosition,
   RANDOM_POSITION_SOURCES,
   type RandomPositionResult,
   type RandomPositionSource,
 } from './randomFenClient';
+import { UciEngineNotice } from './UciEngineNotice';
 import {
   DEFAULT_UCI_SEARCH_DEPTH,
   clampUciSearchDepth,
 } from '../engines/engineConfig';
+import {
+  applyUciScoreToSnapshot,
+  EMPTY_UCI_EVAL_SNAPSHOT,
+  type MaiaEloLevel,
+  type MaiaMovePrediction,
+  type UciEvalSnapshot,
+} from '../engines/engineTypes';
 import { analyzeFen, previewMove } from '../engines/telemetryRuntime';
 import type { EngineRuntimeHandle } from '../engines/useEngineRuntime';
+import {
+  buildCandidateUci,
+  buildDragPreviewLines,
+  buildHoverLines,
+  buildMinotaurBoardModel,
+  buildMovesByFromSquare,
+  buildSquareOverlayProps,
+  buildSquareUnderlayProps,
+  DEFAULT_HUD_LAYER_SETTINGS,
+  resolveSdfWashMode,
+  telemetryToEvalSnapshot,
+  type HudLayerSettings,
+  type HudSoloFilter,
+} from '../minotaur/hudAdapter';
+import { MinotaurInspectorPanel } from '../minotaur/MinotaurInspectorPanel';
+import { TELEMETRY_PRESET_POSITIONS } from '../minotaur/presetPositions';
 
 export interface GameViewProps {
   engines?: EngineRuntimeHandle;
@@ -227,7 +241,7 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
   const [maiaAutoMove, setMaiaAutoMove] = useState(false);
   const [pendingMaiaReplyFen, setPendingMaiaReplyFen] = useState<string | null>(null);
 
-  const [evalState, setEvalState] = useState<UciEvalSnapshot>(EMPTY_EVAL_SNAPSHOT);
+  const [evalState, setEvalState] = useState<UciEvalSnapshot>(EMPTY_UCI_EVAL_SNAPSHOT);
   const [maiaElo, setMaiaElo] = useState<MaiaEloLevel>(1500);
   const [maiaPredictions, setMaiaPredictions] = useState<{
     fen: string | null;
@@ -338,14 +352,14 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
     }
 
     if (uciStatus !== 'ready' || !uciClient || !uciClient.isReady) {
-      setEvalState(EMPTY_EVAL_SNAPSHOT);
+      setEvalState(EMPTY_UCI_EVAL_SNAPSHOT);
       return;
     }
 
     if (terminalOutcome !== null) {
       uciClient.stop();
       setEvalState({
-        ...EMPTY_EVAL_SNAPSHOT,
+        ...EMPTY_UCI_EVAL_SNAPSHOT,
         targetDepth: uciTargetDepth,
         terminalOutcome,
       });
@@ -563,8 +577,8 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
 
   const currentMaiaMoves = maiaPredictions.fen === fen ? maiaPredictions.moves : [];
 
-  const ambientMap = useMemo(
-    () => buildAmbientMap(telemetry, orientation),
+  const boardModel = useMemo(
+    () => buildMinotaurBoardModel(telemetry, orientation),
     [telemetry, orientation],
   );
   const movesByFrom = useMemo(() => buildMovesByFromSquare(telemetry), [telemetry]);
@@ -615,29 +629,32 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
     soloOverlay,
   ]);
 
-  const controlWashMode = resolveControlWashMode(hudSettings, soloOverlay);
+  const sdfWashMode = resolveSdfWashMode(hudSettings, soloOverlay);
   const controlSdfUrl = useMemo(
-    () => buildControlSdfDataUrl(telemetry, orientation, controlWashMode),
-    [telemetry, orientation, controlWashMode],
+    () =>
+      boardModel ? buildSdfWashDataUrl(boardModel.sdfSamples, orientation, sdfWashMode) : null,
+    [boardModel, orientation, sdfWashMode],
   );
 
   const renderSquareUnderlay = useCallback(
     (square: string) => (
       <SquareUnderlay
-        square={square}
-        boardOrientation={orientation}
-        controlSdfUrl={controlSdfUrl}
-        ambient={ambientMap.get(square)}
-        settings={hudSettings}
-        soloFilter={soloOverlay}
-        isHovered={hoveredSquare === square}
-        isNewlyHangingInDrag={newlyHangingSet.has(square)}
+        {...buildSquareUnderlayProps({
+          square,
+          boardOrientation: orientation,
+          sdfWashUrl: controlSdfUrl,
+          ambient: boardModel?.squares.get(square),
+          settings: hudSettings,
+          soloFilter: soloOverlay,
+          isHovered: hoveredSquare === square,
+          isNewlyHangingInDrag: newlyHangingSet.has(square),
+        })}
       />
     ),
     [
       orientation,
       controlSdfUrl,
-      ambientMap,
+      boardModel,
       hudSettings,
       soloOverlay,
       hoveredSquare,
@@ -648,17 +665,18 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
   const renderSquareOverlay = useCallback(
     (square: string) => (
       <SquareOverlay
-        ambient={ambientMap.get(square)}
-        settings={hudSettings}
-        soloFilter={soloOverlay}
-        legalMoveTarget={activeDragMoves?.get(square)}
-        isDragHoveredTarget={
-          dragFrom !== null && hoveredSquare === square && dragFrom !== square
-        }
-        dragPreview={dragPreview}
+        {...buildSquareOverlayProps({
+          ambient: boardModel?.squares.get(square),
+          settings: hudSettings,
+          soloFilter: soloOverlay,
+          legalMoveTarget: activeDragMoves?.get(square),
+          isDragHoveredTarget:
+            dragFrom !== null && hoveredSquare === square && dragFrom !== square,
+          dragPreview,
+        })}
       />
     ),
-    [ambientMap, hudSettings, soloOverlay, activeDragMoves, dragFrom, hoveredSquare, dragPreview],
+    [boardModel, hudSettings, soloOverlay, activeDragMoves, dragFrom, hoveredSquare, dragPreview],
   );
 
   const loadPositionFen = useCallback(
@@ -908,6 +926,40 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
       ? (randomMeta?.label ?? 'Custom FEN')
       : (TELEMETRY_PRESET_POSITIONS.find((p) => p.id === selectedPreset)?.label ?? 'Startpos');
 
+  // Derive generic EvalBar props for both flanking vertical meters
+  const uciBarTooltip =
+    engines.uci.status === 'error'
+      ? `UCI engine error: ${engines.uci.error ?? 'Failed to load'}. Click to retry.`
+      : engines.uci.status === 'idle'
+        ? 'No UCI engine loaded. Click to load UCI engine.'
+        : engines.uci.status === 'loading'
+          ? 'Loading UCI evaluation engine'
+          : `Position evaluation ${formatEvalScore(evalState)}${evalState.depth ? ` at depth ${evalState.depth}` : ''}`;
+
+  const onePlySnapshot = telemetry ? telemetryToEvalSnapshot(telemetry) : EMPTY_EVAL_SNAPSHOT;
+  const onePlyDeltaCp =
+    telemetry && dragPreview?.legal ? dragPreview.summary_delta.total_1ply_cp : null;
+  const onePlyPreviewSnapshot =
+    telemetry && onePlyDeltaCp !== null
+      ? telemetryToEvalSnapshot(telemetry, telemetry.summary.total_1ply_cp + onePlyDeltaCp)
+      : null;
+  const onePlyPreviewDelta: EvalBarDeltaBadge | null =
+    onePlyDeltaCp !== null
+      ? {
+          text: formatSignedCp(onePlyDeltaCp),
+          tone: onePlyDeltaCp > 0 ? 'positive' : onePlyDeltaCp < 0 ? 'negative' : 'neutral',
+        }
+      : null;
+  const onePlyTooltip = telemetry
+    ? [
+        `1-Ply Evaluation: ${formatEvalScore(onePlySnapshot)} (${formatSignedCp(telemetry.summary.total_1ply_cp)} cp)`,
+        `MAT ${formatSignedCp(telemetry.summary.material_cp)}`,
+        `POS ${formatSignedCp(telemetry.summary.positional_total_cp)}`,
+        `KNG ${formatSignedCp(telemetry.summary.king_safety_cp)}`,
+        `SEE ${formatSignedCp(telemetry.summary.tactical_see_adjustment_cp)}`,
+      ].join(' · ')
+    : 'Loading 1-ply static evaluation';
+
   return (
     <div className="flex flex-col items-center gap-4 xl:flex-row xl:items-start xl:justify-center xl:gap-5">
       {/* Container 1 (Left): Black-Box Engines (Stockfish/UCI + Maia-2 + Visibility & Auto-Move Toggles) */}
@@ -986,10 +1038,11 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
           {showEngineHints && (
             <EvalBar
               boardOrientation={orientation}
-              uciStatus={engines.uci.status}
-              uciError={engines.uci.error}
-              evalState={evalState}
-              onLoadUci={() => void engines.loadUci()}
+              snapshot={evalState}
+              status={engines.uci.status}
+              unloadedLabel="NO UCI"
+              tooltip={uciBarTooltip}
+              onUnloadedClick={() => void engines.loadUci()}
             />
           )}
 
@@ -1057,10 +1110,15 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
           </div>
 
           {/* 1-Ply Static + SEE Eval Bar strictly aligned to the right edge and height of the board */}
-          <OnePlyEvalBar
+          <EvalBar
             boardOrientation={orientation}
-            telemetry={telemetry}
-            dragPreview={dragPreview}
+            snapshot={onePlySnapshot}
+            status={telemetry ? 'ready' : 'loading'}
+            previewSnapshot={onePlyPreviewSnapshot}
+            previewDelta={onePlyPreviewDelta}
+            tag="1-PLY"
+            accent="sky"
+            tooltip={onePlyTooltip}
           />
         </div>
 
@@ -1347,8 +1405,8 @@ export function GameView({ engines = FALLBACK_ENGINES, onOpenEngines }: GameView
         className="flex w-full max-w-[640px] flex-col overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/75 p-4 text-sm sm:p-5 xl:w-[320px] xl:max-w-none xl:shrink-0 2xl:w-[344px]"
         style={{ height: inspectorHeight }}
       >
-        <TelemetryInspectorPanel
-          telemetry={telemetry}
+        <MinotaurInspectorPanel
+          boardModel={boardModel}
           boardOrientation={orientation}
           hoveredSquare={hoveredSquare}
           dragFrom={dragFrom}

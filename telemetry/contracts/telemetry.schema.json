@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://minotaur-chess.dev/contracts/telemetry.schema.json",
   "title": "PositionTelemetry",
-  "description": "1-ply chess telemetry payload emitted by telemetry/engine/ (minotaur_telemetry.wasm). Every key is always present (null or [] when empty). Piece-level cp is owner-relative; side/summary cp is White-relative. UI visual buckets are owned by hud/.",
+  "description": "1-ply chess telemetry payload emitted by telemetry/engine/ (minotaur_telemetry.wasm). Every key is always present (null or [] when empty). Piece-level cp is owner-relative; side/summary cp is White-relative. Semantic aggregation is owned by ariadne/; UI visual mapping is owned by consuming apps such as web/.",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/TelemetryError" },

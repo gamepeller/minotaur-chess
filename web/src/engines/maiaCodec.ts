@@ -3,7 +3,7 @@ import {
   MAIA_ELO_LEVELS,
   type MaiaEloLevel,
   type MaiaMovePrediction,
-} from '@minotaur-chess/hud';
+} from './engineTypes';
 
 export { MAIA_ELO_LEVELS, type MaiaEloLevel, type MaiaMovePrediction };
 

@@ -1,39 +1,48 @@
 # Minotaur Chess — Phased Roadmap
 
-Product philosophy and tool boundaries live in [architecture.md](architecture.md); open engineering calls and deferred items live in [backlog.md](backlog.md); curated references and licensing rules live in [sources.md](sources.md); foundational decisions live in [adr/0001-minotaur-architecture-and-provenance.md](adr/0001-minotaur-architecture-and-provenance.md).
+Product philosophy and tool boundaries live in [architecture.md](architecture.md); open engineering calls and deferred items live in [backlog.md](backlog.md); curated references and licensing rules live in [sources.md](sources.md).
 
 ---
 
 ## Current Baseline
 
 - **`telemetry/` (`v0.3.0`, package & schema in lockstep):** Standalone `minotaur_telemetry.wasm` (`238.4 KB`), isolated faithful Arasan v22.3.0 HCE (39 pure terms, 107/113 params), pin-aware SEE, 1-ply tactics, drag-preview diffs, stronger-side-aware `endgame_draw_scale` + `endgame_draw_reason`, JSON Schemas, and verified Vitest + Python `wasmtime` suites.
-- **`ariadne/` (`v0.1.0` scaffold):** Zero-runtime-dependency workspace package awaiting Phase 2 implementation.
-- **`hud/` & `web/`:** Working browser workbench with 1-ply SDF control wash, ambient tokens/outlines/islands, lossless hover inspector, drag-preview diff, board flip, 1-ply & UCI eval bars, Maia-2 `onnxruntime-web` predictions + auto-reply (pre-configured with MIT Hugging Face weights), random FEN fetcher, and verified flattened sandbox export (`just test-sandbox`).
+- **`ariadne/` (`v0.1.0` — Phase 1.0 complete):** Headless, orientation-agnostic single-position semantic aggregation (`ChessFact` stream, 55-entry `FACT_CATALOG`, 4 lossless projections, canonical `w`/`b` combat tallies & strategic zones), ready for Phase 2 multi-ply synthesis.
+- **`hud/` (`@minotaur-chess/hud`) & `web/` (`minotaur-web`):** Data-model-agnostic React board/shader/widget primitives (`hud/`, zero imports from `telemetry/`, `ariadne/`, or `chess.js`) composed by `web/src/minotaur/` + `web/src/game/` with 1-ply SDF control wash, Ariadne-backed inspector & corner badges, drag-preview diff, board flip, unified 1-ply & UCI eval bars, Maia-2 `onnxruntime-web` predictions + auto-reply, random FEN fetcher, and verified flattened sandbox export (`just test-sandbox`).
 
 ---
 
 ## Build Order
 
 ```text
-Phase 1: Frontend Composition & Power (hud/ + web/)
-   └─▶ Phase 2: Bootstrap Ariadne (ariadne/ + UI integration)
-          └─▶ Phase 3: Finalize Telemetry (0/1-ply blind spots & geometric motifs)
-                 └─▶ Phase 4: Freeze Schema 1.0.0 & Public OSS Launch
+Phase 1.0 (Complete): Data Model Map + Ariadne Bootstrap + Agnostic hud/ Extraction
+   └─▶ Phase 1.1–1.4 (Next): Frontend Composition Overhaul & Workbench Power (hud/ + web/)
+          └─▶ Phase 2: Full Ariadne Multi-Ply Synthesis (PV-Sweep, Motifs, ECO, LLM Reports)
+                 └─▶ Phase 3: Finalize Telemetry (0/1-ply blind spots & geometric motifs)
+                        └─▶ Phase 4: Freeze Schema 1.0.0 & Public OSS Launch
 ```
 
-Building frontend power and Ariadne synthesis **before** freezing `telemetry` `1.0.0` ensures every new C++ field is directly justified by real HUD legibility or multi-ply explanation needs.
+Documenting every telemetry term and aggregation — and pulling all semantic aggregation out of `hud/` into `ariadne/` — **before** the UI overhaul gives the redesigned UI clean, unambiguous semantic primitives to render. Building frontend power and full Ariadne synthesis **before** freezing `telemetry` `1.0.0` then ensures every new C++ field is directly justified by real HUD legibility or multi-ply explanation needs.
 
 ---
 
 ## Phase 1 — Frontend Composition, Modularity & Workbench Power (`hud/` + `web/`)
 
-### 1.1 🚨 Top Priority — Rethink UI Composition & Abstractions (`ADR-0003`, planned)
-**The Problem:** The initial prototype works functionally, but its composition has already hit a scaling wall across four monolithic files (~4,500 LOC combined):
+### 1.0 ✅ Completed — Data Model Map, Ariadne Bootstrap & Data-Model-Agnostic `hud/`
+Completed in [ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md) and documented at a high level in [data-model.md](data-model.md):
+
+- [x] **Concise Cross-Layer Data Model Map:** Documented `telemetry/ → ariadne/ → web/ → hud/` boundaries, payload surfaces, 39 HCE terms, and C++ accounting invariants in [docs/data-model.md](data-model.md).
+- [x] **Bootstrap `@minotaur-chess/ariadne` Single-Position Semantics:** Implemented composable `ChessFact` extractors, 55-entry `FACT_CATALOG`, 4 lossless projections (`projectByDomain`, `projectByHorizon`, `projectByRole`, `computeFactSalience`/`projectBySalience`), `indexFacts`, and canonical `w`/`b` geometry helpers (`getSquareCombatTally`, `getPassedPawnRunways`, `getActiveKingDangerZones`) — retiring synthetic cp-weight blending and legacy 4 UI buckets.
+- [x] **Make `@minotaur-chess/hud` 100% Data-Model-Agnostic:** Generalized `hud/` into pure board/SDF/overlay/bar/chrome primitives (`react-chessboard` as sole runtime dependency; zero imports from `telemetry/`, `ariadne/`, or `chess.js`, enforced by `hudIsolation.test.ts`), relocated Minotaur→HUD translation & Ariadne inspector into `web/src/minotaur/`, and relocated game/engine modules into `web/src/game/` and `web/src/engines/`.
+- [x] **Sync Repo Boundaries & Flowcharts:** Added [ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md) and aligned flowcharts and boundary descriptions across `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/data-model.md`, package READMEs, and `SANDBOX_AGENTS.md`.
+
+### 1.1 Rethink UI Composition & Abstractions (Next — Informed by `1.0`)
+**The Problem:** Phase 1.0 cleanly separated chess semantics (`ariadne/`), Minotaur visual mapping (`web/src/minotaur/`), and agnostic UI primitives (`hud/`), but composition inside `web/` still has structural scaling bottlenecks:
 - `web/src/game/GameView.tsx` (25+ `useState` hooks) hardcodes a rigid 3-column layout, prop-drills 15+ props per panel, and mixes board layout/resizing, WASM caching, UCI streaming, Maia auto-play, and FEN loading in one component.
-- `hud/src/hudViewModel.ts`, `hud/src/TelemetryInspectorPanel.tsx`, and `hud/src/SquareHudLayer.tsx` hardcode visual channels, legend swatches, and solo filters across 4–5 touchpoints whenever a single new cue is added.
+- `web/src/minotaur/hudAdapter.ts` and `web/src/minotaur/MinotaurInspectorPanel.tsx` still wire visual channels, legend swatches, and solo filters across multiple manual switch/render touchpoints whenever a new visual cue is added.
 - Interaction modes (`dragFrom`, `hoveredSquare`, `soloOverlay`, `hoveredMaiaMove`) rely on manual state resets scattered across callbacks — before click-to-move, promotion, hold-to-peek hotkeys, ply-scrubbing, or active-recall are even added.
 
-**Required Outcomes (concrete React/state architecture designed in planned `ADR-0003` before refactoring):**
+**Required Outcomes (concrete React/state architecture designed before refactoring):**
 - [ ] **Self-contained HUD layers:** Adding a new visual cue registers once and automatically wires into board rendering, toggles, solo-preview, hold-to-peek hotkeys, presets, and the visual key legend.
 - [ ] **Composable `hud/` exports:** Independently mountable board, layer controls, visual legend, receipts, bars, and charts with first-class presets (`"1-Ply Facts"`, `"Tactics"`, `"Positional"`, `"Full Workbench"`, custom profiles).
 - [ ] **Conflict-free board interactions:** Cleanly coordinate hover, drag, click-to-move, promotion picker, solo-preview, hold-to-peek hotkeys, and ply-scrubbing without fighting flags.
@@ -56,13 +65,13 @@ Building frontend power and Ariadne synthesis **before** freezing `telemetry` `1
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
 - [ ] **HUD Layer Studio:** Panel/preset switcher to toggle individual layers, presets, piece sets, and board colors cleanly.
 - [ ] **Unified Permissive Engine Defaults (`Arasan v26+` WASI Pipeline + `Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable; `web/` and the sandbox mirror now ship with MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) + MIT `Maia-2` pre-configured out of the box, with a queued CI build & hosting pipeline for up-to-date single-file `Arasan v26+` WASI to consolidate the runtime engine stack.
-- [ ] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via [ADR-0002](adr/0002-sandbox-mirror-valve.md).
+- [ ] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via the one-way sandbox mirror workflow.
 
 ---
 
-## Phase 2 — Bootstrap `@minotaur-chess/ariadne` ("Ariadne's Thread")
+## Phase 2 — Full `@minotaur-chess/ariadne` Multi-Ply Synthesis ("Ariadne's Thread")
 
-Build the headless synthesis library (`ariadne/`, zero React/DOM dependencies and zero hard runtime dependency on `telemetry/`) and mount its outputs into the modular Phase 1 UI via pure prop interfaces:
+Building on the single-position telemetry aggregation and term-definition foundation moved into `ariadne/` in **Phase 1.0**, expand the headless synthesis library (`ariadne/`, zero React/DOM dependencies and zero hard runtime dependency on `telemetry/`) with multi-ply analysis and mount its outputs into the modular Phase 1 UI via pure prop interfaces:
 
 - [ ] **2.1 1-Ply PV-Sweep ("Unmaterialized Value Curve"):**
   - Sweep per-ply telemetry snapshots across every ply (`Ply 0..N`) of a deep engine's Principal Variation (a few milliseconds per line).

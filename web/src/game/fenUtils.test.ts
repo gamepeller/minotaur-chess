@@ -38,7 +38,6 @@ describe('fenUtils', () => {
   });
 
   it('preserves physically valid castling rights while stripping only impossible flags', () => {
-    // White king on e1 + rook on h1 (K valid, Q invalid); Black king on e8 + rook on a8 (q valid, k invalid).
     const rawFen = 'r3k3/8/8/8/8/8/8/4K2R w KQkq - 0 1';
     const parsed = parseAndValidateFen(rawFen);
     expect(parsed.ok).toBe(true);
@@ -51,7 +50,6 @@ describe('fenUtils', () => {
   });
 
   it('clears physically impossible en passant squares while preserving valid ones', () => {
-    // Valid en passant with an adjacent opposing pawn that can legally capture (d4xe3)
     const validEp = parseAndValidateFen(
       'rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
     );
@@ -61,12 +59,10 @@ describe('fenUtils', () => {
       expect(validEp.sanitizedNotes).toEqual([]);
     }
 
-    // Impossible en passant: claims e6 is ep target, but no black pawn sits on e5.
     const staleEp = sanitizeFenFields('4k3/8/8/8/8/8/8/4K3 w - e6 0 1');
     expect(staleEp.fen).toBe('4k3/8/8/8/8/8/8/4K3 w - - 0 1');
     expect(staleEp.notes).toEqual(['Cleared impossible en passant square (e6 → -)']);
 
-    // Impossible en passant: wrong rank for side to move (white to move with rank-3 ep).
     const wrongRankEp = parseAndValidateFen(
       'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e3 0 1',
     );

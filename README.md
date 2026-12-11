@@ -13,34 +13,36 @@ Modern turn-based tactics games (*Into the Breach*, *Fire Emblem*, *XCOM*, *Civi
 ```mermaid
 flowchart LR
     TEL["telemetry/\nHeadless 0/1-Ply Core\nFEN -> JSON"]
-    ARI["ariadne/\nAriadne's Thread\nJSON + PV -> Curves, Motifs & Reports"]
-    HUD["hud/\nModular React HUD Library\nJSON Props -> Board & Widgets"]
-    WEB["web/\nMinotaur Web Workbench\nComposes All Three + Browser Engines"]
+    ENG["External Engine / History (optional)\nPVs, deep evals, PGN"]
+    ARI["ariadne/\nAriadne's Thread\nJSON + optional PV -> Facts, Curves & Reports"]
+    WEB["web/\nMinotaur Web Workbench\nTranslates Minotaur + Engines -> HUD Props"]
+    HUD["hud/\nAgnostic React HUD Library\nGeneric Props -> Board, Shaders & Widgets"]
 
     TEL -. "JSON contract" .-> ARI
-    TEL -. "JSON contract" .-> HUD
-    ARI -. "JSON contract" .-> HUD
+    ENG -. "PVs / deep evals" .-> ARI
     TEL --> WEB
+    ENG --> WEB
     ARI --> WEB
-    HUD --> WEB
+    WEB -- "Generic visual props" --> HUD
 ```
 
 | Directory | Package | Role |
 | :--- | :--- | :--- |
 | [telemetry/](telemetry/README.md) | `@minotaur-chess/telemetry` (TS) · `minotaur-telemetry` (Python) | **Completely headless 0/1-ply telemetry core.** Consumes a FEN (and optional candidate UCI move / flags) and emits lossless structured JSON (`PositionTelemetry`, `MovePreview`): 39 pure Arasan v22.3.0 HCE terms, pin-aware SEE, 1-ply tactics, drag-preview diffs, and endgame draw scaling — compiled once to a ~238 KB standalone WASI/WASM module shared bit-for-bit across browser, Node, and Python (`wasmtime`). |
-| [ariadne/](ariadne/README.md) | `@minotaur-chess/ariadne` | **Headless synthesis library ("Ariadne's Thread").** Consumes telemetry JSON payloads alongside engine PVs or move histories (zero hard runtime dependency on WASM) to produce Unmaterialized Value Curves (`Deep Eval - 1-Ply HCE`), ply-to-ply diffs, multi-ply motif recognition & explanations, deterministic Opening/ECO & glossary lookups, and structured fact reports LLMs can narrate without hallucinating. *(Scaffolded — Phase 2 build.)* |
-| [hud/](hud/README.md) | `@minotaur-chess/hud` | **Modular React UI library.** Pluggable chessboard adapter (`react-chessboard` v5), SDF territory washes, ambient/hover/drag-diff overlays, lossless telemetry inspector, eval bars, Maia panels, and composable presets — consuming plain JSON props with zero hard runtime dependency on `telemetry/`, `ariadne/`, or `web/`. |
-| [web/](web/README.md) | `minotaur-web` *(app)* | **Standalone 100% browser-first workbench.** Composes `telemetry`, `ariadne`, and `hud` with in-browser Web Worker UCI engines and `onnxruntime-web` (`Maia-2`) inference — zero backend required. |
+| [ariadne/](ariadne/README.md) | `@minotaur-chess/ariadne` | **Headless semantic aggregation & synthesis library ("Ariadne's Thread").** Consumes telemetry JSON payloads alongside optional engine PVs or move histories (zero hard runtime dependency on WASM or React) to produce orientation-agnostic `ChessFact` streams, 55-entry catalog metadata, domain/horizon/role/salience projections, canonical combat tallies & zones, and *(Phase 2)* Unmaterialized Value Curves (`Deep Eval - 1-Ply HCE`), ply-to-ply diffs, multi-ply motif explanations, Opening/ECO + glossary lookups, and LLM fact reports. |
+| [hud/](hud/README.md) | `@minotaur-chess/hud` | **Data-model-agnostic React UI & shader primitive library.** Pluggable chessboard adapter (`react-chessboard` v5), two-channel SDF wash shader, multi-square island geometry, declarative square underlay/overlay channels, SVG sightlines, unified eval bar, interactive legend/toggle chrome, and board color picker — **zero imports** from `telemetry/`, `ariadne/`, `chess.js`, or `web/`. |
+| [web/](web/README.md) | `minotaur-web` *(app)* | **Standalone 100% browser-first workbench & Minotaur→HUD adapter.** Composes `telemetry`, `ariadne`, and `hud` with in-browser Web Worker UCI engines and `onnxruntime-web` (`Maia-2`) inference, translating canonical Minotaur semantics into orientation-aware `@minotaur-chess/hud` props — zero backend required. |
 
 ---
 
 ## Documentation Map
 
 - [docs/architecture.md](docs/architecture.md) — Core philosophy, 4-tool boundaries, Facts vs. Synthesis vs. UI razor, and ply-horizon motif split
+- [docs/data-model.md](docs/data-model.md) — High-level technical map of `telemetry/` outputs, `ariadne/` semantic aggregations, and the `hud/` presentation boundary
 - [docs/roadmap.md](docs/roadmap.md) — Phased roadmap (`Frontend Composition & Power → Bootstrap Ariadne → Finalize Telemetry → Freeze Schema 1.0`)
 - [docs/backlog.md](docs/backlog.md) — Active open calls, promoted ideas, and deferred engineering items
 - [docs/sources.md](docs/sources.md) — Curated engines, datasets, libraries, prior art, and permissive vs. copyleft licensing reference
-- [docs/adr/](docs/adr/) — Architecture Decision Records ([ADR-0001](docs/adr/0001-minotaur-architecture-and-provenance.md), [ADR-0002](docs/adr/0002-sandbox-mirror-valve.md))
+- [docs/adr/](docs/adr/) — Architecture Decision Records
 - [docs/research/telemetry-hce-blind-spots.md](docs/research/telemetry-hce-blind-spots.md) — 0/1-ply HCE & SEE blind-spot synthesis and Category A/B/C scope framework
 - [AGENTS.md](AGENTS.md) — Working rules, workspace conventions, license guardrails, and commands for coding agents
 

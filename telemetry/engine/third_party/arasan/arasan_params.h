@@ -7,7 +7,7 @@
 // Extracted verbatim from src/params.h, src/params.cpp, src/material.cpp, and
 // src/scoring.cpp (clean-room MIT classical HCE weights; PAWN_VALUE = 128).
 //
-// Coverage (ADR-0005): 107 / 113 upstream tuned parameters + 7 fixed constants.
+// Coverage: 107 / 113 upstream tuned parameters + 7 fixed constants.
 // Intentionally omitted (6 / 113):
 //   - KN_VS_PAWN_ADJUST, KRMINOR_VS_R_NO_PAWNS, KQMINOR_VS_Q_NO_PAWNS
 //     (replaced by multiplicative endgame_draw_scale in telemetry_extensions.cpp)

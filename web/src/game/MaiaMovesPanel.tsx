@@ -3,7 +3,7 @@ import {
   type EngineLoadStatus,
   type MaiaEloLevel,
   type MaiaMovePrediction,
-} from './engineTypes';
+} from '../engines/engineTypes';
 
 export interface MaiaMovesPanelProps {
   maiaStatus: EngineLoadStatus;
@@ -233,7 +233,6 @@ export function MaiaMovesPanel({
                           : 'border-neutral-800/90 bg-neutral-950/60 hover:border-sky-400/50 hover:bg-neutral-800/80'
                       }`}
                     >
-                      {/* Proportional probability bar (GPU-composited scaleX) */}
                       <span
                         aria-hidden="true"
                         className={`pointer-events-none absolute inset-0 origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${

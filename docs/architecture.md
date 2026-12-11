@@ -2,7 +2,7 @@
 
 > **Minotaur** (a play on *Centaur chess*, where human and machine augment each other) + **Ariadne's Thread** (guiding you out of the labyrinth of deep engine Principal Variations).
 
-This document defines Minotaur Chess's core design principles, the strict separation of concerns across its four tools, and the ply-horizon boundary governing telemetry vs. synthesis.
+This document defines Minotaur Chess's core design principles, the strict separation of concerns across its four tools, and the ply-horizon boundary governing telemetry vs. synthesis. For the high-level technical map of data flowing across `telemetry/ → ariadne/ → web/ → hud/`, see [data-model.md](data-model.md).
 
 ---
 
@@ -23,8 +23,8 @@ Minotaur brings that perceptual clarity to chess without turning the board into 
 Minotaur enforces a strict boundary between **searchless board facts**, **multi-ply synthesis**, and **UI presentation**:
 
 1. **Searchless 0/1-ply facts (`telemetry/`)** never run tree search, never rank candidate moves by engine quality, and never hardcode visual buckets or display-only centipawn hacks. Because `telemetry/` performs zero multi-ply search or quiescence, 2-move combinations (deflections, sacrifices, quiet setups) naturally fool the 1-ply ledger — preserving clean separation between immediate spatial truth and deep calculation.
-2. **Multi-ply synthesis (`ariadne/`)** bridges the search gap by sweeping telemetry JSON snapshots across every ply of an external engine's PV or game history (a few milliseconds per line). Comparing `Deep Eval` against `1-Ply HCE` across plies exposes *when* and *how* deep ideas materialize, why a move is a true sacrifice vs. a 1-ply fundamental, and **why** multi-ply tactical motifs occur.
-3. **Presentation (`hud/`)** is modular and unopinionated. It owns all visual buckets, quantization thresholds, labels, interactive layers, and composable presets (`"1-Ply Facts"`, `"Tactics"`, `"Positional"`, `"Full Workbench"`) while consuming plain JSON props.
+2. **Semantic aggregation & multi-ply synthesis (`ariadne/`)** normalizes raw telemetry JSON into orientation-agnostic, UI-free chess semantics (`ChessFact` streams, 55-entry catalog, domain/horizon/role/salience projections, combat tallies, and strategic zones) and — in Phase 2 — bridges the search gap by sweeping telemetry JSON snapshots across every ply of an external engine's PV or game history (a few milliseconds per line). Comparing `Deep Eval` against `1-Ply HCE` across plies exposes *when* and *how* deep ideas materialize, why a move is a true sacrifice vs. a 1-ply fundamental, and **why** multi-ply tactical motifs occur.
+3. **Data-model-agnostic presentation (`hud/`)** ships pure React chessboard, SVG overlay, SDF shader, and widget primitives with zero imports from `telemetry/`, `ariadne/`, or `chess.js`. Consuming applications (like `web/`) decide how specific chess semantics map onto `hud/`'s visual layers, bars, and inspector widgets.
 
 ### 1.3 Deterministic Chess Truth
 Generative AI never computes chess evaluations, tactics, or candidate moves in Minotaur. Deterministic chess engines and bitboard geometry own 100% of chess truth. `ariadne/` compiles those verified facts into compact structured JSON and Markdown reports so external LLMs can narrate positions accurately without parsing FENs or hallucinating lines.
@@ -37,28 +37,29 @@ Every distributed package (`telemetry`, `ariadne`, `hud`, `web`) is strictly **M
 ## 2. The Four-Tool Architecture
 
 ```mermaid
-flowchart TD
+flowchart LR
     TEL["telemetry/\n@minotaur-chess/telemetry · minotaur-telemetry\nSingle FEN + flags -> PositionTelemetry / MovePreview JSON"]
-    ARI["ariadne/\n@minotaur-chess/ariadne\nJSON + PV/History + Optional Deep Eval -> Curves, Motifs, Glossary, LLM Reports"]
-    HUD["hud/\n@minotaur-chess/hud\nJSON Props -> Modular React Board, Layers, Widgets, Presets"]
-    WEB["web/\nminotaur-web (Browser Workbench)\nComposes All Three + UCI Web Worker + Maia-2 ONNX + PGN/Play"]
+    ENG["External Engine / History (optional)\nBrowser UCI in web/ or headless script\nPVs, deep evals, PGN"]
+    ARI["ariadne/\n@minotaur-chess/ariadne\nJSON + optional PV/Eval -> ChessFacts, Projections, Curves, Motifs, LLM Reports"]
+    WEB["web/\nminotaur-web (Adapter & Browser Workbench)\nWires Telemetry + Ariadne + UCI/Maia -> Generic HUD Props"]
+    HUD["hud/\n@minotaur-chess/hud\nData-Model-Agnostic React Board, SDF Wash, Overlays & Widgets"]
 
     TEL -. "JSON contract" .-> ARI
-    TEL -. "JSON contract" .-> HUD
-    ARI -. "JSON contract" .-> HUD
+    ENG -. "PVs / deep evals (optional)" .-> ARI
     TEL --> WEB
+    ENG --> WEB
     ARI --> WEB
-    HUD --> WEB
+    WEB -- "Generic visual & widget props" --> HUD
 ```
 
-The three library packages (`telemetry/`, `ariadne/`, `hud/`) have **zero hard runtime dependencies on each other** — they communicate strictly over plain JSON payloads conforming to `telemetry/contracts/` (with type-only optional `peerDependencies` in TypeScript). Only `web/` wires all three libraries together into a runnable app.
+The three library packages (`telemetry/`, `ariadne/`, `hud/`) have **zero hard runtime dependencies on each other**: `ariadne/` references `telemetry/` strictly via `import type` (zero WASM runtime coupling), and `hud/` has **zero imports** (not even `import type`) from `telemetry/`, `ariadne/`, or `chess.js` ([ADR-0003](adr/0003-agnostic-hud-and-ariadne-aggregation.md)). Only `web/` wires all three libraries together into a runnable app.
 
 | Tool | Inputs | Outputs | Allowed Runtime Dependencies | Forbidden Dependencies |
 | :--- | :--- | :--- | :--- | :--- |
 | **`telemetry/`** | Single FEN + bitmask flags, or FEN + candidate UCI move | Lossless `PositionTelemetry` & `MovePreview` JSON, 39-term registry | Permissive C++20 (`chess.hpp`, `yyjson`, `arasan_params.h`), standalone WASI/WASM, thin TS/Python loaders (`wasmtime`) | Multi-ply search, UI buckets, React/DOM, GPL/AGPL libs |
-| **`ariadne/`** | `PositionTelemetry` / `MovePreview` JSON payloads, PVs / PGN move histories, optional deep engine evals, CC0 opening/glossary data | PV-Sweep ("Unmaterialized Value Curve"), PV-linked X-ray, ply diffs, multi-ply motif detections & explanations, Opening/ECO + term definitions, LLM JSON/Markdown reports | Pure TS/JS helpers (`chess.js`), CC0 static data *(type-only contract reference to `telemetry`; zero WASM runtime coupling)* | `@minotaur-chess/telemetry` runtime import, React/DOM, browser Workers, `onnxruntime-web`, LLM API clients |
-| **`hud/`** | Telemetry JSON, optional Ariadne / engine / Maia prop snapshots, interaction callbacks | Composable React board adapter, declarative HUD layers, inspector widgets, charts, eval bars, Maia panel, presets | React 19, `react-chessboard` v5, `chess.js`, permissive SVGs *(type-only contract references; zero runtime coupling to `telemetry` or `ariadne`)* | `@minotaur-chess/{telemetry,ariadne}` runtime imports, `web/`, `onnxruntime-web`, engine worker transport, backend APIs |
-| **`web/`** | User interaction, FEN/PGN, browser UCI WASM (`Arasan` target default, configurable) + `Maia-2` ONNX | Standalone browser analysis, play, and HUD inspection workbench | `@minotaur-chess/{telemetry,ariadne,hud}`, `onnxruntime-web`, browser Web Workers & Cache Storage | Backend servers, database persistence, GPL bundled binaries |
+| **`ariadne/`** | `PositionTelemetry` / `MovePreview` JSON payloads, optional PVs / PGN move histories & deep engine evals, CC0 opening/glossary data | Unified `ChessFact` stream, domain/horizon/role/salience projections, canonical `w`/`b` tallies & zones, and *(Phase 2)* PV-Sweep, PV-linked X-ray, ply diffs, multi-ply motifs, ECO/glossary, LLM JSON/Markdown reports | Pure TS/JS helpers (`chess.js` in Phase 2), CC0 static data *(type-only contract reference to `telemetry`; zero WASM runtime coupling)* | `@minotaur-chess/telemetry` runtime import, React/DOM, `boardOrientation`, visual channels, browser Workers, `onnxruntime-web`, LLM API clients |
+| **`hud/`** | Generic visual & interaction props (`SdfFieldSample[]`, declarative `SquareUnderlay`/`SquareOverlay` specs, `HudOverlayLine[]`, `EvalSnapshot`, board colors/orientation, callbacks) | Data-model-agnostic React chessboard adapter, SDF wash shader, island/tile overlays, unified eval bar, legend/toggle chrome, color picker, hover tracker | React 19, `react-chessboard` v5, permissive SVGs | **Any** import (even `import type`) of `@minotaur-chess/{telemetry,ariadne}`, `chess.js`, `web/`, `onnxruntime-web`, engine worker transport, backend APIs |
+| **`web/`** | User interaction, FEN/PGN, browser UCI WASM + `Maia-2` ONNX | Standalone browser workbench + Minotaur→HUD translation adapter (`web/src/minotaur/`) & Ariadne-backed inspector | `@minotaur-chess/{telemetry,ariadne,hud}`, `chess.js`, `onnxruntime-web`, browser Web Workers & Cache Storage | Backend servers, database persistence, GPL bundled binaries |
 
 ---
 

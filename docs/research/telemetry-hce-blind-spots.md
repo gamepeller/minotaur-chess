@@ -146,7 +146,7 @@ To prevent feature creep and preserve the strict boundary between `telemetry/` a
 | **Category B** | **High Complexity / High Risk** | Valid descriptive concepts that describe board reality but carry high false-positive rates, excessive runtime overhead, or provenance/clutter friction. *(Back-pocket in `docs/backlog.md`.)* |
 | **Category C** | **Strictly Out of Scope for `telemetry/`** | Multi-ply lookaheads, candidate-move rankings, or prescriptive advice. *(Multi-ply PV synthesis belongs in `ariadne/`, never in `telemetry/`.)* |
 
-Under [ADR-0001](../adr/0001-minotaur-architecture-and-provenance.md), the C++ WebAssembly engine (`telemetry/engine/`) emits unbundled, objective geometric facts and 39 pure semantic HCE terms, while the modular frontend library (`hud/`) owns all visual buckets, quantization, layers, and presets:
+The C++ WebAssembly engine (`telemetry/engine/`) emits unbundled, objective geometric facts and 39 pure semantic HCE terms, while the modular frontend library (`hud/`) owns all visual buckets, quantization, layers, and presets:
 * **Padlocks:** Restriction, paralysis, absolute/relative pins, overloaded duties, trapped pieces, and zero safe mobility.
 * **Swords:** Direct threats, negative SEE exposure, pawn push attacks, and king-ring pressure.
 * **Shields:** Pawn chain support, defended outposts, positive SEE holds, and king shelter pips.
@@ -224,7 +224,7 @@ $$\Delta_{\text{promo}} = (\text{Ranks to Queen})_{\text{White}} - (\text{Ranks 
 
 ##### 3. Texel Re-Tuning of 1-Ply HCE Weights
 * **The Problem:** Upstream Arasan v22.3.0 parameters were tuned for deep search rather than 0-ply leaf stability.
-* **Implementation Barrier:** Under [ADR-0001](../adr/0001-minotaur-architecture-and-provenance.md), `telemetry/engine/` maintains a clean, isolated port of upstream Arasan parameters to ensure strict provenance. Running offline gradient descent over quiet leaf corpora alters the parameter baseline, severing upstream verification parity.
+* **Implementation Barrier:** `telemetry/engine/` maintains a clean, isolated port of upstream Arasan parameters to ensure strict provenance. Running offline gradient descent over quiet leaf corpora alters the parameter baseline, severing upstream verification parity.
 
 ##### 4. Color Complex Dominance Networks
 * **The Problem:** When one side loses a bishop and fixes pawns on the opposite color, the vacant color complex becomes permanently weak.

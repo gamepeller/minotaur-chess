@@ -19,8 +19,6 @@ describe('gamePositionState', () => {
     expect(loaded.state.turn).toBe('w');
     expect(loaded.sanitizedNotes.length).toBe(1);
 
-    // Non-checking moves (Rxc7, Qd5, Ka2) previously crashed chess.js inside isStalemate()
-    // and left turn flipped to 'b' while the visual board stayed unchanged.
     for (const move of [
       { from: 'e7', to: 'c7' },
       { from: 'b3', to: 'd5' },
@@ -35,7 +33,6 @@ describe('gamePositionState', () => {
         expect(moved.state.fen).not.toBe(loaded.state.fen);
         expect(moved.state.uciMoves).toEqual([`${move.from}${move.to}`]);
 
-        // Undo restores the exact original snapshot atomically.
         const undone = undoMoveInState(moved.state);
         expect(undone.ok).toBe(true);
         if (undone.ok) {
@@ -46,7 +43,6 @@ describe('gamePositionState', () => {
       }
     }
 
-    // Bogus king castling move (b1 -> d1) must be rejected as illegal once KQkq is stripped.
     const bogusCastle = applyMoveToState(loaded.state, { from: 'b1', to: 'd1' });
     expect(bogusCastle).toEqual({ ok: false, kind: 'illegal-move' });
   });
@@ -61,8 +57,6 @@ describe('gamePositionState', () => {
   });
 
   it('returns an explicit error and leaves committed state untouched on unexpected chess.js failures', () => {
-    // Simulate a state that bypassed sanitization (raw KQkq with king on b8) to verify
-    // transactional rollback / immutability guarantees when chess.js throws mid-transition.
     const unsanitizedState: GamePositionState = {
       rootFen: CHESSCOM_BUG_FEN,
       uciMoves: [],
@@ -81,7 +75,6 @@ describe('gamePositionState', () => {
       }
     }
 
-    // Original committed state must remain completely untouched (turn still 'w', fen unchanged).
     expect(unsanitizedState.turn).toBe('w');
     expect(unsanitizedState.fen).toBe(CHESSCOM_BUG_FEN);
     expect(unsanitizedState.uciMoves).toEqual([]);
@@ -107,7 +100,6 @@ describe('gamePositionState', () => {
     expect(state.terminalOutcome).toBe('draw');
     expect(state.gameOverReason).toContain('threefold repetition');
 
-    // Fool's mate checkmate detection
     let mateState = createInitialGamePositionState();
     for (const move of [
       { from: 'f2', to: 'f3' },

@@ -1,5 +1,5 @@
 // PROVENANCE: CUSTOM_1PLY_TELEMETRY
-// Searchless 1-ply extensions: D9 king-danger pile-up attribution, D10 fork-rule SEE
+// Searchless 1-ply extensions: king-danger pile-up attribution, fork-rule SEE
 // adjustment, and stronger-side-aware multiplicative endgame draw scaling.
 
 #include "telemetry_extensions.h"

@@ -1,37 +1,40 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type {
-  PieceTelemetry,
-  SquareTelemetry,
-  MovePreview,
-  TelemetryTerm,
-  PositionTelemetry,
-} from '@minotaur-chess/telemetry';
+import { useEffect, useRef, useState } from 'react';
 import {
-  buildCombatTally,
-  buildPieceTacticalNotes,
-  deriveSquareControl,
+  FACT_DOMAINS,
   formatEndgameDrawReason,
+  getFactMeta,
+  getSquareCombatTally,
+  type ChessFact,
+  type FactDomain,
+  type FactRole,
+} from '@minotaur-chess/ariadne';
+import {
   formatPawnsFromCp,
   formatSignedCp,
-  formatTermLabel,
-  isSameSoloFilter,
-  PIECE_GLYPHS,
-  PIECE_NAMES,
-  resolveTermBucket,
+  HudKeyRow,
+  HudToggleChip,
+  RadialRoundedRingMarks,
   type BoardOrientation,
-  type HudBucket,
+} from '@minotaur-chess/hud';
+import type {
+  MovePreview,
+  PieceTelemetry,
+  PositionTelemetry,
+  SquareTelemetry,
+} from '@minotaur-chess/telemetry';
+import {
+  deriveSquareControl,
+  INNER_GLOW_SHADOWS,
+  isSameSoloFilter,
+  MINOTAUR_RADIAL_MARK_SPECS,
   type HudLayerSettings,
   type HudSoloFilter,
-  type PieceTacticalNote,
-} from './hudViewModel';
-import {
-  INNER_GLOW_SHADOWS,
-  RADIAL_MARK_SPECS,
-  RadialRoundedRingMarks,
-} from './SquareHudLayer';
+  type MinotaurBoardModel,
+} from './hudAdapter';
+import { PIECE_GLYPHS, PIECE_NAMES } from './presetPositions';
 
-export interface TelemetryInspectorPanelProps {
-  telemetry: PositionTelemetry | null;
+export interface MinotaurInspectorPanelProps {
+  boardModel: MinotaurBoardModel | null;
   boardOrientation?: BoardOrientation;
   hoveredSquare: string | null;
   dragFrom: string | null;
@@ -42,123 +45,43 @@ export interface TelemetryInspectorPanelProps {
   onSoloOverlayChange?: (next: HudSoloFilter | null) => void;
 }
 
-const BUCKET_BADGE_STYLES: Record<HudBucket, string> = {
-  padlocks: 'bg-amber-950/90 text-amber-300 ring-amber-500/40',
-  swords: 'bg-rose-950/90 text-rose-300 ring-rose-500/40',
-  shields: 'bg-emerald-950/90 text-emerald-300 ring-emerald-500/40',
-  wash: 'bg-neutral-800 text-neutral-300 ring-neutral-600/40',
+const ROLE_BADGE_STYLES: Record<FactRole, string> = {
+  alarm: 'bg-red-950/90 text-red-300 ring-red-500/50',
+  constraint: 'bg-amber-950/90 text-amber-300 ring-amber-500/40',
+  threat: 'bg-rose-950/90 text-rose-300 ring-rose-500/40',
+  positional: 'bg-emerald-950/90 text-emerald-300 ring-emerald-500/40',
+  terrain: 'bg-violet-950/90 text-violet-300 ring-violet-500/40',
+  balance: 'bg-sky-950/90 text-sky-300 ring-sky-500/40',
 };
 
-const BUCKET_SHORT_LABELS: Record<HudBucket, string> = {
-  padlocks: 'lock',
-  swords: 'threat',
-  shields: 'shield',
-  wash: 'pos',
+const ROLE_SHORT_LABELS: Record<FactRole, string> = {
+  alarm: 'alarm',
+  constraint: 'lock',
+  threat: 'threat',
+  positional: 'pos',
+  terrain: 'tile',
+  balance: 'bal',
 };
 
-function ToggleButton({
-  label,
-  active,
-  disabled = false,
-  isSoloing = false,
-  onClick,
-  onHoverSoloStart,
-  onHoverSoloEnd,
-}: {
-  label: string;
-  active: boolean;
-  disabled?: boolean;
-  isSoloing?: boolean;
-  onClick: () => void;
-  onHoverSoloStart?: () => void;
-  onHoverSoloEnd?: () => void;
-}) {
-  return (
-    <span
-      className="inline-flex"
-      onMouseEnter={onHoverSoloStart}
-      onMouseLeave={onHoverSoloEnd}
-    >
-      <button
-        type="button"
-        aria-pressed={active}
-        disabled={disabled}
-        onClick={onClick}
-        onFocus={onHoverSoloStart}
-        onBlur={onHoverSoloEnd}
-        className={`whitespace-nowrap shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
-          isSoloing
-            ? active && !disabled
-              ? 'bg-neutral-700 text-sky-200 ring-1 ring-sky-400/80'
-              : 'bg-neutral-900 text-sky-300 ring-1 ring-sky-400/70'
-            : active && !disabled
-              ? 'bg-neutral-700 text-neutral-100 ring-1 ring-neutral-500/70'
-              : 'bg-neutral-900 text-neutral-500 ring-1 ring-neutral-800 hover:text-neutral-300'
-        } disabled:cursor-not-allowed disabled:opacity-50`}
-      >
-        {label}
-      </button>
-    </span>
-  );
-}
+const DOMAIN_BADGE_STYLES: Record<FactDomain, string> = {
+  material: 'bg-sky-950/90 text-sky-300 ring-sky-500/40',
+  activity: 'bg-emerald-950/90 text-emerald-300 ring-emerald-500/40',
+  structure: 'bg-violet-950/90 text-violet-300 ring-violet-500/40',
+  passed_pawns: 'bg-cyan-950/90 text-cyan-300 ring-cyan-500/40',
+  space: 'bg-teal-950/90 text-teal-300 ring-teal-500/40',
+  king_safety: 'bg-amber-950/90 text-amber-300 ring-amber-500/40',
+  threats: 'bg-rose-950/90 text-rose-300 ring-rose-500/40',
+};
 
-function KeySwatch({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-neutral-700/75"
-      aria-hidden="true"
-    >
-      {children}
-    </span>
-  );
-}
-
-function KeyItemRow({
-  filter,
-  soloOverlay,
-  onSoloOverlayChange,
-  swatch,
-  label,
-  detail,
-}: {
-  filter: HudSoloFilter;
-  soloOverlay: HudSoloFilter | null;
-  onSoloOverlayChange?: (next: HudSoloFilter | null) => void;
-  swatch: ReactNode;
-  label: string;
-  detail?: string;
-}) {
-  const isActive = isSameSoloFilter(soloOverlay, filter);
-
-  return (
-    <div
-      role="note"
-      tabIndex={0}
-      aria-label={`Solo preview: ${label}${detail ? ` (${detail})` : ''}`}
-      onMouseEnter={() => onSoloOverlayChange?.(filter)}
-      onMouseLeave={() => onSoloOverlayChange?.(null)}
-      onFocus={() => onSoloOverlayChange?.(filter)}
-      onBlur={() => onSoloOverlayChange?.(null)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          onSoloOverlayChange?.(null);
-          e.currentTarget.blur();
-        }
-      }}
-      className={`-mx-1 flex cursor-default items-center gap-2 rounded-md px-1 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
-        isActive
-          ? 'bg-neutral-800/90 text-neutral-100 ring-1 ring-sky-400/60'
-          : 'text-neutral-300 hover:bg-neutral-800/70 hover:text-neutral-100'
-      }`}
-    >
-      <KeySwatch>{swatch}</KeySwatch>
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate">{label}</span>
-        {detail && <span className="block truncate text-[9px] text-neutral-400">{detail}</span>}
-      </span>
-    </div>
-  );
-}
+const DOMAIN_SHORT_LABELS: Record<FactDomain, string> = {
+  material: 'mat',
+  activity: 'act',
+  structure: 'str',
+  passed_pawns: 'pass',
+  space: 'spc',
+  king_safety: 'king',
+  threats: 'thr',
+};
 
 function HudVisualKey({
   boardOrientation,
@@ -182,7 +105,13 @@ function HudVisualKey({
 
   const friendlySide = boardOrientation === 'white' ? 'White' : 'Black';
   const enemySide = boardOrientation === 'white' ? 'Black' : 'White';
-  const radialSpecs = Object.values(RADIAL_MARK_SPECS);
+  const radialSpecs = Object.values(MINOTAUR_RADIAL_MARK_SPECS);
+
+  const bindSolo = (filter: HudSoloFilter) => ({
+    active: isSameSoloFilter(soloOverlay, filter),
+    onHighlightStart: () => onSoloOverlayChange?.(filter),
+    onHighlightEnd: () => onSoloOverlayChange?.(null),
+  });
 
   return (
     <div className={`space-y-3 ${bordered ? 'border-t border-neutral-800/80 pt-3' : ''}`}>
@@ -204,17 +133,16 @@ function HudVisualKey({
         </div>
       </div>
 
-      {/* 1. Single-concept SDF-Smoothed Control Field Wash (outline-free) */}
+      {/* 1. Single-concept SDF-Smoothed Control Field Wash */}
       <div className="space-y-1">
         <div className="text-[10px] font-medium text-neutral-400">
           Wash — Net Control Field (SDF-smoothed)
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
-          <KeyItemRow
-            filter={{ kind: 'control', polarity: 'friendly' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'control', polarity: 'friendly' })}
             label="Friendly control"
+            ariaLabel="Solo preview: Friendly control"
             swatch={
               <span
                 className="absolute inset-0"
@@ -225,11 +153,10 @@ function HudVisualKey({
               />
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'control', polarity: 'enemy' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'control', polarity: 'enemy' })}
             label="Enemy control"
+            ariaLabel="Solo preview: Enemy control"
             swatch={
               <span
                 className="absolute inset-0"
@@ -249,11 +176,10 @@ function HudVisualKey({
           Multi-Square Structures — Island Outlines
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
-          <KeyItemRow
-            filter={{ kind: 'structure', group: 'king-danger' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'structure', group: 'king-danger' })}
             label="King danger zone"
+            ariaLabel="Solo preview: King danger zone"
             swatch={
               <>
                 <span
@@ -276,12 +202,11 @@ function HudVisualKey({
               </>
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'structure', group: 'runway' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'structure', group: 'runway' })}
             label="Passed pawn runway"
             detail="Sky / Orange"
+            ariaLabel="Solo preview: Passed pawn runway (Sky / Orange)"
             swatch={
               <>
                 <span
@@ -312,11 +237,10 @@ function HudVisualKey({
           Tile Outlines — Solid Urgent + Nested Dashed
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
-          <KeyItemRow
-            filter={{ kind: 'outline', group: 'urgent' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'outline', group: 'urgent' })}
             label="Hanging / M1"
+            ariaLabel="Solo preview: Hanging / M1"
             swatch={
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
                 <rect
@@ -332,11 +256,10 @@ function HudVisualKey({
               </svg>
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'outline', group: 'pin' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'outline', group: 'pin' })}
             label="Pin / Overloaded"
+            ariaLabel="Solo preview: Pin / Overloaded"
             swatch={
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
                 <rect
@@ -353,11 +276,10 @@ function HudVisualKey({
               </svg>
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'outline', group: 'exposed' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'outline', group: 'exposed' })}
             label="Exposed SEE"
+            ariaLabel="Solo preview: Exposed SEE"
             swatch={
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
                 <rect
@@ -375,11 +297,10 @@ function HudVisualKey({
               </svg>
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'outline', group: 'all' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'outline', group: 'all' })}
             label="All outlines"
+            ariaLabel="Solo preview: All outlines"
             swatch={
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
                 <rect
@@ -415,11 +336,10 @@ function HudVisualKey({
           Soft Inner Glow — Square Structure
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
-          <KeyItemRow
-            filter={{ kind: 'glow', group: 'outpost' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'glow', group: 'outpost' })}
             label="Supported outpost"
+            ariaLabel="Solo preview: Supported outpost"
             swatch={
               <span
                 className="absolute inset-0 rounded-[14%]"
@@ -427,11 +347,10 @@ function HudVisualKey({
               />
             }
           />
-          <KeyItemRow
-            filter={{ kind: 'glow', group: 'hole' }}
-            soloOverlay={soloOverlay}
-            onSoloOverlayChange={onSoloOverlayChange}
+          <HudKeyRow
+            {...bindSolo({ kind: 'glow', group: 'hole' })}
             label="Weak hole"
+            ariaLabel="Solo preview: Weak hole"
             swatch={
               <span
                 className="absolute inset-0 rounded-[14%]"
@@ -449,16 +368,15 @@ function HudVisualKey({
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
           {radialSpecs.map((spec) => (
-            <KeyItemRow
+            <HudKeyRow
               key={spec.id}
-              filter={{ kind: 'radial-mark', mark: spec.id }}
-              soloOverlay={soloOverlay}
-              onSoloOverlayChange={onSoloOverlayChange}
+              {...bindSolo({ kind: 'radial-mark', mark: spec.id })}
               label={spec.label}
               detail={spec.detail}
+              ariaLabel={`Solo preview: ${spec.label} (${spec.detail})`}
               swatch={
                 <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
-                  <RadialRoundedRingMarks mark={spec.id} />
+                  <RadialRoundedRingMarks mark={spec.visual} />
                 </svg>
               }
             />
@@ -469,40 +387,35 @@ function HudVisualKey({
   );
 }
 
-function TermList({ terms }: { terms: TelemetryTerm[] }) {
-  if (terms.length === 0) {
+function HceFactList({ facts }: { facts: readonly ChessFact[] }) {
+  if (facts.length === 0) {
     return <p className="text-[11px] text-neutral-500">No active HCE terms.</p>;
   }
 
   return (
     <ul className="space-y-1">
-      {terms.map((term, idx) => {
-        const bucket = resolveTermBucket(term);
+      {facts.map((fact) => {
+        const meta = getFactMeta(fact.id);
+        const cp = fact.cp ?? 0;
         return (
-          <li
-            key={`${term.id}-${term.ref ?? ''}-${term.ref2 ?? ''}-${idx}`}
-            className="flex items-center justify-between gap-2 text-[11px]"
-          >
+          <li key={fact.key} className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
-                className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ${BUCKET_BADGE_STYLES[bucket]}`}
+                className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ${DOMAIN_BADGE_STYLES[meta.domain]}`}
+                title={`${meta.domain} (${meta.horizon})`}
               >
-                {BUCKET_SHORT_LABELS[bucket]}
+                {DOMAIN_SHORT_LABELS[meta.domain]}
               </span>
-              <span className="truncate text-neutral-200" title={formatTermLabel(term)}>
-                {formatTermLabel(term)}
+              <span className="truncate text-neutral-200" title={fact.label}>
+                {fact.label}
               </span>
             </div>
             <span
               className={`shrink-0 font-mono font-semibold tabular-nums ${
-                term.cp > 0
-                  ? 'text-emerald-400'
-                  : term.cp < 0
-                    ? 'text-rose-400'
-                    : 'text-neutral-400'
+                cp > 0 ? 'text-emerald-400' : cp < 0 ? 'text-rose-400' : 'text-neutral-400'
               }`}
             >
-              {formatSignedCp(term.cp)}
+              {formatSignedCp(cp)}
             </span>
           </li>
         );
@@ -511,29 +424,75 @@ function TermList({ terms }: { terms: TelemetryTerm[] }) {
   );
 }
 
-function TacticalNoteList({ notes }: { notes: PieceTacticalNote[] }) {
+function SignalFactList({ facts }: { facts: readonly ChessFact[] }) {
   return (
     <ul className="space-y-1">
-      {notes.map((note) => (
-        <li key={note.id} className="flex items-center justify-between gap-2 text-[11px]">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ${BUCKET_BADGE_STYLES[note.bucket]}`}
-            >
-              {BUCKET_SHORT_LABELS[note.bucket]}
-            </span>
-            <span className="truncate text-neutral-300" title={note.label}>
-              {note.label}
-            </span>
-          </div>
-          {note.detail && (
-            <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-neutral-400">
-              {note.detail}
-            </span>
-          )}
-        </li>
-      ))}
+      {facts.map((fact) => {
+        const meta = getFactMeta(fact.id);
+        let detail: string | null = null;
+        if (fact.seeCp !== null && fact.seeCp > 0) {
+          detail =
+            fact.polarity === 'asset' ? `+${fact.seeCp} cp SEE` : `−${fact.seeCp} cp SEE`;
+        } else if (fact.cp !== null && fact.cp !== 0) {
+          detail = `${formatSignedCp(fact.cp)} cp`;
+        }
+
+        return (
+          <li key={fact.key} className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span
+                className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ${ROLE_BADGE_STYLES[meta.role]}`}
+                title={`${meta.role} · ${meta.domain}`}
+              >
+                {ROLE_SHORT_LABELS[meta.role]}
+              </span>
+              <span className="truncate text-neutral-300" title={fact.label}>
+                {fact.label}
+              </span>
+            </div>
+            {detail && (
+              <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-neutral-400">
+                {detail}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+function CombatTallyStrip({
+  telemetry,
+  square,
+}: {
+  telemetry: PositionTelemetry;
+  square: string;
+}) {
+  const tally = getSquareCombatTally(telemetry, square);
+  const renderSide = (entries: typeof tally.w) =>
+    entries.length > 0
+      ? entries
+          .map((e) => {
+            const glyph = PIECE_GLYPHS[e.color][e.type];
+            return e.xray ? `(${glyph})` : glyph;
+          })
+          .join('')
+      : '—';
+
+  return (
+    <div className="flex items-center justify-between rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px]">
+      <span className="text-neutral-400">Combat Tally</span>
+      <div className="flex items-center gap-2 font-mono">
+        <span className="text-neutral-100" title="White attackers/defenders">
+          W: {renderSide(tally.w)}
+        </span>
+        <span className="text-neutral-600">vs</span>
+        <span className="text-neutral-100" title="Black attackers/defenders">
+          B: {renderSide(tally.b)}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -654,14 +613,16 @@ function DragPreviewCard({ preview }: { preview: MovePreview }) {
 }
 
 function PieceReceiptCard({
-  telemetry,
+  boardModel,
   piece,
 }: {
-  telemetry: PositionTelemetry;
+  boardModel: MinotaurBoardModel;
   piece: PieceTelemetry;
 }) {
-  const tally = buildCombatTally(telemetry, piece.sq);
-  const tacticalNotes = buildPieceTacticalNotes(telemetry, piece);
+  const { telemetry, factIndex } = boardModel;
+  const pieceFacts = factIndex.byPiece[piece.sq] ?? [];
+  const hceFacts = pieceFacts.filter((f) => f.source === 'hce');
+  const signalFacts = pieceFacts.filter((f) => !f.inEval);
   const sideLabel = piece.color === 'w' ? 'White' : 'Black';
   const tevDelta = piece.value.true_effective_value_cp - piece.value.base_material_cp;
   const kingData = piece.type === 'K' ? telemetry.sides[piece.color].king : null;
@@ -732,27 +693,9 @@ function PieceReceiptCard({
         )}
       </div>
 
-      {/* Combat tally */}
-      <div className="flex items-center justify-between rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px]">
-        <span className="text-neutral-400">Combat Tally</span>
-        <div className="flex items-center gap-2 font-mono">
-          <span className="text-neutral-100" title="White attackers/defenders">
-            W:{' '}
-            {tally.white.length > 0
-              ? tally.white.map((e) => (e.xray ? `(${e.glyph})` : e.glyph)).join('')
-              : '—'}
-          </span>
-          <span className="text-neutral-600">vs</span>
-          <span className="text-neutral-100" title="Black attackers/defenders">
-            B:{' '}
-            {tally.black.length > 0
-              ? tally.black.map((e) => (e.xray ? `(${e.glyph})` : e.glyph)).join('')
-              : '—'}
-          </span>
-        </div>
-      </div>
+      <CombatTallyStrip telemetry={telemetry} square={piece.sq} />
 
-      {/* King danger pile-up breakdown (D9) */}
+      {/* King danger pile-up breakdown */}
       {kingData && (
         <div className="space-y-1.5 rounded-lg bg-neutral-950/75 p-2 text-[11px] ring-1 ring-neutral-800">
           <div className="flex items-center justify-between">
@@ -798,37 +741,38 @@ function PieceReceiptCard({
         </div>
       )}
 
-      {/* Synthesized 1-ply tactical signals (frontend-owned, separate from HCE TEV) */}
-      {tacticalNotes.length > 0 && (
+      {/* Ariadne non-eval 1-ply tactical & king signals */}
+      {signalFacts.length > 0 && (
         <div>
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
             Tactical Signals
           </div>
-          <TacticalNoteList notes={tacticalNotes} />
+          <SignalFactList facts={signalFacts} />
         </div>
       )}
 
-      {/* Lossless itemized HCE centipawn receipt */}
+      {/* Ariadne lossless itemized HCE receipt */}
       <div>
         <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
           Itemized HCE Receipt (cp)
         </div>
-        <TermList terms={piece.value.terms} />
+        <HceFactList facts={hceFacts} />
       </div>
     </div>
   );
 }
 
 function EmptySquareCard({
-  telemetry,
+  boardModel,
   sqData,
   boardOrientation,
 }: {
-  telemetry: PositionTelemetry;
+  boardModel: MinotaurBoardModel;
   sqData: SquareTelemetry;
   boardOrientation: BoardOrientation;
 }) {
-  const tally = buildCombatTally(telemetry, sqData.sq);
+  const { telemetry, factIndex } = boardModel;
+  const squareFacts = (factIndex.bySquare[sqData.sq] ?? []).filter((f) => f.source === 'hce');
   const { polarity } = deriveSquareControl(sqData, boardOrientation);
   const friendlyControl = boardOrientation === 'white' ? sqData.control : -sqData.control;
   const activeFlags: string[] = [];
@@ -870,24 +814,7 @@ function EmptySquareCard({
         </span>
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px]">
-        <span className="text-neutral-400">Combat Tally</span>
-        <div className="flex items-center gap-2 font-mono">
-          <span className="text-neutral-100">
-            W:{' '}
-            {tally.white.length > 0
-              ? tally.white.map((e) => (e.xray ? `(${e.glyph})` : e.glyph)).join('')
-              : '—'}
-          </span>
-          <span className="text-neutral-600">vs</span>
-          <span className="text-neutral-100">
-            B:{' '}
-            {tally.black.length > 0
-              ? tally.black.map((e) => (e.xray ? `(${e.glyph})` : e.glyph)).join('')
-              : '—'}
-          </span>
-        </div>
-      </div>
+      <CombatTallyStrip telemetry={telemetry} square={sqData.sq} />
 
       {activeFlags.length > 0 && (
         <div className="flex flex-wrap gap-1">
@@ -902,22 +829,23 @@ function EmptySquareCard({
         </div>
       )}
 
-      {sqData.terms.length > 0 && <TermList terms={sqData.terms} />}
+      {squareFacts.length > 0 && <HceFactList facts={squareFacts} />}
     </div>
   );
 }
 
 function PositionSummaryCard({
-  telemetry,
+  boardModel,
   boardOrientation,
   soloOverlay,
   onSoloOverlayChange,
 }: {
-  telemetry: PositionTelemetry;
+  boardModel: MinotaurBoardModel;
   boardOrientation: BoardOrientation;
   soloOverlay: HudSoloFilter | null;
   onSoloOverlayChange?: (next: HudSoloFilter | null) => void;
 }) {
+  const { telemetry, domainProjection, horizonProjection } = boardModel;
   const { summary, sides } = telemetry;
   const rows: Array<{ label: string; cp: number }> = [
     { label: 'Material', cp: summary.material_cp },
@@ -925,6 +853,8 @@ function PositionSummaryCard({
     { label: 'King Safety', cp: summary.king_safety_cp },
     { label: 'Tactical SEE', cp: summary.tactical_see_adjustment_cp },
   ];
+
+  const activeDomains = FACT_DOMAINS.filter((d) => domainProjection.hceByDomain[d] !== 0);
 
   return (
     <div className="space-y-2.5">
@@ -959,6 +889,57 @@ function PositionSummaryCard({
           </div>
         ))}
       </dl>
+
+      {/* Ariadne Static vs. Dynamic + active HCE domain readout */}
+      <div className="space-y-1.5 rounded-lg border border-neutral-800/70 bg-neutral-950/45 p-2 text-[10px]">
+        <div className="flex items-center justify-between font-mono tabular-nums">
+          <span className="text-neutral-400">
+            Static{' '}
+            <span
+              className={
+                horizonProjection.static.evalCp > 0
+                  ? 'text-emerald-400'
+                  : horizonProjection.static.evalCp < 0
+                    ? 'text-rose-400'
+                    : 'text-neutral-300'
+              }
+            >
+              {formatSignedCp(horizonProjection.static.evalCp)}
+            </span>
+          </span>
+          <span className="text-neutral-400">
+            Dynamic{' '}
+            <span
+              className={
+                horizonProjection.dynamic.evalCp > 0
+                  ? 'text-emerald-400'
+                  : horizonProjection.dynamic.evalCp < 0
+                    ? 'text-rose-400'
+                    : 'text-neutral-300'
+              }
+            >
+              {formatSignedCp(horizonProjection.dynamic.evalCp)}
+            </span>
+          </span>
+        </div>
+        {activeDomains.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {activeDomains.map((domain) => {
+              const cp = domainProjection.hceByDomain[domain];
+              return (
+                <span
+                  key={domain}
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums ring-1 ${DOMAIN_BADGE_STYLES[domain]}`}
+                  title={`HCE ${domain}: ${formatSignedCp(cp)} cp (White-relative)`}
+                >
+                  <span className="uppercase">{DOMAIN_SHORT_LABELS[domain]}</span>
+                  <span>{formatSignedCp(cp)}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-2 text-[11px]">
         {(['w', 'b'] as const).map((c) => {
@@ -1028,8 +1009,8 @@ function PositionSummaryCard({
   );
 }
 
-export function TelemetryInspectorPanel({
-  telemetry,
+export function MinotaurInspectorPanel({
+  boardModel,
   boardOrientation = 'white',
   hoveredSquare,
   dragFrom,
@@ -1038,7 +1019,7 @@ export function TelemetryInspectorPanel({
   onSettingsChange,
   soloOverlay = null,
   onSoloOverlayChange,
-}: TelemetryInspectorPanelProps) {
+}: MinotaurInspectorPanelProps) {
   const [showPinnedKey, setShowPinnedKey] = useState(false);
   const onSoloOverlayChangeRef = useRef(onSoloOverlayChange);
   onSoloOverlayChangeRef.current = onSoloOverlayChange;
@@ -1050,9 +1031,9 @@ export function TelemetryInspectorPanel({
   }, []);
 
   const hoveredPiece =
-    telemetry && hoveredSquare ? telemetry.pieces.find((p) => p.sq === hoveredSquare) : undefined;
+    boardModel && hoveredSquare ? boardModel.pieceBySq.get(hoveredSquare) : undefined;
   const hoveredSqData =
-    telemetry && hoveredSquare ? telemetry.squares.find((s) => s.sq === hoveredSquare) : undefined;
+    boardModel && hoveredSquare ? boardModel.squareBySq.get(hoveredSquare) : undefined;
 
   const toggle = (key: keyof HudLayerSettings) => {
     onSoloOverlayChange?.(null);
@@ -1075,7 +1056,7 @@ export function TelemetryInspectorPanel({
             1-Ply Telemetry HUD
           </h2>
           <div className="flex items-center gap-1">
-            <ToggleButton
+            <HudToggleChip
               label="Key"
               active={showPinnedKey}
               onClick={() => {
@@ -1083,7 +1064,7 @@ export function TelemetryInspectorPanel({
                 setShowPinnedKey((open) => !open);
               }}
             />
-            <ToggleButton
+            <HudToggleChip
               label="HUD"
               active={settings.enabled}
               onClick={() => toggle('enabled')}
@@ -1091,40 +1072,40 @@ export function TelemetryInspectorPanel({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <ToggleButton
+          <HudToggleChip
             label="Tokens"
             active={settings.ambientTokens}
             disabled={!settings.enabled}
-            isSoloing={isSameSoloFilter(soloOverlay, tokensFilter)}
+            isHighlighted={isSameSoloFilter(soloOverlay, tokensFilter)}
             onClick={() => toggle('ambientTokens')}
-            onHoverSoloStart={() => onSoloOverlayChange?.(tokensFilter)}
-            onHoverSoloEnd={() => onSoloOverlayChange?.(null)}
+            onHighlightStart={() => onSoloOverlayChange?.(tokensFilter)}
+            onHighlightEnd={() => onSoloOverlayChange?.(null)}
           />
-          <ToggleButton
+          <HudToggleChip
             label="Wash"
             active={settings.tileWash}
             disabled={!settings.enabled}
-            isSoloing={isSameSoloFilter(soloOverlay, washFilter)}
+            isHighlighted={isSameSoloFilter(soloOverlay, washFilter)}
             onClick={() => toggle('tileWash')}
-            onHoverSoloStart={() => onSoloOverlayChange?.(washFilter)}
-            onHoverSoloEnd={() => onSoloOverlayChange?.(null)}
+            onHighlightStart={() => onSoloOverlayChange?.(washFilter)}
+            onHighlightEnd={() => onSoloOverlayChange?.(null)}
           />
-          <ToggleButton
+          <HudToggleChip
             label="Highlights"
             active={settings.tileHighlights}
             disabled={!settings.enabled}
-            isSoloing={isSameSoloFilter(soloOverlay, highlightsFilter)}
+            isHighlighted={isSameSoloFilter(soloOverlay, highlightsFilter)}
             onClick={() => toggle('tileHighlights')}
-            onHoverSoloStart={() => onSoloOverlayChange?.(highlightsFilter)}
-            onHoverSoloEnd={() => onSoloOverlayChange?.(null)}
+            onHighlightStart={() => onSoloOverlayChange?.(highlightsFilter)}
+            onHighlightEnd={() => onSoloOverlayChange?.(null)}
           />
-          <ToggleButton
+          <HudToggleChip
             label="Rays"
             active={settings.hoverSightlines}
             disabled={!settings.enabled}
             onClick={() => toggle('hoverSightlines')}
           />
-          <ToggleButton
+          <HudToggleChip
             label="Diff"
             active={settings.dragDiff}
             disabled={!settings.enabled}
@@ -1141,23 +1122,23 @@ export function TelemetryInspectorPanel({
             onSoloOverlayChange={onSoloOverlayChange}
             bordered={false}
           />
-        ) : !telemetry ? (
+        ) : !boardModel ? (
           <p className="text-xs text-neutral-500">
             Loading 1-ply telemetry engine (`minotaur_telemetry.wasm`)…
           </p>
         ) : dragFrom && hoveredSquare && dragFrom !== hoveredSquare && dragPreview ? (
           <DragPreviewCard preview={dragPreview} />
         ) : hoveredPiece ? (
-          <PieceReceiptCard telemetry={telemetry} piece={hoveredPiece} />
+          <PieceReceiptCard boardModel={boardModel} piece={hoveredPiece} />
         ) : hoveredSqData ? (
           <EmptySquareCard
-            telemetry={telemetry}
+            boardModel={boardModel}
             sqData={hoveredSqData}
             boardOrientation={boardOrientation}
           />
         ) : (
           <PositionSummaryCard
-            telemetry={telemetry}
+            boardModel={boardModel}
             boardOrientation={boardOrientation}
             soloOverlay={soloOverlay}
             onSoloOverlayChange={onSoloOverlayChange}

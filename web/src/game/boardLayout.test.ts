@@ -10,7 +10,7 @@ import {
   pickMaiaAutoReplyMove,
   shouldTriggerMaiaAutoReply,
 } from './boardLayout';
-import type { MaiaMovePrediction } from './engineTypes';
+import type { MaiaMovePrediction } from '../engines/engineTypes';
 
 describe('boardLayout', () => {
   it('scales max board size purely from viewport width and height with no arbitrary 760px cap', () => {
@@ -19,15 +19,12 @@ describe('boardLayout', () => {
     expect(at1440).toBeGreaterThanOrEqual(600);
     expect(at1440NoSf).toBeGreaterThan(at1440);
 
-    // 1440p / 4K monitors scale smoothly well past 760px
     const at2560 = computeMaxBoardSizeForViewport(2560, 1440, true);
     expect(at2560).toBeGreaterThan(1000);
 
-    // Constrained by height on ultrawide short screens
     const ultrawideShort = computeMaxBoardSizeForViewport(2560, 700, true);
     expect(ultrawideShort).toBe(700 - 172);
 
-    // Never drops below minimum usable board floor
     const tiny = computeMaxBoardSizeForViewport(375, 600, true);
     expect(tiny).toBe(MIN_BOARD_SIZE_PX);
   });
@@ -43,7 +40,6 @@ describe('boardLayout', () => {
     expect(boardSizePctToPx(75, maxPx)).toBe(600);
     expect(boardSizePctToPx(40, maxPx)).toBe(320);
 
-    // On a tight screen where max == MIN_BOARD_SIZE_PX, min percentage is 100%
     expect(computeMinBoardSizePct(MIN_BOARD_SIZE_PX)).toBe(100);
     expect(boardSizePctToPx(80, MIN_BOARD_SIZE_PX)).toBe(MIN_BOARD_SIZE_PX);
   });
@@ -72,7 +68,6 @@ describe('boardLayout', () => {
       }),
     ).toBe(true);
 
-    // Must NOT fire on stale predictions from the previous ply!
     expect(
       shouldTriggerMaiaAutoReply({
         autoMoveEnabled: true,

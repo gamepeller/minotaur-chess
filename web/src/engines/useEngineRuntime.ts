@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EngineLoadStatus } from '@minotaur-chess/hud';
+import type { EngineLoadStatus } from './engineTypes';
 import type { EngineRuntimeConfig } from './engineConfig';
 import { MaiaOnnxClient, type MaiaModelMetadata } from './maiaWorkerClient';
 import { UciWorkerClient } from './uciWorkerClient';

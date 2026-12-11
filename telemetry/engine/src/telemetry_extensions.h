@@ -1,8 +1,8 @@
 // PROVENANCE: CUSTOM_1PLY_TELEMETRY
 // Intentional searchless 1-ply extensions that bridge the gap between static HCE
-// and deep alpha-beta / quiescence search (ADR-0005):
-//   - D9 nonlinear king-danger pile-up attribution (solo base_cp + shared multiplier)
-//   - D10 fork-rule tactical SEE summary adjustment (max_see_cp - second_max_threat_cp)
+// and deep alpha-beta / quiescence search:
+//   - Nonlinear king-danger pile-up attribution (solo base_cp + shared multiplier)
+//   - Fork-rule tactical SEE summary adjustment (max_see_cp - second_max_threat_cp)
 //   - Stronger-side-aware multiplicative endgame_draw_scale + endgame_draw_reason
 
 #ifndef CHESS_TELEMETRY_EXTENSIONS_H
@@ -33,7 +33,7 @@ struct DrawScaleResult {
 // Never mutates Arasan's total_danger_cp and emits no display-only piece terms.
 void populate_king_danger_decomp(const HceEvalOutput& hce_out, AnalysisReport& report);
 
-// Compute D10 searchless 1-ply fork-rule SEE adjustment for side to move.
+// Compute searchless 1-ply fork-rule SEE adjustment for side to move.
 TacticalSeeAdjustment compute_tactical_see_adjustment(
     const AnalysisReport& report,
     int stm_idx
