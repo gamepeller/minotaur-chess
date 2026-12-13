@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { CopyPlus, Pin, PinOff, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { PanelShell } from '../components/WorkbenchPrimitives';
 import { getActiveDragFrom, getActiveHoveredSquare } from '../minotaur/interactionFsm';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
@@ -142,11 +142,7 @@ export function SquareReceiptPanel({
       ) : piece ? (
         <PieceReceiptView boardModel={boardModel} piece={piece} />
       ) : sqData ? (
-        <EmptySquareView
-          boardModel={boardModel}
-          sqData={sqData}
-          boardOrientation={orientation}
-        />
+        <EmptySquareView boardModel={boardModel} sqData={sqData} boardOrientation={orientation} />
       ) : (
         <p className="text-[11px] leading-relaxed text-neutral-500">
           Hover any piece or square on the board to inspect its lossless HCE receipt, combat tally,

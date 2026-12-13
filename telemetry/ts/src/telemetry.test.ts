@@ -8,10 +8,10 @@ import {
   isMovePreview,
   isPositionTelemetry,
   isTelemetryError,
+  type PositionTelemetry,
   TELEMETRY_FLAG_INCLUDE_MOVES,
   TELEMETRY_FLAG_RAW_MGEG,
   TELEMETRY_SCHEMA_VERSION,
-  type PositionTelemetry,
   type TelemetryTermDescriptor,
 } from './types.js';
 import { instantiateTelemetryWasm, loadTelemetryWasm } from './wasmClient.js';
@@ -226,7 +226,8 @@ function assertAccountingInvariants(
     `${label} king_safety_cp`,
   ).toBe(payload.summary.king_safety_cp);
   const stmSign = payload.side_to_move === 'w' ? 1 : -1;
-  const expectedTacSee = stmSign * (payload.summary.max_see_cp - payload.summary.second_max_threat_cp) + 0;
+  const expectedTacSee =
+    stmSign * (payload.summary.max_see_cp - payload.summary.second_max_threat_cp) + 0;
   expect(expectedTacSee, `${label} tactical_see_adjustment_cp`).toBe(
     payload.summary.tactical_see_adjustment_cp,
   );
@@ -285,14 +286,18 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
     // Every curated test position is strictly legal, passes schema + invariants, and satisfies exact mirror symmetry
     const analyzed = new Map<string, PositionTelemetry>();
     for (const pos of TEST_POSITIONS) {
-      expect(() => new Chess(pos.fen), `${pos.id} must be strictly legal in chess.js`).not.toThrow();
+      expect(
+        () => new Chess(pos.fen),
+        `${pos.id} must be strictly legal in chess.js`,
+      ).not.toThrow();
       const actual = analyzeChecked(pos.fen, pos.id);
       analyzed.set(pos.id, actual);
 
       const mirrored = analyzeChecked(mirrorFen(pos.fen), `${pos.id} mirror`);
-      expect(actual.summary.material_cp + mirrored.summary.material_cp, `${pos.id} mirror mat`).toBe(
-        0,
-      );
+      expect(
+        actual.summary.material_cp + mirrored.summary.material_cp,
+        `${pos.id} mirror mat`,
+      ).toBe(0);
       expect(
         actual.summary.positional_total_cp + mirrored.summary.positional_total_cp,
         `${pos.id} mirror pos`,
@@ -353,7 +358,8 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
 
     const imbalance = analyzed.get('material-imbalance')!;
     expect(
-      sideTermMap(imbalance, 'w').exchange_imbalance ?? sideTermMap(imbalance, 'b').exchange_imbalance,
+      sideTermMap(imbalance, 'w').exchange_imbalance ??
+        sideTermMap(imbalance, 'b').exchange_imbalance,
     ).toBeDefined();
 
     const overloaded = analyzed.get('overloaded-fork')!;
@@ -367,9 +373,9 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
     expect(oppBishops.summary.endgame_draw_reason).toBe('opposite_colored_bishops');
 
     const rookEg = analyzed.get('rook-endgame')!;
-    expect(rookEg.pieces.some((p) => p.value.terms.some((t) => t.id === 'rook_behind_passer'))).toBe(
-      true,
-    );
+    expect(
+      rookEg.pieces.some((p) => p.value.terms.some((t) => t.id === 'rook_behind_passer')),
+    ).toBe(true);
 
     const pawnlessDraw = analyzed.get('pawnless-draw-endgame')!;
     expect(pawnlessDraw.summary.endgame_draw_scale).toBe(0.25);
@@ -460,7 +466,10 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
     expect(krn.summary.endgame_draw_scale).toBe(0.25);
     expect(krn.summary.endgame_draw_reason).toBe('pawnless_kr_minor_vs_kr');
 
-    const ocb = analyzeChecked('4k3/4p3/3b4/8/8/8/2B1PP2/4K3 w - - 0 1', 'opposite_colored_bishops');
+    const ocb = analyzeChecked(
+      '4k3/4p3/3b4/8/8/8/2B1PP2/4K3 w - - 0 1',
+      'opposite_colored_bishops',
+    );
     expect(ocb.summary.endgame_draw_scale).toBe(0.5);
     expect(ocb.summary.endgame_draw_reason).toBe('opposite_colored_bishops');
 
@@ -510,8 +519,9 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
     const fromBytes = await loadTelemetryWasm(wasmBytes);
     expect(fromBytes.version()).toBe(TELEMETRY_SCHEMA_VERSION);
 
-    const fetchMock = vi.fn<typeof fetch>(async () =>
-      new Response(wasmBytes, { status: 200, headers: { 'content-type': 'application/wasm' } }),
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(wasmBytes, { status: 200, headers: { 'content-type': 'application/wasm' } }),
     );
     vi.stubGlobal('fetch', fetchMock);
     try {

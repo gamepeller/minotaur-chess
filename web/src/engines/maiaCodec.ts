@@ -1,9 +1,5 @@
 import { Chess, type PieceSymbol } from 'chess.js';
-import {
-  MAIA_ELO_LEVELS,
-  type MaiaEloLevel,
-  type MaiaMovePrediction,
-} from './engineTypes';
+import { MAIA_ELO_LEVELS, type MaiaEloLevel, type MaiaMovePrediction } from './engineTypes';
 
 export { MAIA_ELO_LEVELS, type MaiaEloLevel, type MaiaMovePrediction };
 

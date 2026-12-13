@@ -119,7 +119,10 @@ describe('minotaur declarative layerRegistry', () => {
 
   it('sanitizes malformed persisted HUD configs safely', () => {
     expect(sanitizeHudConfig(null)).toEqual(DEFAULT_HUD_CONFIG);
-    const partial = sanitizeHudConfig({ enabled: true, cues: { 'wash.enemy': false, bogus: true } });
+    const partial = sanitizeHudConfig({
+      enabled: true,
+      cues: { 'wash.enemy': false, bogus: true },
+    });
     expect(partial.cues['wash.enemy']).toBe(false);
     expect(partial.cues['wash.friendly']).toBe(true);
     expect(partial.activePresetId).toBe('custom');

@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
-import { Eye } from 'lucide-react';
 import { HudKeyRow, HudToggleChip } from '@minotaur-chess/hud';
+import { Eye } from 'lucide-react';
+import { useEffect } from 'react';
 import { HudCueSwatch, InspectorFoldout, PanelShell } from '../components/WorkbenchPrimitives';
-import { isSameSoloFilter, type HudSoloFilter } from '../minotaur/hudAdapter';
+import { type HudSoloFilter, isSameSoloFilter } from '../minotaur/hudAdapter';
 import { getActiveSoloFilter } from '../minotaur/interactionFsm';
 import {
   getHudGroupState,
@@ -128,7 +128,9 @@ export function HudControlsPanel() {
                       <div
                         key={cue.id}
                         className={`flex items-center justify-between gap-2 rounded px-1 py-0.5 text-[11px] transition-colors ${
-                          soloActive ? 'bg-sky-950/50 ring-1 ring-sky-500/40' : 'hover:bg-neutral-800/40'
+                          soloActive
+                            ? 'bg-sky-950/50 ring-1 ring-sky-500/40'
+                            : 'hover:bg-neutral-800/40'
                         }`}
                         onMouseEnter={() => startSolo(cue.soloFilter)}
                         onMouseLeave={endSolo}
@@ -193,8 +195,7 @@ export function VisualKeyPanel() {
 
   const bindSolo = (filter: HudSoloFilter) => ({
     active: isSameSoloFilter(soloFilter, filter),
-    onHighlightStart: () =>
-      storeApi.getState().dispatchInteraction({ type: 'SOLO_START', filter }),
+    onHighlightStart: () => storeApi.getState().dispatchInteraction({ type: 'SOLO_START', filter }),
     onHighlightEnd: () => storeApi.getState().dispatchInteraction({ type: 'SOLO_END' }),
   });
 

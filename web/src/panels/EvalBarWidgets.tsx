@@ -1,11 +1,11 @@
-import { memo } from 'react';
 import {
   EMPTY_EVAL_SNAPSHOT,
   EvalBar,
+  type EvalBarDeltaBadge,
   formatEvalScore,
   formatSignedCp,
-  type EvalBarDeltaBadge,
 } from '@minotaur-chess/hud';
+import { memo } from 'react';
 import { useEngineCommands } from '../engines/EngineControllers';
 import { telemetryToEvalSnapshot } from '../minotaur/hudAdapter';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';

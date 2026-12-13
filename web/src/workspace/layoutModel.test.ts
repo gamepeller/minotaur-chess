@@ -43,7 +43,9 @@ describe('workspace layoutModel (sovereign spacer, panel tabs, v2 snapshot seria
     const model = Model.fromJson(snap.flexLayout);
 
     // Deleting or moving board-spacer itself must be rejected
-    expect(guardFlexLayoutAction(model, Actions.deleteTabset(BOARD_SPACER_TABSET_ID))).toBeUndefined();
+    expect(
+      guardFlexLayoutAction(model, Actions.deleteTabset(BOARD_SPACER_TABSET_ID)),
+    ).toBeUndefined();
     expect(
       guardFlexLayoutAction(
         model,

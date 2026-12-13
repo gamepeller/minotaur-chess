@@ -1,6 +1,6 @@
 import {
-  MAIA_ELO_LEVELS,
   type EngineLoadStatus,
+  MAIA_ELO_LEVELS,
   type MaiaEloLevel,
   type MaiaMovePrediction,
 } from '../engines/engineTypes';
@@ -194,12 +194,10 @@ export function MaiaMovesPanel({
             </div>
           ) : !showProbabilities ? (
             <div className="rounded-lg border border-neutral-800/90 bg-neutral-950/60 px-3 py-2.5 text-xs text-neutral-400">
-              {isAutoReplying
-                ? 'Maia is playing its reply…'
-                : 'Move probabilities hidden.'}
+              {isAutoReplying ? 'Maia is playing its reply…' : 'Move probabilities hidden.'}
             </div>
           ) : moves.length === 0 && isInferring ? (
-            <div className="space-y-1.5" aria-label="Computing Maia moves">
+            <div role="status" className="space-y-1.5" aria-label="Computing Maia moves">
               {[0, 1, 2, 3, 4].map((idx) => (
                 <div
                   key={idx}
@@ -208,10 +206,7 @@ export function MaiaMovesPanel({
               ))}
             </div>
           ) : (
-            <ul
-              className="space-y-1.5"
-              onMouseLeave={() => onHoverMove(null)}
-            >
+            <ul className="space-y-1.5" onMouseLeave={() => onHoverMove(null)}>
               {moves.map((move, index) => {
                 const isHovered = hoveredMoveUci === move.uci;
                 const pct = (move.probability * 100).toFixed(1);

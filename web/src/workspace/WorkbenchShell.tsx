@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Actions,
-  Layout,
-  Model,
-  TabNode,
   type Action,
+  Actions,
   type BorderNode,
   type ILayoutApi,
   type ITabRenderValues,
   type ITabSetRenderValues,
+  Layout,
+  Model,
+  TabNode,
   type TabSetNode,
 } from 'flexlayout-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './flexlayoutTheme.css';
 import { HudControlsPanel, VisualKeyPanel } from '../panels/HudPanels';
 import {
@@ -37,12 +37,12 @@ import {
   openOrFocusPanelInModel,
   syncLiveModelAttributes,
 } from './layoutModel';
-import { makePanelHostId } from './overlayWidgets';
 import { OverlayDragProvider, OverlayHostSurface } from './OverlayWidgetSystem';
+import { makePanelHostId } from './overlayWidgets';
 import { isValidPanelId, type PanelId, type WidgetId } from './panelRegistry';
 import { SovereignBoardLayer } from './SovereignBoardLayer';
 import { TopDockRail } from './TopDockRail';
-import { WorkspaceActionsContext, type WorkspaceActions } from './WorkspaceActionsContext';
+import { type WorkspaceActions, WorkspaceActionsContext } from './WorkspaceActionsContext';
 
 function flexDomId(prefix: string, nodeId: string): string {
   return `${prefix}${nodeId.replace(/\s/g, '_')}`;
@@ -334,9 +334,7 @@ export function WorkbenchShell() {
 
     // Every FlexLayout panel automatically hosts overlay widgets inside & on top of itself!
     return (
-      <OverlayHostSurface hostId={makePanelHostId(node.getId())}>
-        {content}
-      </OverlayHostSurface>
+      <OverlayHostSurface hostId={makePanelHostId(node.getId())}>{content}</OverlayHostSurface>
     );
   }, []);
 

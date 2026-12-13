@@ -566,7 +566,7 @@ export const FACT_CATALOG: Readonly<Record<FactId, FactMeta>> = {
 };
 
 export function isFactId(id: string): id is FactId {
-  return Object.prototype.hasOwnProperty.call(FACT_CATALOG, id);
+  return Object.hasOwn(FACT_CATALOG, id);
 }
 
 export function getFactMeta(id: FactId): FactMeta {

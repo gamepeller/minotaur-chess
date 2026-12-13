@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Check, Copy, FlipVertical2, Shuffle } from 'lucide-react';
 import type { BoardOrientation } from '@minotaur-chess/hud';
+import { Check, Copy, FlipVertical2, Shuffle } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { MinotaurBoardSurface } from '../components/MinotaurBoardSurface';
 import { CompactSwitch, PanelShell } from '../components/WorkbenchPrimitives';
 import { clearEngineAssetCache } from '../engines/assetCache';
@@ -50,9 +50,7 @@ export function BoardMirrorPanel({ tabId }: { tabId?: string }) {
       tight
       header={
         <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="font-mono text-neutral-400">
-            Synced Mirror ({effectiveOrientation})
-          </span>
+          <span className="font-mono text-neutral-400">Synced Mirror ({effectiveOrientation})</span>
           <button
             type="button"
             onClick={() => setInvertOrientation((v) => !v)}
@@ -270,7 +268,11 @@ export function PositionPanel() {
               title="Copy current FEN"
               className="inline-flex items-center rounded border border-neutral-800 bg-neutral-900 px-1.5 py-1 text-neutral-300 hover:bg-neutral-800"
             >
-              {fenCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              {fenCopied ? (
+                <Check className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
             </button>
           </div>
           {fenError && (

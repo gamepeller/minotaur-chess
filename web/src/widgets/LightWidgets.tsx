@@ -389,7 +389,9 @@ export function EngineStatusWidget({
           vertical ? 'w-full text-center' : ''
         } ${pillClass(uciStatus)}`}
       >
-        {vertical ? 'UCI' : `UCI:${uciStatus === 'ready' ? 'On' : uciStatus === 'loading' ? '…' : 'Off'}`}
+        {vertical
+          ? 'UCI'
+          : `UCI:${uciStatus === 'ready' ? 'On' : uciStatus === 'loading' ? '…' : 'Off'}`}
       </button>
       <button
         type="button"
@@ -399,7 +401,9 @@ export function EngineStatusWidget({
           vertical ? 'w-full text-center' : ''
         } ${pillClass(maiaStatus)}`}
       >
-        {vertical ? 'M2' : `Maia:${maiaStatus === 'ready' ? 'On' : maiaStatus === 'loading' ? '…' : 'Off'}`}
+        {vertical
+          ? 'M2'
+          : `Maia:${maiaStatus === 'ready' ? 'On' : maiaStatus === 'loading' ? '…' : 'Off'}`}
       </button>
       <button
         type="button"

@@ -31,11 +31,7 @@ export interface WasiInput {
 
 export type WasiWriteCallback = (fd: number, bytes: Uint8Array) => void;
 
-const KNOWN_FEATURES: readonly WasiUciFeature[] = [
-  'threads',
-  'relaxed-simd',
-  'exception-handling',
-];
+const KNOWN_FEATURES: readonly WasiUciFeature[] = ['threads', 'relaxed-simd', 'exception-handling'];
 const DECLARATION_SECTION = 'uci_over_wasi';
 const WASM_HEADER = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
 const MEMORY_MODULE = 'env';
@@ -229,7 +225,12 @@ export function parseSharedMemorySpec(wasm: Uint8Array): WasiSharedMemorySpec | 
           [maximum, p] = readLebU32(wasm, p, end);
         }
         if (kind === 2) {
-          if (mod !== MEMORY_MODULE || name !== MEMORY_NAME || !(flags & 2) || maximum === undefined) {
+          if (
+            mod !== MEMORY_MODULE ||
+            name !== MEMORY_NAME ||
+            !(flags & 2) ||
+            maximum === undefined
+          ) {
             throw new Error(
               `Unsupported imported memory ${mod}.${name}; only shared ${MEMORY_MODULE}.${MEMORY_NAME} with maximum is supported`,
             );
@@ -443,9 +444,7 @@ export class RingInput implements WasiInput {
 }
 
 interface JspiApi {
-  Suspending?: new (
-    fn: (...args: number[]) => number | Promise<number>,
-  ) => WebAssembly.ImportValue;
+  Suspending?: new (fn: (...args: number[]) => number | Promise<number>) => WebAssembly.ImportValue;
   promising?: (fn: unknown) => (...args: unknown[]) => Promise<unknown>;
 }
 
@@ -542,7 +541,9 @@ export function createWasiImports(
           const nowNs =
             clockId === 0
               ? BigInt(Date.now()) * 1_000_000n
-              : BigInt(Math.round(Math.max(0, performance.timeOrigin + performance.now() - t0) * 1e6));
+              : BigInt(
+                  Math.round(Math.max(0, performance.timeOrigin + performance.now() - t0) * 1e6),
+                );
           const targetNs = view.getBigUint64(s + 24, true);
           ms = targetNs > nowNs ? Number(targetNs - nowNs) / 1e6 : 0;
         } else {
@@ -684,9 +685,8 @@ export function createWasiImports(
   const buildSuspendingCalls = (queue: QueueInput): Record<string, WebAssembly.ImportValue> => {
     const jspi = getJspiApi();
     const Suspending = jspi.Suspending!;
-    const setImmediateFn = (
-      globalThis as unknown as { setImmediate?: (cb: () => void) => unknown }
-    ).setImmediate;
+    const setImmediateFn = (globalThis as unknown as { setImmediate?: (cb: () => void) => unknown })
+      .setImmediate;
 
     let yieldTurn: () => Promise<void>;
     if (typeof setImmediateFn === 'function') {
@@ -809,7 +809,10 @@ export function createWasiImports(
           );
         } else {
           preview1[imp.name] =
-            suspendingCalls[imp.name] ?? coreCalls[imp.name] ?? floorStubs[imp.name] ?? (() => ENOSYS);
+            suspendingCalls[imp.name] ??
+            coreCalls[imp.name] ??
+            floorStubs[imp.name] ??
+            (() => ENOSYS);
         }
       }
       return result;

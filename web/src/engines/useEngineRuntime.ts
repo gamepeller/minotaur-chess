@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EngineLoadStatus } from './engineTypes';
 import type { EngineRuntimeConfig } from './engineConfig';
-import { MaiaOnnxClient, type MaiaModelMetadata } from './maiaWorkerClient';
+import type { EngineLoadStatus } from './engineTypes';
+import { type MaiaModelMetadata, MaiaOnnxClient } from './maiaWorkerClient';
 import { UciWorkerClient } from './uciWorkerClient';
 
 export type { EngineLoadStatus };
@@ -141,8 +141,7 @@ export function useEngineRuntime(config: EngineRuntimeConfig): EngineRuntimeHand
     ): Promise<MaiaModelMetadata | null> => {
       const cfg = configRef.current;
       const modelUrl = (overrideModelUrl ?? cfg.maiaModelUrl).trim();
-      const onnxWasmBaseUrl =
-        (overrideOnnxWasmBaseUrl ?? cfg.onnxWasmBaseUrl).trim() || undefined;
+      const onnxWasmBaseUrl = (overrideOnnxWasmBaseUrl ?? cfg.onnxWasmBaseUrl).trim() || undefined;
 
       if (!modelUrl) {
         setMaia((prev) => ({

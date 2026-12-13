@@ -77,7 +77,10 @@ function formatEvalBadge(cp: number | null | undefined, mate: number | null | un
   return '';
 }
 
-export function parseLichessEvalRow(row: HfLichessEvalRow, rowIdx?: number): RandomPositionResult | null {
+export function parseLichessEvalRow(
+  row: HfLichessEvalRow,
+  rowIdx?: number,
+): RandomPositionResult | null {
   if (typeof row.fen !== 'string') return null;
   const parsed = parseAndValidateFen(row.fen);
   if (!parsed.ok) return null;
@@ -111,9 +114,11 @@ export function parseLichessPuzzleRow(row: HfLichessPuzzleRow): RandomPositionRe
       const from = setup.slice(0, 2);
       const to = setup.slice(2, 4);
       const promo = setup.length >= 5 ? setup[4].toLowerCase() : undefined;
-      const legalSetup = chess.moves({ verbose: true }).find(
-        (m) => m.from === from && m.to === to && (!m.promotion || m.promotion === (promo ?? 'q')),
-      );
+      const legalSetup = chess
+        .moves({ verbose: true })
+        .find(
+          (m) => m.from === from && m.to === to && (!m.promotion || m.promotion === (promo ?? 'q')),
+        );
       if (legalSetup) {
         chess.move({
           from: legalSetup.from,
@@ -134,7 +139,8 @@ export function parseLichessPuzzleRow(row: HfLichessPuzzleRow): RandomPositionRe
   if (typeof row.Rating === 'number') bits.push(`${row.Rating} Elo`);
   if (themes.length > 0) bits.push(themes.join(', '));
 
-  const puzzleId = typeof row.PuzzleId === 'string' && row.PuzzleId.trim() ? row.PuzzleId.trim() : null;
+  const puzzleId =
+    typeof row.PuzzleId === 'string' && row.PuzzleId.trim() ? row.PuzzleId.trim() : null;
 
   return {
     fen: chess.fen(),
@@ -146,12 +152,15 @@ export function parseLichessPuzzleRow(row: HfLichessPuzzleRow): RandomPositionRe
   };
 }
 
-export function parseChessComPuzzlePayload(data: ChessComPuzzleResponse): RandomPositionResult | null {
+export function parseChessComPuzzlePayload(
+  data: ChessComPuzzleResponse,
+): RandomPositionResult | null {
   if (typeof data.fen !== 'string') return null;
   const parsed = parseAndValidateFen(data.fen);
   if (!parsed.ok) return null;
 
-  const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Daily Puzzle';
+  const title =
+    typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Daily Puzzle';
   let dateLabel = '';
   if (typeof data.publish_time === 'number' && Number.isFinite(data.publish_time)) {
     const iso = new Date(data.publish_time * 1000).toISOString().slice(0, 10);
@@ -163,7 +172,8 @@ export function parseChessComPuzzlePayload(data: ChessComPuzzleResponse): Random
     source: 'chesscom-puzzle',
     label: `Chess.com · ${title}`,
     detail: dateLabel ? `Curated puzzle (${dateLabel})` : 'Curated puzzle',
-    externalUrl: typeof data.url === 'string' && data.url.startsWith('https://') ? data.url : undefined,
+    externalUrl:
+      typeof data.url === 'string' && data.url.startsWith('https://') ? data.url : undefined,
     ...(parsed.sanitizedNotes.length > 0 ? { sanitizedNotes: parsed.sanitizedNotes } : {}),
   };
 }
@@ -192,7 +202,8 @@ async function refillLichessQueue(
 ): Promise<void> {
   const isPuzzle = source === 'lichess-puzzle';
   const dataset = isPuzzle ? 'Lichess/chess-puzzles' : 'Lichess/chess-position-evaluations';
-  const maxOffset = (isPuzzle ? HF_LICHESS_PUZZLES_TOTAL_ROWS : HF_LICHESS_EVALS_TOTAL_ROWS) - HF_BATCH_SIZE;
+  const maxOffset =
+    (isPuzzle ? HF_LICHESS_PUZZLES_TOTAL_ROWS : HF_LICHESS_EVALS_TOTAL_ROWS) - HF_BATCH_SIZE;
   const offset = Math.floor(Math.random() * maxOffset);
   const url =
     `https://datasets-server.huggingface.co/rows` +

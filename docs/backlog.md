@@ -77,6 +77,8 @@ Useful enhancements from earlier R&D that fit Minotaur once their prerequisite p
 - [ ] **Shallow-search "Chinese Room" benchmark** `devex` — Automated `tools/` evaluation measuring the Elo ceiling of a pure 1-ply + SEE bot that reads only `minotaur_telemetry.wasm`, i.e. how much spatial bookkeeping the telemetry core resolves without tree search.
 - [ ] **Optional permissive Syzygy tablebase probing (`Fathom`, MIT)** `telemetry` `ariadne` — Optional C/WASM or public API (`tablebase.lichess.ovh`) integration for exact `<= 7`-piece WDL/DTZ alongside `endgame_draw_scale`.
 - [ ] **Compact binary telemetry wire format** `telemetry` — An optional binary encoding (e.g., flat typed arrays or a compact binary struct layout alongside JSON) to remove `yyjson` stringify + `JSON.parse()` overhead for very high-volume PV sweeps and batch corpus evaluation.
+- [ ] **Tier 3 textual DSL expression parser for HUD Shader Lab** `hud` `web` — Optional compact formula syntax (e.g., `mask(diffuse(control.net & DARK_SQUARES, diag), DARK_SQUARES)`) compiling to the canonical JSON Pipeline IR so power users can live-edit field expressions directly inside Shader Lab alongside Tier 1 JSON IR and Tier 2 Fluent TS Builder.
+- [ ] **Optional PixiJS v8 animated per-pixel `FieldRasterBackend`** `hud` — Pluggable MIT GPU raster backend behind `FieldRasterBackend` (+ `time` uniform) for 60/144 Hz animated per-pixel board shaders (shimmering fronts, flowing energy gradients, animated SDF ripples) if SVG/CSS attention animations are ever outgrown.
 
 ---
 

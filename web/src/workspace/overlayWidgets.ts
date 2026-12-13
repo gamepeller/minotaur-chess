@@ -213,12 +213,7 @@ export function getHostDockedEdgeFlags(
   return flags;
 }
 
-function pointInRect(
-  x: number,
-  y: number,
-  rect: OverlayRect,
-  extraBottom = 0,
-): boolean {
+function pointInRect(x: number, y: number, rect: OverlayRect, extraBottom = 0): boolean {
   return (
     rect.width > 0 &&
     rect.height > 0 &&
@@ -518,7 +513,10 @@ export function sanitizeOverlayWidgetLayout(
     } else if (obj.kind === 'top-rail') {
       out[widgetId] = {
         kind: 'top-rail',
-        order: typeof obj.order === 'number' && Number.isFinite(obj.order) ? obj.order : fallbackRailOrder++,
+        order:
+          typeof obj.order === 'number' && Number.isFinite(obj.order)
+            ? obj.order
+            : fallbackRailOrder++,
       };
     } else if (
       obj.kind === 'docked' &&

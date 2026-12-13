@@ -46,11 +46,6 @@ export const SdfWashCanvas = memo(function SdfWashCanvas({
   }
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={texture.size}
-      height={texture.size}
-      className={className}
-    />
+    <canvas ref={canvasRef} width={texture.size} height={texture.size} className={className} />
   );
 });

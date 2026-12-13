@@ -59,7 +59,9 @@ export function getDefaultEngineConfig(): EngineRuntimeConfig {
     uciEngineJsUrl:
       (readEnv('VITE_UCI_ENGINE_JS_URL') || sandboxDefaults.uciEngineJsUrl).trim() ||
       DEFAULT_UCI_ENGINE_URL,
-    uciEngineWasmUrl: (readEnv('VITE_UCI_ENGINE_WASM_URL') || sandboxDefaults.uciEngineWasmUrl).trim(),
+    uciEngineWasmUrl: (
+      readEnv('VITE_UCI_ENGINE_WASM_URL') || sandboxDefaults.uciEngineWasmUrl
+    ).trim(),
     uciSearchDepth: clampUciSearchDepth(readEnv('VITE_UCI_SEARCH_DEPTH'), DEFAULT_UCI_SEARCH_DEPTH),
     maiaModelUrl:
       (readEnv('VITE_MAIA_MODEL_URL') || sandboxDefaults.maiaModelUrl).trim() ||
@@ -87,7 +89,7 @@ export function readEngineConfigOverrides(): EngineConfigOverrides {
     if (typeof parsed !== 'object' || parsed === null) return {};
     const obj = parsed as Record<string, unknown>;
     const overrides: EngineConfigOverrides = {};
-    const stringKeys: (Exclude<keyof EngineConfigOverrides, 'uciSearchDepth'>)[] = [
+    const stringKeys: Exclude<keyof EngineConfigOverrides, 'uciSearchDepth'>[] = [
       'telemetryWasmUrl',
       'uciEngineJsUrl',
       'uciEngineWasmUrl',

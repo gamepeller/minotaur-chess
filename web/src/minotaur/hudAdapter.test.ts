@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
 import {
   instantiateTelemetryWasm,
   type MovePreview,
   type PositionTelemetry,
 } from '@minotaur-chess/telemetry';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildCandidateUci } from '../game/fenUtils';
 import {
-  buildCandidateUci,
   buildDragPreviewLines,
   buildHoverLines,
   buildMinotaurBoardModel,
@@ -16,11 +16,11 @@ import {
   buildSquareUnderlayProps,
   DEFAULT_HUD_LAYER_SETTINGS,
   deriveSquareControl,
+  type HudLayerSettings,
   isSameSoloFilter,
   resolveSdfWashMode,
   resolveSquareRenderState,
   telemetryToEvalSnapshot,
-  type HudLayerSettings,
 } from './hudAdapter';
 
 function resolveWasmPath(): string {
@@ -183,8 +183,6 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
 
     const underlayProps = buildSquareUnderlayProps({
       square: 'b4',
-      boardOrientation: 'white',
-      sdfWashUrl: null,
       ambient: dualAmbient,
       settings: DEFAULT_HUD_LAYER_SETTINGS,
       soloFilter: null,
@@ -338,10 +336,16 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     ).toBe('none');
 
     expect(
-      isSameSoloFilter({ kind: 'radial-mark', mark: 'boost' }, { kind: 'radial-mark', mark: 'boost' }),
+      isSameSoloFilter(
+        { kind: 'radial-mark', mark: 'boost' },
+        { kind: 'radial-mark', mark: 'boost' },
+      ),
     ).toBe(true);
     expect(
-      isSameSoloFilter({ kind: 'radial-mark', mark: 'boost' }, { kind: 'radial-mark', mark: 'strike' }),
+      isSameSoloFilter(
+        { kind: 'radial-mark', mark: 'boost' },
+        { kind: 'radial-mark', mark: 'strike' },
+      ),
     ).toBe(false);
   });
 
@@ -359,8 +363,18 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     const contestedEmpty = pinned.squares.find(
       (s) => s.piece === null && s.attackers.w.length > 0 && s.attackers.b.length > 0,
     )!;
-    const whiteRays = buildHoverLines(pinned, contestedEmpty.sq, DEFAULT_HUD_LAYER_SETTINGS, 'white');
-    const blackRays = buildHoverLines(pinned, contestedEmpty.sq, DEFAULT_HUD_LAYER_SETTINGS, 'black');
+    const whiteRays = buildHoverLines(
+      pinned,
+      contestedEmpty.sq,
+      DEFAULT_HUD_LAYER_SETTINGS,
+      'white',
+    );
+    const blackRays = buildHoverLines(
+      pinned,
+      contestedEmpty.sq,
+      DEFAULT_HUD_LAYER_SETTINGS,
+      'black',
+    );
     expect(whiteRays.find((l) => l.id.startsWith('hover-sq-w-'))?.color).toBe('#34d399');
     expect(blackRays.find((l) => l.id.startsWith('hover-sq-w-'))?.color).toBe('#fb7185');
 

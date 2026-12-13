@@ -19,13 +19,7 @@ export type FactDomain =
 
 export type FactHorizon = 'static' | 'dynamic';
 
-export type FactRole =
-  | 'alarm'
-  | 'constraint'
-  | 'threat'
-  | 'positional'
-  | 'terrain'
-  | 'balance';
+export type FactRole = 'alarm' | 'constraint' | 'threat' | 'positional' | 'terrain' | 'balance';
 
 export type FactScope = 'piece' | 'square' | 'side' | 'position';
 

@@ -65,10 +65,14 @@ describe('sdfWash', () => {
     expect(h7Both.r).toBeGreaterThan(h7Both.g);
     expect(h7Both.a).toBeGreaterThan(35);
 
-    const positiveOnly = computeSdfWashRgba(samples, 'white', 'positive', { pixelsPerSquare: pps })!;
+    const positiveOnly = computeSdfWashRgba(samples, 'white', 'positive', {
+      pixelsPerSquare: pps,
+    })!;
     expect(pixelAt(positiveOnly, h7Grid.col, h7Grid.row, 10, 10).a).toBe(0);
 
-    const negativeOnly = computeSdfWashRgba(samples, 'white', 'negative', { pixelsPerSquare: pps })!;
+    const negativeOnly = computeSdfWashRgba(samples, 'white', 'negative', {
+      pixelsPerSquare: pps,
+    })!;
     expect(pixelAt(negativeOnly, d5Grid.col, d5Grid.row, 10, 10).a).toBe(0);
     expect(computeSdfWashRgba(samples, 'white', 'none', { pixelsPerSquare: pps })).toBeNull();
     expect(computeSdfWashRgba([], 'white', 'both', { pixelsPerSquare: pps })).toBeNull();

@@ -1,5 +1,5 @@
-import type { PieceSymbol } from 'chess.js';
 import type { EvalSnapshot } from '@minotaur-chess/hud';
+import type { PieceSymbol } from 'chess.js';
 
 export type EngineLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 

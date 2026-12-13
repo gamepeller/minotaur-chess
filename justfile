@@ -30,8 +30,9 @@ build-web:
 build-all: build-wasm
     pnpm -r build
 
-# Run permissive license check, toolchain sync check, workspace typecheck/tests (WASM + Ajv), and Python wasmtime parity
+# Run permissive license check, toolchain sync check, Biome lint/format check, workspace typecheck/tests (WASM + Ajv), and Python wasmtime parity
 test: check-licenses check-toolchains
+    pnpm exec biome check .
     pnpm -r typecheck
     pnpm -r test
     Set-Location telemetry/python; uv run ruff check .

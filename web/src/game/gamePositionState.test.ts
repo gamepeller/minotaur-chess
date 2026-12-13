@@ -3,8 +3,8 @@ import {
   applyMoveToState,
   createGamePositionState,
   createInitialGamePositionState,
-  undoMoveInState,
   type GamePositionState,
+  undoMoveInState,
 } from './gamePositionState';
 
 describe('gamePositionState', () => {

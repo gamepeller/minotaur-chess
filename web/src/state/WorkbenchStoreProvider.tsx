@@ -1,6 +1,6 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { useStore, type StoreApi } from 'zustand';
-import { workbenchStore, type WorkbenchState } from './workbenchStore';
+import { createContext, type ReactNode, useContext } from 'react';
+import { type StoreApi, useStore } from 'zustand';
+import { type WorkbenchState, workbenchStore } from './workbenchStore';
 
 const WorkbenchStoreContext = createContext<StoreApi<WorkbenchState>>(workbenchStore);
 
@@ -11,11 +11,7 @@ export function WorkbenchStoreProvider({
   store: StoreApi<WorkbenchState>;
   children: ReactNode;
 }) {
-  return (
-    <WorkbenchStoreContext.Provider value={store}>
-      {children}
-    </WorkbenchStoreContext.Provider>
-  );
+  return <WorkbenchStoreContext.Provider value={store}>{children}</WorkbenchStoreContext.Provider>;
 }
 
 export function useWorkbenchStoreApi(): StoreApi<WorkbenchState> {

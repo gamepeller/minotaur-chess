@@ -14,8 +14,18 @@ export const TELEMETRY_FLAGS_DEFAULT = TELEMETRY_FLAG_INCLUDE_MOVES;
 export type SideColor = 'w' | 'b';
 export type PieceLetter = 'P' | 'N' | 'B' | 'R' | 'Q' | 'K';
 export type ColoredPiece =
-  | 'wP' | 'wN' | 'wB' | 'wR' | 'wQ' | 'wK'
-  | 'bP' | 'bN' | 'bB' | 'bR' | 'bQ' | 'bK';
+  | 'wP'
+  | 'wN'
+  | 'wB'
+  | 'wR'
+  | 'wQ'
+  | 'wK'
+  | 'bP'
+  | 'bN'
+  | 'bB'
+  | 'bR'
+  | 'bQ'
+  | 'bK';
 export type TermScope = 'piece' | 'square' | 'side';
 export type TermProvenance = 'arasan_v22_3' | 'custom_1ply';
 export type GameStatus = 'ongoing' | 'checkmate' | 'stalemate' | 'insufficient' | 'fifty_move';

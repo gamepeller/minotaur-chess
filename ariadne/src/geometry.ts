@@ -41,9 +41,7 @@ export function getSquareCombatTally(
   pieceBySq?: ReadonlyMap<string, PieceTelemetry>,
 ): CombatTally {
   const sqObj =
-    typeof square === 'string'
-      ? telemetry.squares.find((item) => item.sq === square)
-      : square;
+    typeof square === 'string' ? telemetry.squares.find((item) => item.sq === square) : square;
 
   if (!sqObj) {
     return { w: [], b: [] };
@@ -100,7 +98,11 @@ export function getPassedPawnRunways(telemetry: PositionTelemetry): PassedPawnRu
       if (!file || !Number.isInteger(startRank) || startRank < 1 || startRank > 8) continue;
 
       const squares: string[] = [];
-      for (let rank = startRank; side === 'w' ? rank <= targetRank : rank >= targetRank; rank += step) {
+      for (
+        let rank = startRank;
+        side === 'w' ? rank <= targetRank : rank >= targetRank;
+        rank += step
+      ) {
         const sq = `${file}${rank}`;
         squares.push(sq);
         unionSet.add(sq);
@@ -136,9 +138,7 @@ export function getActiveKingDangerZones(telemetry: PositionTelemetry): ActiveKi
   const buildZone = (side: SideColor): KingDangerZone => {
     const king = telemetry.sides[side].king;
     const active =
-      king.danger_cp <= -25 ||
-      king.danger_attackers.length > 0 ||
-      king.enemy_mate_in_1.length > 0;
+      king.danger_cp <= -25 || king.danger_attackers.length > 0 || king.enemy_mate_in_1.length > 0;
     const severity: KingDangerSeverity = !active
       ? 0
       : king.danger_cp <= -90 || king.enemy_mate_in_1.length > 0

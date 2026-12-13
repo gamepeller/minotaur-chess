@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeFenInput, parseAndValidateFen, sanitizeFenFields } from './fenUtils';
+import {
+  buildCandidateUci,
+  normalizeFenInput,
+  parseAndValidateFen,
+  sanitizeFenFields,
+} from './fenUtils';
 
 describe('fenUtils', () => {
   it('normalizes 4-field EPDs and 5-field FENs by filling missing clocks', () => {
@@ -31,9 +36,7 @@ describe('fenUtils', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.fen).toBe('1k6/p1r1R3/Pp6/7p/8/1Q1P1p2/1PP2q2/1K6 w - - 0 1');
-      expect(parsed.sanitizedNotes).toEqual([
-        'Stripped impossible castling rights (KQkq → -)',
-      ]);
+      expect(parsed.sanitizedNotes).toEqual(['Stripped impossible castling rights (KQkq → -)']);
     }
   });
 
@@ -43,9 +46,7 @@ describe('fenUtils', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.fen).toBe('r3k3/8/8/8/8/8/8/4K2R w Kq - 0 1');
-      expect(parsed.sanitizedNotes).toEqual([
-        'Stripped impossible castling rights (KQkq → Kq)',
-      ]);
+      expect(parsed.sanitizedNotes).toEqual(['Stripped impossible castling rights (KQkq → Kq)']);
     }
   });
 
@@ -69,9 +70,23 @@ describe('fenUtils', () => {
     expect(wrongRankEp.ok).toBe(true);
     if (wrongRankEp.ok) {
       expect(wrongRankEp.fen).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1');
-      expect(wrongRankEp.sanitizedNotes).toEqual([
-        'Cleared impossible en passant square (e3 → -)',
-      ]);
+      expect(wrongRankEp.sanitizedNotes).toEqual(['Cleared impossible en passant square (e3 → -)']);
     }
+  });
+
+  it('builds candidate UCI strings with optional promotion suffixes only for back-rank pawn pushes', () => {
+    const pos = {
+      pieces: [
+        { sq: 'e7', color: 'w', type: 'P' },
+        { sq: 'a2', color: 'b', type: 'P' },
+        { sq: 'g1', color: 'w', type: 'N' },
+      ],
+    };
+
+    expect(buildCandidateUci(pos, 'e7', 'e8')).toBe('e7e8q');
+    expect(buildCandidateUci(pos, 'e7', 'e8', 'n')).toBe('e7e8n');
+    expect(buildCandidateUci(pos, 'a2', 'a1')).toBe('a2a1q');
+    expect(buildCandidateUci(pos, 'g1', 'f3')).toBe('g1f3');
+    expect(buildCandidateUci(null, 'e7', 'e8')).toBe('e7e8');
   });
 });

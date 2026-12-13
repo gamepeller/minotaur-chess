@@ -36,9 +36,9 @@ describe('evalMath helpers', () => {
     expect(formatEvalScore({ scoreCp: 2, scoreMate: null, terminalOutcome: null })).toBe('0.0');
     expect(formatEvalScore({ scoreCp: null, scoreMate: 3, terminalOutcome: null })).toBe('M3');
     expect(formatEvalScore({ scoreCp: null, scoreMate: -2, terminalOutcome: null })).toBe('-M2');
-    expect(
-      formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'white-mate' }),
-    ).toBe('#');
+    expect(formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'white-mate' })).toBe(
+      '#',
+    );
     expect(formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'draw' })).toBe('½');
 
     expect(formatSignedCp(45)).toBe('+45');

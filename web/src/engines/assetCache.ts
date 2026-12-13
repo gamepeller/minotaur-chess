@@ -14,7 +14,7 @@ async function fetchWithCache(url: string, cacheName = DEFAULT_CACHE_NAME): Prom
   if (cache) {
     try {
       const cached = await cache.match(url);
-      if (cached && cached.ok) {
+      if (cached?.ok) {
         return cached;
       }
     } catch {

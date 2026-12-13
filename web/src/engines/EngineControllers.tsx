@@ -1,30 +1,27 @@
+import type { MovePreview } from '@minotaur-chess/telemetry';
 import {
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
-  type ReactNode,
 } from 'react';
-import type { MovePreview } from '@minotaur-chess/telemetry';
+import { pickMaiaAutoReplyMove, shouldTriggerMaiaAutoReply } from '../game/boardLayout';
+import { buildCandidateUci } from '../game/fenUtils';
+import { getActiveDragFrom, getActiveHoveredSquare } from '../minotaur/interactionFsm';
+import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
 import { clampUciSearchDepth, DEFAULT_UCI_SEARCH_DEPTH } from './engineConfig';
 import { applyUciScoreToSnapshot, EMPTY_UCI_EVAL_SNAPSHOT } from './engineTypes';
 import { analyzeFen, previewMove, resetTelemetryWasmCache } from './telemetryRuntime';
 import { useEngineRuntime } from './useEngineRuntime';
-import { pickMaiaAutoReplyMove, shouldTriggerMaiaAutoReply } from '../game/boardLayout';
-import { buildCandidateUci } from '../minotaur/hudAdapter';
-import { getActiveDragFrom, getActiveHoveredSquare } from '../minotaur/interactionFsm';
-import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
 
 const MAIA_AUTO_REPLY_DELAY_MS = 320;
 
 export interface EngineCommands {
   loadUci: (overrideJsUrl?: string, overrideWasmUrl?: string) => Promise<string | null>;
-  loadMaia: (
-    overrideModelUrl?: string,
-    overrideOnnxWasmBaseUrl?: string,
-  ) => Promise<unknown>;
+  loadMaia: (overrideModelUrl?: string, overrideOnnxWasmBaseUrl?: string) => Promise<unknown>;
   disposeEngines: () => void;
   resetTelemetryCache: () => void;
   toggleMaiaAutoMove: (next: boolean) => void;
@@ -58,6 +55,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   const uciMoves = useWorkbenchStore((s) => s.game.uciMoves);
   const terminalOutcome = useWorkbenchStore((s) => s.game.terminalOutcome);
   const telemetry = useWorkbenchStore((s) => s.telemetry);
+  const telemetryFen = useWorkbenchStore((s) => s.telemetryFen);
   const hudEnabled = useWorkbenchStore((s) => s.hudConfig.enabled);
   const dragDiffEnabled = useWorkbenchStore((s) => s.hudConfig.cues['dynamic.dragDiff']);
   const interaction = useWorkbenchStore((s) => s.interaction);
@@ -103,16 +101,17 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
     previewCacheRef.current.clear();
     storeApi.getState().setDragPreview(null);
 
-    analyzeFen(fen)
+    const requestedFen = fen;
+    analyzeFen(requestedFen)
       .then((result) => {
         if (active) {
-          storeApi.getState().setTelemetry(result);
+          storeApi.getState().setTelemetry(result, requestedFen);
         }
       })
       .catch((err) => {
         console.error('[EngineControllers] Failed to analyze FEN via telemetry WASM:', err);
         if (active) {
-          storeApi.getState().setTelemetry(null);
+          storeApi.getState().setTelemetry(null, requestedFen);
         }
       });
 
@@ -128,7 +127,9 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       !hoveredSquare ||
       dragFrom === hoveredSquare ||
       !hudEnabled ||
-      !dragDiffEnabled
+      !dragDiffEnabled ||
+      !telemetry ||
+      telemetryFen !== fen
     ) {
       storeApi.getState().setDragPreview(null);
       return;
@@ -161,7 +162,16 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [fen, dragFrom, hoveredSquare, telemetry, hudEnabled, dragDiffEnabled, storeApi]);
+  }, [
+    fen,
+    dragFrom,
+    hoveredSquare,
+    telemetry,
+    telemetryFen,
+    hudEnabled,
+    dragDiffEnabled,
+    storeApi,
+  ]);
 
   // 3. Live streaming UCI Web Worker evaluation
   const { getUciClient, getMaiaClient } = engines;
@@ -287,8 +297,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const needsInference =
-      showEngineHints || (maiaAutoMove && pendingMaiaReplyFen === fen);
+    const needsInference = showEngineHints || (maiaAutoMove && pendingMaiaReplyFen === fen);
     if (!needsInference) {
       storeApi.getState().setMaiaInferring(false);
       return;
@@ -315,9 +324,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         if (!active) return;
-        storeApi
-          .getState()
-          .setMaiaInferenceError(err instanceof Error ? err.message : String(err));
+        storeApi.getState().setMaiaInferenceError(err instanceof Error ? err.message : String(err));
         storeApi.getState().setMaiaPredictions(null, []);
         storeApi.getState().setMaiaInferring(false);
       });
@@ -374,15 +381,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [
-    maiaAutoMove,
-    pendingMaiaReplyFen,
-    fen,
-    maiaPredictions,
-    isGameOver,
-    maiaStatus,
-    storeApi,
-  ]);
+  }, [maiaAutoMove, pendingMaiaReplyFen, fen, maiaPredictions, isGameOver, maiaStatus, storeApi]);
 
   const toggleMaiaAutoMove = useCallback(
     (next: boolean) => {

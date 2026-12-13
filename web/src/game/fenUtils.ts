@@ -52,11 +52,7 @@ function parseBoardGrid(placement: string): (string | null)[][] | null {
   return grid;
 }
 
-function getPieceAt(
-  grid: (string | null)[][],
-  fileIdx: number,
-  rankNum: number,
-): string | null {
+function getPieceAt(grid: (string | null)[][], fileIdx: number, rankNum: number): string | null {
   const rankIdx = 8 - rankNum;
   if (rankIdx < 0 || rankIdx > 7 || fileIdx < 0 || fileIdx > 7) return null;
   return grid[rankIdx][fileIdx];
@@ -166,4 +162,32 @@ export function parseAndValidateFen(raw: string): FenValidationResult {
     const msg = err instanceof Error ? err.message : 'Invalid FEN string.';
     return { ok: false, error: msg };
   }
+}
+
+export interface CandidateMovePieceLookup {
+  readonly pieces: ReadonlyArray<{
+    readonly sq: string;
+    readonly color: string;
+    readonly type: string;
+  }>;
+}
+
+/**
+ * Builds a candidate UCI move string for drag-preview telemetry, appending the
+ * chosen promotion suffix (default `'q'`) when a pawn reaches the back rank.
+ */
+export function buildCandidateUci(
+  position: CandidateMovePieceLookup | null,
+  from: string,
+  to: string,
+  promotion: 'q' | 'r' | 'b' | 'n' = 'q',
+): string {
+  const piece = position?.pieces.find((p) => p.sq === from);
+  if (piece?.type === 'P') {
+    const destRank = to[1];
+    if ((piece.color === 'w' && destRank === '8') || (piece.color === 'b' && destRank === '1')) {
+      return `${from}${to}${promotion}`;
+    }
+  }
+  return `${from}${to}`;
 }

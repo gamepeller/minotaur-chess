@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  applyUciScoreToSnapshot,
-  EMPTY_UCI_EVAL_SNAPSHOT,
-  normalizeUciScoreToWhite,
-} from './engineTypes';
-import {
   clampUciSearchDepth,
   DEFAULT_UCI_ENGINE_URL,
   DEFAULT_UCI_SEARCH_DEPTH,
@@ -14,15 +9,20 @@ import {
   saveEngineConfigOverrides,
 } from './engineConfig';
 import {
-  buildCrossOriginUciWorkerBootstrap,
-  buildPositionCommand,
-  inferCompanionWasmUrl,
-  isStandaloneWasiUciUrl,
-  parseUciInfoLine,
-  UciWorkerClient,
-  type UciSearchInfo,
-  type UciWorkerLike,
-} from './uciWorkerClient';
+  applyUciScoreToSnapshot,
+  EMPTY_UCI_EVAL_SNAPSHOT,
+  normalizeUciScoreToWhite,
+} from './engineTypes';
+import {
+  decodeMaiaTopMoves,
+  encodeMaiaBoardTensor,
+  MAIA_ALL_MOVES,
+  MAIA_MOVE_TO_INDEX,
+  mapEloToMaiaCategory,
+  mirrorFen,
+  mirrorUciMove,
+} from './maiaCodec';
+import { isValidModelUrl } from './maiaWorkerClient';
 import {
   checkUciWasiRefusal,
   createWasiLineWriter,
@@ -33,16 +33,16 @@ import {
   runWasiModule,
   ScriptInput,
 } from './uciWasiHost';
-import { isValidModelUrl } from './maiaWorkerClient';
 import {
-  decodeMaiaTopMoves,
-  encodeMaiaBoardTensor,
-  MAIA_ALL_MOVES,
-  MAIA_MOVE_TO_INDEX,
-  mapEloToMaiaCategory,
-  mirrorFen,
-  mirrorUciMove,
-} from './maiaCodec';
+  buildCrossOriginUciWorkerBootstrap,
+  buildPositionCommand,
+  inferCompanionWasmUrl,
+  isStandaloneWasiUciUrl,
+  parseUciInfoLine,
+  type UciSearchInfo,
+  UciWorkerClient,
+  type UciWorkerLike,
+} from './uciWorkerClient';
 
 describe('engineConfig', () => {
   afterEach(() => {
@@ -125,11 +125,15 @@ describe('uciWorkerClient pure helpers & serialized protocol', () => {
     expect(info?.bound).toBeUndefined();
     expect(info?.pv).toEqual(['d1h5', 'g7g6', 'h5e5']);
 
-    const lb = parseUciInfoLine('info depth 16 seldepth 24 multipv 1 score cp 245 lowerbound pv e2e4');
+    const lb = parseUciInfoLine(
+      'info depth 16 seldepth 24 multipv 1 score cp 245 lowerbound pv e2e4',
+    );
     expect(lb?.scoreCp).toBe(245);
     expect(lb?.bound).toBe('lowerbound');
 
-    const ub = parseUciInfoLine('info depth 16 seldepth 22 multipv 1 score cp -180 upperbound pv e2e4');
+    const ub = parseUciInfoLine(
+      'info depth 16 seldepth 22 multipv 1 score cp -180 upperbound pv e2e4',
+    );
     expect(ub?.scoreCp).toBe(-180);
     expect(ub?.bound).toBe('upperbound');
   });
@@ -244,16 +248,20 @@ describe('uciWorkerClient pure helpers & serialized protocol', () => {
     await client.init('/mock/stockfish.js');
     const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
-    await expect(
-      client.analyzeFen(startFen, { depth: 18, timeoutMs: 30 }),
-    ).rejects.toThrow(/timed out/i);
+    await expect(client.analyzeFen(startFen, { depth: 18, timeoutMs: 30 })).rejects.toThrow(
+      /timed out/i,
+    );
 
     expect(mockWorker.commands[mockWorker.commands.length - 1]).toBe('stop');
     client.dispose();
   });
 
   it('detects standalone .wasm UCI-over-WASI URLs cleanly', () => {
-    expect(isStandaloneWasiUciUrl('https://huggingface.co/sac-winged-bat/caissa-wasi-adapted/resolve/main/caissa-2.0.wasm')).toBe(true);
+    expect(
+      isStandaloneWasiUciUrl(
+        'https://huggingface.co/sac-winged-bat/caissa-wasi-adapted/resolve/main/caissa-2.0.wasm',
+      ),
+    ).toBe(true);
     expect(isStandaloneWasiUciUrl('/wasm/caissa-2.0.wasm?v=2#frag')).toBe(true);
     expect(isStandaloneWasiUciUrl('https://cdn.example.com/engine.js')).toBe(false);
     expect(isStandaloneWasiUciUrl('https://cdn.example.com/engine.mjs')).toBe(false);
@@ -267,11 +275,7 @@ describe('uciWorkerClient pure helpers & serialized protocol', () => {
       onerror: null,
       postMessage(message: unknown) {
         sentMessages.push(message);
-        if (
-          typeof message === 'object' &&
-          message !== null &&
-          '__minotaurWasiInit' in message
-        ) {
+        if (typeof message === 'object' && message !== null && '__minotaurWasiInit' in message) {
           queueMicrotask(() => {
             mockWasiWorker.onmessage?.({
               data: { __minotaurWasiLoaded: true, mode: 'jspi', byteLength: 78_383_239 },
@@ -436,19 +440,24 @@ describe('uciWasiHost preview-1 protocol & helpers', () => {
     // imports wasi_snapshot_preview1.fd_write(i32,i32,i32,i32)->i32 and proc_exit(i32)->()
     // exports memory (1 page) and _start() which writes "uciok\n" (iov at 0..8, text at 16..22) and calls proc_exit(0).
     const payload = new TextEncoder().encode('uciok\n');
-    const typeSecFull = [
-      3,
-      0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f,
-      0x60, 1, 0x7f, 0,
-      0x60, 0, 0,
-    ];
+    const typeSecFull = [3, 0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x7f, 0, 0x60, 0, 0];
     const modName = [...new TextEncoder().encode('wasi_snapshot_preview1')];
     const fdWriteName = [...new TextEncoder().encode('fd_write')];
     const procExitName = [...new TextEncoder().encode('proc_exit')];
     const importSec = [
       2,
-      modName.length, ...modName, fdWriteName.length, ...fdWriteName, 0x00, 0,
-      modName.length, ...modName, procExitName.length, ...procExitName, 0x00, 1,
+      modName.length,
+      ...modName,
+      fdWriteName.length,
+      ...fdWriteName,
+      0x00,
+      0,
+      modName.length,
+      ...modName,
+      procExitName.length,
+      ...procExitName,
+      0x00,
+      1,
     ];
     const funcSec = [1, 2]; // func 2 -> type 2
     const memSec = [1, 0x00, 1]; // 1 page
@@ -456,34 +465,54 @@ describe('uciWasiHost preview-1 protocol & helpers', () => {
     const startExpName = [...new TextEncoder().encode('_start')];
     const exportSec = [
       2,
-      memExpName.length, ...memExpName, 0x02, 0,
-      startExpName.length, ...startExpName, 0x00, 2,
+      memExpName.length,
+      ...memExpName,
+      0x02,
+      0,
+      startExpName.length,
+      ...startExpName,
+      0x00,
+      2,
     ];
     // _start body: call fd_write(1, 0, 1, 8); drop; call proc_exit(0); end
     const bodyBytes = [
       0, // 0 locals
-      0x41, 1, // fd = 1
-      0x41, 0, // iovs = 0
-      0x41, 1, // iovs_len = 1
-      0x41, 8, // nwritten = 8
-      0x10, 0, // call fd_write
+      0x41,
+      1, // fd = 1
+      0x41,
+      0, // iovs = 0
+      0x41,
+      1, // iovs_len = 1
+      0x41,
+      8, // nwritten = 8
+      0x10,
+      0, // call fd_write
       0x1a, // drop
-      0x41, 0, // code = 0
-      0x10, 1, // call proc_exit
+      0x41,
+      0, // code = 0
+      0x10,
+      1, // call proc_exit
       0x0b, // end
     ];
     const codeSec = [1, ...encodeLeb(bodyBytes.length), ...bodyBytes];
     // Data segment at offset 0: iov { ptr: 16, len: 6 }, padding 8..16, then "uciok\n" at 16..22
-    const memInit = [
-      16, 0, 0, 0, payload.length, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0,
-      ...payload,
-    ];
+    const memInit = [16, 0, 0, 0, payload.length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...payload];
     const dataSec = [1, 0x00, 0x41, 0x00, 0x0b, ...encodeLeb(memInit.length), ...memInit];
 
-    const section = (id: number, content: number[]) => [id, ...encodeLeb(content.length), ...content];
+    const section = (id: number, content: number[]) => [
+      id,
+      ...encodeLeb(content.length),
+      ...content,
+    ];
     const wasmBytes = new Uint8Array([
-      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+      0x00,
+      0x61,
+      0x73,
+      0x6d,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
       ...section(1, typeSecFull),
       ...section(2, importSec),
       ...section(3, funcSec),

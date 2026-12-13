@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { ChevronRight } from 'lucide-react';
 import {
   BoardColorPickerPanel,
+  type BoardColors,
   BoardSwatchIcon,
   RadialRoundedRingMarks,
-  type BoardColors,
 } from '@minotaur-chess/hud';
+import { ChevronRight } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { INNER_GLOW_SHADOWS, MINOTAUR_RADIAL_MARK_SPECS } from '../minotaur/hudAdapter';
 import type { HudCueSwatchKind } from '../minotaur/layerRegistry';
 
@@ -24,11 +24,7 @@ export function PanelShell({
   onMouseLeave?: () => void;
 }) {
   return (
-    <section
-      aria-label={ariaLabel}
-      className="minotaur-panel-shell"
-      onMouseLeave={onMouseLeave}
-    >
+    <section aria-label={ariaLabel} className="minotaur-panel-shell" onMouseLeave={onMouseLeave}>
       {header && (
         <div className="shrink-0 border-b border-neutral-800/90 bg-[#151519] px-2.5 py-1.5">
           {header}
@@ -79,9 +75,7 @@ export function InspectorFoldout({
         </button>
         {headerAction && <span className="shrink-0">{headerAction}</span>}
       </div>
-      {open && (
-        <div className="border-t border-neutral-800/70 px-2 py-1.5">{children}</div>
-      )}
+      {open && <div className="border-t border-neutral-800/70 px-2 py-1.5">{children}</div>}
     </div>
   );
 }
@@ -102,12 +96,13 @@ export function CompactSwitch({
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
-        <label htmlFor={id} className="block cursor-pointer text-[11px] font-medium text-neutral-200">
+        <label
+          htmlFor={id}
+          className="block cursor-pointer text-[11px] font-medium text-neutral-200"
+        >
           {label}
         </label>
-        {description && (
-          <p className="text-[10px] leading-snug text-neutral-500">{description}</p>
-        )}
+        {description && <p className="text-[10px] leading-snug text-neutral-500">{description}</p>}
       </div>
       <button
         id={id}
@@ -116,9 +111,7 @@ export function CompactSwitch({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
-          checked
-            ? 'border-sky-500/70 bg-sky-500/85'
-            : 'border-neutral-700 bg-neutral-800'
+          checked ? 'border-sky-500/70 bg-sky-500/85' : 'border-neutral-700 bg-neutral-800'
         }`}
       >
         <span
@@ -333,7 +326,15 @@ export function HudCueSwatch({ kind }: { kind: HudCueSwatchKind }) {
     case 'dynamic-rays':
       return (
         <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
-          <line x1={18} y1={82} x2={82} y2={18} stroke="#38bdf8" strokeWidth={8} strokeLinecap="round" />
+          <line
+            x1={18}
+            y1={82}
+            x2={82}
+            y2={18}
+            stroke="#38bdf8"
+            strokeWidth={8}
+            strokeLinecap="round"
+          />
         </svg>
       );
     case 'dynamic-diff':

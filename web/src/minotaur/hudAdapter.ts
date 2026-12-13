@@ -1,24 +1,24 @@
 import {
+  type ActiveKingDangerZones,
+  type ChessFact,
   computeFactSalience,
+  type DomainProjection,
   extractFacts,
+  type FactIndex,
   getActiveKingDangerZones,
   getPassedPawnRunways,
+  type HorizonProjection,
   indexFacts,
+  type PassedPawnRunways,
   projectByDomain,
   projectByHorizon,
   projectByRole,
-  type ActiveKingDangerZones,
-  type ChessFact,
-  type DomainProjection,
-  type FactIndex,
-  type HorizonProjection,
-  type PassedPawnRunways,
 } from '@minotaur-chess/ariadne';
 import {
-  computeIslandGeometry,
-  formatSignedCp,
   type BoardOrientation,
+  computeIslandGeometry,
   type EvalSnapshot,
+  formatSignedCp,
   type HudOverlayLine,
   type IslandGeometry,
   type SdfFieldSample,
@@ -641,9 +641,7 @@ export function resolveSquareRenderState(
         : settings.tileHighlights
           ? ambient.solidOutline
           : 'none';
-  const dashedOutline: DashedOutlineKind = settings.tileHighlights
-    ? ambient.dashedOutline
-    : 'none';
+  const dashedOutline: DashedOutlineKind = settings.tileHighlights ? ambient.dashedOutline : 'none';
   const innerGlow: InnerGlowKind = settings.tileHighlights ? ambient.innerGlow : 'none';
   const radialMark: RadialMarkKind = dragHighlightActive
     ? 'strike'
@@ -672,24 +670,13 @@ export function resolveSquareRenderState(
  */
 export function buildSquareUnderlayProps(params: {
   square: string;
-  boardOrientation: BoardOrientation;
-  sdfWashUrl: string | null;
   ambient: SquareAmbientModel | undefined;
   settings: HudLayerSettings;
   soloFilter: HudSoloFilter | null;
   isHovered: boolean;
   isNewlyHangingInDrag: boolean;
 }): SquareUnderlayProps {
-  const {
-    square,
-    boardOrientation,
-    sdfWashUrl,
-    ambient,
-    settings,
-    soloFilter,
-    isHovered,
-    isNewlyHangingInDrag,
-  } = params;
+  const { square, ambient, settings, soloFilter, isHovered, isNewlyHangingInDrag } = params;
 
   const render = resolveSquareRenderState(ambient, settings, soloFilter, isNewlyHangingInDrag);
 
@@ -758,8 +745,6 @@ export function buildSquareUnderlayProps(params: {
 
   return {
     square,
-    boardOrientation,
-    sdfWashUrl,
     fallbackWashClassName,
     islands,
     innerGlow: render.innerGlow !== 'none' ? INNER_GLOW_SHADOWS[render.innerGlow] : null,
@@ -931,21 +916,6 @@ export function buildMovesByFromSquare(
   return byFrom;
 }
 
-export function buildCandidateUci(
-  telemetry: PositionTelemetry | null,
-  from: string,
-  to: string,
-): string {
-  const piece = telemetry?.pieces.find((p) => p.sq === from);
-  if (piece?.type === 'P') {
-    const destRank = to[1];
-    if ((piece.color === 'w' && destRank === '8') || (piece.color === 'b' && destRank === '1')) {
-      return `${from}${to}q`;
-    }
-  }
-  return `${from}${to}`;
-}
-
 export function buildHoverLines(
   telemetry: PositionTelemetry | null,
   hoveredSquare: string | null,
@@ -1087,7 +1057,7 @@ export function buildDragPreviewLines(
 
   const lines: HudOverlayLine[] = [];
 
-  if (!preview || !preview.legal) {
+  if (!preview?.legal) {
     lines.push({
       id: `drag-guide-${dragFrom}-${hoveredSquare}`,
       from: dragFrom,

@@ -67,9 +67,7 @@ describe('randomFenClient', () => {
     });
     expect(parsed).not.toBeNull();
     expect(parsed?.fen).toBe('1k6/p1r1R3/Pp6/7p/8/1Q1P1p2/1PP2q2/1K6 w - - 0 1');
-    expect(parsed?.sanitizedNotes).toEqual([
-      'Stripped impossible castling rights (KQkq → -)',
-    ]);
+    expect(parsed?.sanitizedNotes).toEqual(['Stripped impossible castling rights (KQkq → -)']);
   });
 
   it('batches Lichess fetches into an in-memory queue and fetches Chess.com directly', async () => {
@@ -79,7 +77,10 @@ describe('randomFenClient', () => {
         return new Response(
           JSON.stringify({
             rows: [
-              { row_idx: 1, row: { fen: 'R4rk1/5ppp/4b3/8/8/3B3P/5PP1/6K1 w - -', depth: 20, cp: 12 } },
+              {
+                row_idx: 1,
+                row: { fen: 'R4rk1/5ppp/4b3/8/8/3B3P/5PP1/6K1 w - -', depth: 20, cp: 12 },
+              },
               { row_idx: 2, row: { fen: '8/8/4k1p1/7p/3KPp2/8/6PP/8 w - -', depth: 25, cp: -40 } },
             ],
           }),

@@ -1,16 +1,13 @@
-import { memo, useCallback, useMemo } from 'react';
 import {
+  type BoardOrientation,
   ChessBoardView,
   computeSdfWashRgba,
+  type HudOverlayLine,
   SquareOverlay,
   SquareUnderlay,
-  type BoardOrientation,
-  type HudOverlayLine,
 } from '@minotaur-chess/hud';
-import {
-  buildMinotaurBoardModel,
-  buildMovesByFromSquare,
-} from '../minotaur/hudAdapter';
+import { memo, useCallback, useMemo } from 'react';
+import { buildMinotaurBoardModel, buildMovesByFromSquare } from '../minotaur/hudAdapter';
 import {
   getActiveDragFrom,
   getActiveHoveredSquare,
@@ -96,7 +93,9 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
     }
 
     if (dragFrom && hoveredSquare && dragFrom !== hoveredSquare) {
-      lines.push(...buildDragPreviewLinesFromConfig(dragFrom, hoveredSquare, dragPreview, hudConfig));
+      lines.push(
+        ...buildDragPreviewLinesFromConfig(dragFrom, hoveredSquare, dragPreview, hudConfig),
+      );
     } else if (!dragFrom && hoveredSquare) {
       lines.push(...buildHoverLinesFromConfig(telemetry, hoveredSquare, hudConfig, orientation));
     }
@@ -116,8 +115,7 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
 
   const sdfWashMode = resolveSdfWashModeFromConfig(hudConfig, soloFilter);
   const sdfWashTexture = useMemo(
-    () =>
-      boardModel ? computeSdfWashRgba(boardModel.sdfSamples, orientation, sdfWashMode) : null,
+    () => (boardModel ? computeSdfWashRgba(boardModel.sdfSamples, orientation, sdfWashMode) : null),
     [boardModel, orientation, sdfWashMode],
   );
   const hasBoardWideSdfWash = sdfWashTexture !== null;
@@ -127,8 +125,6 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
       <SquareUnderlay
         {...buildSquareUnderlayPropsFromConfig({
           square,
-          boardOrientation: orientation,
-          sdfWashUrl: null,
           hasBoardWideSdfWash,
           ambient: boardModel?.squares.get(square),
           config: hudConfig,
@@ -138,15 +134,7 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
         })}
       />
     ),
-    [
-      orientation,
-      hasBoardWideSdfWash,
-      boardModel,
-      hudConfig,
-      soloFilter,
-      hoveredSquare,
-      newlyHangingSet,
-    ],
+    [hasBoardWideSdfWash, boardModel, hudConfig, soloFilter, hoveredSquare, newlyHangingSet],
   );
 
   const renderSquareOverlay = useCallback(
@@ -157,8 +145,7 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
           config: hudConfig,
           soloFilter,
           legalMoveTarget: activeDragMoves?.get(square),
-          isDragHoveredTarget:
-            dragFrom !== null && hoveredSquare === square && dragFrom !== square,
+          isDragHoveredTarget: dragFrom !== null && hoveredSquare === square && dragFrom !== square,
           dragPreview,
         })}
       />

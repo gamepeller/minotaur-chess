@@ -1,8 +1,8 @@
 import {
-  useRef,
-  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  useRef,
+  useState,
 } from 'react';
 import { MinotaurBoardSurface } from '../components/MinotaurBoardSurface';
 import { OnePlyEvalBarView, UciEvalBarView } from '../panels/EvalBarWidgets';
@@ -41,9 +41,7 @@ function ResizeCornerIcon() {
  */
 export function SovereignBoardLayer() {
   const boardStage = useWorkbenchStore((s) => s.boardStage);
-  const spacerRect = useWorkbenchStore((s) =>
-    s.boardStage.pinToCenter ? null : s.spacerRect,
-  );
+  const spacerRect = useWorkbenchStore((s) => (s.boardStage.pinToCenter ? null : s.spacerRect));
   const showEngineHints = useWorkbenchStore((s) => s.showEngineHints);
   const moveError = useWorkbenchStore((s) => s.moveError);
   const setBoardSizePx = useWorkbenchStore((s) => s.setBoardSizePx);
@@ -77,7 +75,7 @@ export function SovereignBoardLayer() {
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     // Because the board is centered, dragging the bottom-right corner outward moves both sides symmetrically.
-    const delta = ((e.clientX - drag.startX) + (e.clientY - drag.startY)) * 0.85;
+    const delta = (e.clientX - drag.startX + (e.clientY - drag.startY)) * 0.85;
     setBoardSizePx(clampSovereignBoardPx(drag.startSize + delta));
   };
 
@@ -87,7 +85,7 @@ export function SovereignBoardLayer() {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    const delta = ((e.clientX - drag.startX) + (e.clientY - drag.startY)) * 0.85;
+    const delta = (e.clientX - drag.startX + (e.clientY - drag.startY)) * 0.85;
     resizeDragRef.current = null;
     setIsResizing(false);
     setBoardSizePx(clampSovereignBoardPx(drag.startSize + delta));

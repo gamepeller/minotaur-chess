@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import {
   ArrowDownToLine,
@@ -13,19 +12,17 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 import { renderLightWidget } from '../widgets/LightWidgets';
 import { countOpenPanelsFromJson, WORKSPACE_PRESETS } from './layoutModel';
-import {
-  describeWidgetPlacement,
-  getTopRailWidgetIds,
-} from './overlayWidgets';
 import { useOverlayDrag } from './OverlayWidgetSystem';
+import { describeWidgetPlacement, getTopRailWidgetIds } from './overlayWidgets';
 import {
   getWidgetSpec,
   PANEL_SPECS,
-  WIDGET_SPECS,
   type PanelCategory,
+  WIDGET_SPECS,
   type WidgetId,
 } from './panelRegistry';
 import { useWorkspaceActions } from './WorkspaceActionsContext';
@@ -43,8 +40,7 @@ function WorkspacePresetMenu() {
   const applyWorkspacePreset = useWorkbenchStore((s) => s.applyWorkspacePreset);
   const resetWorkspaceLayout = useWorkbenchStore((s) => s.resetWorkspaceLayout);
 
-  const activeLabel =
-    WORKSPACE_PRESETS.find((p) => p.id === activePresetId)?.label ?? 'Custom';
+  const activeLabel = WORKSPACE_PRESETS.find((p) => p.id === activePresetId)?.label ?? 'Custom';
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -403,7 +399,11 @@ function LayoutJsonPopover() {
                   onClick={handleCopy}
                   className="inline-flex items-center gap-1 rounded border border-sky-600/60 bg-sky-950/70 px-2 py-0.5 text-[10px] font-medium text-sky-200 hover:bg-sky-900/70"
                 >
-                  {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  {copied ? (
+                    <Check className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
                   <span>{copied ? 'Copied' : 'Copy Layout JSON'}</span>
                 </button>
                 <button
@@ -446,7 +446,13 @@ function LayoutJsonPopover() {
   );
 }
 
-function TopRailWidgetItem({ widgetId, showDivider }: { widgetId: WidgetId; showDivider: boolean }) {
+function TopRailWidgetItem({
+  widgetId,
+  showDivider,
+}: {
+  widgetId: WidgetId;
+  showDivider: boolean;
+}) {
   const itemRef = useRef<HTMLDivElement>(null);
   const { activeDrag, registerTopRailItem, startWidgetDrag } = useOverlayDrag();
   const dockWidgetToStage = useWorkbenchStore((s) => s.dockWidgetToStage);
@@ -538,9 +544,7 @@ export function TopDockRail() {
     >
       {/* Left: Brand + Workspace Controls */}
       <div className="flex items-center gap-1.5">
-        <span className="pr-1 text-xs font-semibold tracking-tight text-neutral-100">
-          Minotaur
-        </span>
+        <span className="pr-1 text-xs font-semibold tracking-tight text-neutral-100">Minotaur</span>
         <WorkspacePresetMenu />
         <AddPanelMenu />
         <LayoutJsonPopover />

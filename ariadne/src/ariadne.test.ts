@@ -5,13 +5,15 @@ import {
   DEFAULT_STARTPOS_FEN,
   ENDGAME_DRAW_REASONS,
   instantiateTelemetryWasm,
-  TELEMETRY_SCHEMA_VERSION,
   type PositionTelemetry,
+  TELEMETRY_SCHEMA_VERSION,
   type TelemetryTermDescriptor,
 } from '@minotaur-chess/telemetry';
 import { describe, expect, it } from 'vitest';
 import {
   ARIADNE_VERSION,
+  type ChessFact,
+  type CombatTallyEntry,
   computeFactSalience,
   ENDGAME_DRAW_REASON_LABELS,
   extractAtomicFacts,
@@ -34,8 +36,6 @@ import {
   projectBySalience,
   SUPPORTED_TELEMETRY_SCHEMA_VERSION,
   whiteRelativeCp,
-  type ChessFact,
-  type CombatTallyEntry,
 } from './index.js';
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
@@ -194,7 +194,8 @@ describe('@minotaur-chess/ariadne', () => {
     const hceEntries = catalogEntries.filter((entry) => entry.source === 'hce');
     const rollupEntries = catalogEntries.filter((entry) => entry.source === 'rollup');
     const nonEvalEntries = catalogEntries.filter(
-      (entry) => entry.source === 'king' || entry.source === 'tactics' || entry.source === 'terrain',
+      (entry) =>
+        entry.source === 'king' || entry.source === 'tactics' || entry.source === 'terrain',
     );
     expect(hceEntries).toHaveLength(39);
     expect(rollupEntries).toHaveLength(3);
@@ -303,9 +304,10 @@ describe('@minotaur-chess/ariadne', () => {
 
       // Exact horizon partition
       const horizon = projectByHorizon(facts);
-      expect(horizon.static.facts.length + horizon.dynamic.facts.length, `${label} horizon count`).toBe(
-        facts.length,
-      );
+      expect(
+        horizon.static.facts.length + horizon.dynamic.facts.length,
+        `${label} horizon count`,
+      ).toBe(facts.length);
       expect(horizon.static.evalCp + horizon.dynamic.evalCp, `${label} horizon evalCp sum`).toBe(
         expectedRawTotalCp,
       );
@@ -337,7 +339,10 @@ describe('@minotaur-chess/ariadne', () => {
 
       const indexed = indexFacts(facts);
       const pieceCount = Object.values(indexed.byPiece).reduce((acc, list) => acc + list.length, 0);
-      const squareCount = Object.values(indexed.bySquare).reduce((acc, list) => acc + list.length, 0);
+      const squareCount = Object.values(indexed.bySquare).reduce(
+        (acc, list) => acc + list.length,
+        0,
+      );
       expect(
         pieceCount +
           squareCount +
@@ -407,9 +412,9 @@ describe('@minotaur-chess/ariadne', () => {
       (f) => f.id === 'king_zone_pressure' && f.side === 'b',
     );
     expect(pressureFacts.length).toBeGreaterThan(0);
-    expect(pressureFacts.every((f) => f.inEval === false && f.polarity === 'asset' && (f.cp ?? -1) >= 0)).toBe(
-      true,
-    );
+    expect(
+      pressureFacts.every((f) => f.inEval === false && f.polarity === 'asset' && (f.cp ?? -1) >= 0),
+    ).toBe(true);
 
     // 4. Hanging piece -> critical alarm in incomingThreats
     const hangingRep = wasm.analyzeFen('3r3k/ppp3p1/6rp/2P5/1n1P1p2/1Q3P1q/P3R2P/4RN1K w - - 0 32');
@@ -665,15 +670,18 @@ describe('@minotaur-chess/ariadne', () => {
     );
     expect(sourceFiles.length).toBeGreaterThanOrEqual(5);
 
-    const runtimeTelemetryImport = /^\s*import\s+(?!type\b)[^;]*['"]@minotaur-chess\/telemetry['"]/m;
-    const forbiddenPackages = /from\s+['"](react|react-dom|@minotaur-chess\/hud|@minotaur-chess\/web)['"]/;
+    const runtimeTelemetryImport =
+      /^\s*import\s+(?!type\b)[^;]*['"]@minotaur-chess\/telemetry['"]/m;
+    const forbiddenPackages =
+      /from\s+['"](react|react-dom|@minotaur-chess\/hud|@minotaur-chess\/web)['"]/;
     const forbiddenDomGlobals = /\b(window|document|HTMLElement|localStorage)\b/;
 
     for (const file of sourceFiles) {
       const content = readFileSync(resolve(SRC_DIR, file), 'utf-8');
-      expect(runtimeTelemetryImport.test(content), `${file} must not runtime-import telemetry`).toBe(
-        false,
-      );
+      expect(
+        runtimeTelemetryImport.test(content),
+        `${file} must not runtime-import telemetry`,
+      ).toBe(false);
       expect(forbiddenPackages.test(content), `${file} must not import React/HUD/web`).toBe(false);
       expect(forbiddenDomGlobals.test(content), `${file} must not reference DOM globals`).toBe(
         false,

@@ -1,10 +1,5 @@
 import type { CSSProperties } from 'react';
-import {
-  buildIslandPerimeterPath,
-  squareToVisualGrid,
-  type BoardOrientation,
-  type IslandGeometry,
-} from './squareGeometry';
+import { buildIslandPerimeterPath, type IslandGeometry } from './squareGeometry';
 
 export type RadialMarkGlyphKind = 'chevron' | 'bolt';
 
@@ -72,8 +67,6 @@ export interface SquareBottomPill {
 
 export interface SquareUnderlayProps {
   square: string;
-  boardOrientation?: BoardOrientation;
-  sdfWashUrl?: string | null;
   fallbackWashClassName?: string;
   islands?: readonly SquareIslandOverlay[];
   innerGlow?: string | null;
@@ -204,9 +197,6 @@ export function SquareIconGlyph({
  * soft inner glow, flat tints, 4-way radial marks, stackable tile outlines, and hover frame.
  */
 export function SquareUnderlay({
-  square,
-  boardOrientation = 'white',
-  sdfWashUrl = null,
   fallbackWashClassName = '',
   islands = [],
   innerGlow = null,
@@ -215,18 +205,7 @@ export function SquareUnderlay({
   outlines = [],
   hoverFrameColor = null,
 }: SquareUnderlayProps) {
-  const visualGrid = sdfWashUrl ? squareToVisualGrid(square, boardOrientation) : null;
-  const sdfWashStyle: CSSProperties | undefined =
-    sdfWashUrl && visualGrid
-      ? {
-          backgroundImage: `url(${sdfWashUrl})`,
-          backgroundSize: '800% 800%',
-          backgroundPosition: `${(visualGrid.col / 7) * 100}% ${(visualGrid.row / 7) * 100}%`,
-          backgroundRepeat: 'no-repeat',
-        }
-      : undefined;
-
-  const fallbackWash = !sdfWashStyle ? fallbackWashClassName : '';
+  const fallbackWash = fallbackWashClassName;
 
   const renderedIslands = islands.map((island) => ({
     island,
@@ -243,19 +222,9 @@ export function SquareUnderlay({
   const hasIslandGlow = renderedIslands.some((entry) => entry.glowStyle !== undefined);
   const hasIslandPath = renderedIslands.some((entry) => entry.perimeterPath.length > 0);
   const hasSvgContent =
-    hasIslandPath ||
-    radialMark !== null ||
-    outlines.length > 0 ||
-    hoverFrameColor !== null;
+    hasIslandPath || radialMark !== null || outlines.length > 0 || hoverFrameColor !== null;
 
-  if (
-    !sdfWashStyle &&
-    !fallbackWash &&
-    !hasIslandGlow &&
-    !innerGlow &&
-    tints.length === 0 &&
-    !hasSvgContent
-  ) {
+  if (!fallbackWash && !hasIslandGlow && !innerGlow && tints.length === 0 && !hasSvgContent) {
     return null;
   }
 
@@ -264,8 +233,6 @@ export function SquareUnderlay({
       className={`pointer-events-none absolute inset-0 z-0 transition-colors duration-150 motion-reduce:transition-none ${fallbackWash}`}
       aria-hidden="true"
     >
-      {sdfWashStyle && <div className="absolute inset-0" style={sdfWashStyle} />}
-
       {renderedIslands.map(
         ({ island, glowStyle }) =>
           glowStyle && (
@@ -274,10 +241,7 @@ export function SquareUnderlay({
       )}
 
       {innerGlow && (
-        <div
-          className="absolute inset-0 rounded-[12%]"
-          style={{ boxShadow: innerGlow }}
-        />
+        <div className="absolute inset-0 rounded-[12%]" style={{ boxShadow: innerGlow }} />
       )}
 
       {tints.map((tintClassName, idx) => (
@@ -285,7 +249,11 @@ export function SquareUnderlay({
       ))}
 
       {hasSvgContent && (
-        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-hidden">
+        <svg
+          viewBox="0 0 100 100"
+          className="absolute inset-0 h-full w-full overflow-hidden"
+          aria-hidden="true"
+        >
           {renderedIslands.map(
             ({ island, perimeterPath }) =>
               perimeterPath && (

@@ -52,7 +52,10 @@ describe('@minotaur-chess/hud data-model isolation', () => {
       ...pkg.devDependencies,
     };
     for (const forbidden of FORBIDDEN_PACKAGES) {
-      expect(allDeps[forbidden], `hud/package.json must not depend on "${forbidden}"`).toBeUndefined();
+      expect(
+        allDeps[forbidden],
+        `hud/package.json must not depend on "${forbidden}"`,
+      ).toBeUndefined();
     }
   });
 });

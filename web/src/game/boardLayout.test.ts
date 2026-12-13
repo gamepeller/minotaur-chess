@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { MaiaMovePrediction } from '../engines/engineTypes';
 import {
   boardSizePctToPx,
   clampBoardSizePct,
@@ -10,7 +11,6 @@ import {
   pickMaiaAutoReplyMove,
   shouldTriggerMaiaAutoReply,
 } from './boardLayout';
-import type { MaiaMovePrediction } from '../engines/engineTypes';
 
 describe('boardLayout', () => {
   it('scales max board size purely from viewport width and height with no arbitrary 760px cap', () => {

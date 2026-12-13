@@ -11,10 +11,10 @@ import {
   getTopRailWidgetIds,
   hideOverlayWidgetInLayout,
   makePanelHostId,
+  type OverlayHostCandidate,
   reconcileOverlayHosts,
   sanitizeOverlayWidgetLayout,
   toggleOverlayWidgetCollapsed,
-  type OverlayHostCandidate,
 } from './overlayWidgets';
 
 describe('overlayWidgets (pure hit-testing, edge/float docking, host reconciliation)', () => {

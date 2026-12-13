@@ -1,6 +1,6 @@
 import {
-  formatSignedCp,
   type BoardOrientation,
+  formatSignedCp,
   type SdfWashMode,
   type SquareBottomMeter,
   type SquareBottomPill,
@@ -14,12 +14,12 @@ import type { MoveLedgerEntry, MovePreview, PositionTelemetry } from '@minotaur-
 import {
   buildDragPreviewLines,
   buildHoverLines,
-  INNER_GLOW_SHADOWS,
-  MINOTAUR_RADIAL_MARK_SPECS,
   type DashedOutlineKind,
   type HudLayerSettings,
   type HudSoloFilter,
+  INNER_GLOW_SHADOWS,
   type InnerGlowKind,
+  MINOTAUR_RADIAL_MARK_SPECS,
   type RadialMarkKind,
   type SolidOutlineKind,
   type SquareAmbientModel,
@@ -362,7 +362,10 @@ export function createHudConfigFromPreset(presetId: HudPresetId = '1ply-facts'):
 
 export const DEFAULT_HUD_CONFIG: HudConfig = createHudConfigFromPreset('1ply-facts');
 
-export function deriveActivePresetId(enabled: boolean, cues: HudCueVisibility): HudPresetId | 'custom' {
+export function deriveActivePresetId(
+  enabled: boolean,
+  cues: HudCueVisibility,
+): HudPresetId | 'custom' {
   if (!enabled) {
     return 'clean';
   }
@@ -430,9 +433,10 @@ export function sanitizeHudConfig(raw: unknown): HudConfig {
   }
   const obj = raw as Record<string, unknown>;
   const enabled = typeof obj.enabled === 'boolean' ? obj.enabled : true;
-  const rawCues = (obj.cues && typeof obj.cues === 'object'
-    ? obj.cues
-    : {}) as Record<string, unknown>;
+  const rawCues = (obj.cues && typeof obj.cues === 'object' ? obj.cues : {}) as Record<
+    string,
+    unknown
+  >;
   const cues = {} as HudCueVisibility;
   for (const cue of HUD_CUES) {
     const val = rawCues[cue.id];
@@ -695,8 +699,6 @@ export function resolveGranularSquareRenderState(
 
 export function buildSquareUnderlayPropsFromConfig(params: {
   square: string;
-  boardOrientation: BoardOrientation;
-  sdfWashUrl: string | null;
   hasBoardWideSdfWash?: boolean;
   ambient: SquareAmbientModel | undefined;
   config: HudConfig;
@@ -706,8 +708,6 @@ export function buildSquareUnderlayPropsFromConfig(params: {
 }): SquareUnderlayProps {
   const {
     square,
-    boardOrientation,
-    sdfWashUrl,
     hasBoardWideSdfWash = false,
     ambient,
     config,
@@ -716,7 +716,12 @@ export function buildSquareUnderlayPropsFromConfig(params: {
     isNewlyHangingInDrag,
   } = params;
 
-  const render = resolveGranularSquareRenderState(ambient, config, soloFilter, isNewlyHangingInDrag);
+  const render = resolveGranularSquareRenderState(
+    ambient,
+    config,
+    soloFilter,
+    isNewlyHangingInDrag,
+  );
 
   const fallbackWashClassName =
     render.showControlWash && ambient && !hasBoardWideSdfWash
@@ -783,8 +788,6 @@ export function buildSquareUnderlayPropsFromConfig(params: {
 
   return {
     square,
-    boardOrientation,
-    sdfWashUrl,
     fallbackWashClassName,
     islands,
     innerGlow: render.innerGlow !== 'none' ? INNER_GLOW_SHADOWS[render.innerGlow] : null,

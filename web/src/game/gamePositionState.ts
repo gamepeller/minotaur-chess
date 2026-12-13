@@ -1,5 +1,5 @@
-import { Chess } from 'chess.js';
 import type { TerminalOutcome } from '@minotaur-chess/hud';
+import { Chess } from 'chess.js';
 import { parseAndValidateFen } from './fenUtils';
 
 export interface GamePositionState {
@@ -31,8 +31,7 @@ export type UndoTransitionResult =
   | { ok: false; kind: 'nothing-to-undo' }
   | { ok: false; kind: 'error'; message: string };
 
-export const INITIAL_STARTPOS_FEN =
-  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+export const INITIAL_STARTPOS_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export function computeTerminalState(chess: Chess): {
   outcome: TerminalOutcome;
@@ -152,8 +151,7 @@ export function applyMoveToState(
     const nextState = buildSnapshotFromChess(chess, state.rootFen, nextMoves);
     return { ok: true, state: nextState, uci };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unexpected error while executing move.';
+    const message = err instanceof Error ? err.message : 'Unexpected error while executing move.';
     return { ok: false, kind: 'error', message };
   }
 }
@@ -169,8 +167,7 @@ export function undoMoveInState(state: GamePositionState): UndoTransitionResult 
     const nextState = buildSnapshotFromChess(chess, state.rootFen, nextMoves);
     return { ok: true, state: nextState };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unexpected error while undoing move.';
+    const message = err instanceof Error ? err.message : 'Unexpected error while undoing move.';
     return { ok: false, kind: 'error', message };
   }
 }

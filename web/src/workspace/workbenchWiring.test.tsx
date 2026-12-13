@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { instantiateTelemetryWasm, type PositionTelemetry } from '@minotaur-chess/telemetry';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { HudControlsPanel, VisualKeyPanel } from '../panels/HudPanels';
 import {
   LiveContextPanel,
@@ -20,11 +20,11 @@ import {
   UciEnginePanel,
   UciEvalPanel,
 } from '../panels/WorkbenchPanels';
-import { createWorkbenchStore } from '../state/workbenchStore';
 import { WorkbenchStoreProvider } from '../state/WorkbenchStoreProvider';
+import { createWorkbenchStore } from '../state/workbenchStore';
 import { renderLightWidget } from '../widgets/LightWidgets';
-import { makePanelHostId } from './overlayWidgets';
 import { OverlayDragProvider, OverlayHostSurface } from './OverlayWidgetSystem';
+import { makePanelHostId } from './overlayWidgets';
 import { WIDGET_SPECS } from './panelRegistry';
 import { SovereignBoardLayer } from './SovereignBoardLayer';
 import { TopDockRail } from './TopDockRail';
@@ -50,9 +50,7 @@ describe('workbench DOM mount & cross-panel wiring', () => {
 
   beforeAll(async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
-    startposTelemetry = wasm.analyzeFen(
-      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-    );
+    startposTelemetry = wasm.analyzeFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   });
 
   afterEach(() => {

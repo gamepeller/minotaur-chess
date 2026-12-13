@@ -60,9 +60,7 @@ export function formatEvalScore(evalState: EvalSnapshot): string {
     const roundedTenths = Math.round(absCp / 10);
     if (roundedTenths === 0) return '0.0';
     const absText =
-      roundedTenths >= 100
-        ? String(Math.round(absCp / 100))
-        : (roundedTenths / 10).toFixed(1);
+      roundedTenths >= 100 ? String(Math.round(absCp / 100)) : (roundedTenths / 10).toFixed(1);
     return evalState.scoreCp > 0 ? `+${absText}` : `-${absText}`;
   }
   return '—';

@@ -1,12 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
-    "includes": [
-      "telemetry/ts/src/**",
-      "ariadne/src/**",
-      "hud/src/**",
-      "web/src/**"
-    ]
+    "includes": ["telemetry/ts/src/**", "ariadne/src/**", "hud/src/**", "web/src/**"]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "formatter": {
     "enabled": true,

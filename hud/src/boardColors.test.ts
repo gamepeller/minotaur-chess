@@ -25,17 +25,11 @@ describe('boardColors', () => {
 
   it('compares board color pairs case-insensitively', () => {
     expect(
-      boardColorsEqual(
-        { lightSquare: '#f0d9b5', darkSquare: '#b58863' },
-        DEFAULT_BOARD_COLORS,
-      ),
+      boardColorsEqual({ lightSquare: '#f0d9b5', darkSquare: '#b58863' }, DEFAULT_BOARD_COLORS),
     ).toBe(true);
 
     expect(
-      boardColorsEqual(
-        { lightSquare: '#E4E4E7', darkSquare: '#A1A1AA' },
-        DEFAULT_BOARD_COLORS,
-      ),
+      boardColorsEqual({ lightSquare: '#E4E4E7', darkSquare: '#A1A1AA' }, DEFAULT_BOARD_COLORS),
     ).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import { evalToWhitePercent, formatEvalScore, type EvalSnapshot } from './evalMath';
+import { type EvalSnapshot, evalToWhitePercent, formatEvalScore } from './evalMath';
 import type { BoardOrientation } from './squareGeometry';
 
 export type EvalBarStatus = 'ready' | 'loading' | 'idle' | 'error';
@@ -71,8 +71,7 @@ export function EvalBar({
   const isLoading = status === 'loading';
   const isUnloaded = status === 'idle' || status === 'error';
 
-  const resolvedWidth =
-    widthClassName ?? (accent === 'sky' ? 'w-9 sm:w-10' : 'w-8 sm:w-9');
+  const resolvedWidth = widthClassName ?? (accent === 'sky' ? 'w-9 sm:w-10' : 'w-8 sm:w-9');
 
   if (isUnloaded) {
     const label = tooltip ?? 'Evaluation source unavailable.';
@@ -85,25 +84,20 @@ export function EvalBar({
         aria-label={label}
         className={`group relative flex ${resolvedWidth} shrink-0 flex-col items-center justify-between self-stretch overflow-hidden rounded-md border border-amber-500/45 bg-neutral-900/90 py-2 text-amber-300 transition-colors hover:border-amber-400/70 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400`}
       >
-        <span className="font-mono text-[10px] font-medium tabular-nums text-neutral-500">
-          —
-        </span>
+        <span className="font-mono text-[10px] font-medium tabular-nums text-neutral-500">—</span>
         <span className="flex flex-col items-center gap-1.5">
           <WarningTriangleIcon className="h-4 w-4 text-amber-400 transition-transform duration-150 group-hover:scale-110 motion-reduce:transition-none" />
           <span className="select-none font-mono text-[9px] font-medium tracking-wider text-amber-300/90 [writing-mode:vertical-rl]">
             {unloadedLabel}
           </span>
         </span>
-        <span className="font-mono text-[10px] font-medium tabular-nums text-neutral-500">
-          —
-        </span>
+        <span className="font-mono text-[10px] font-medium tabular-nums text-neutral-500">—</span>
       </button>
     );
   }
 
   const whitePercent = isReady ? evalToWhitePercent(snapshot) : 50;
-  const previewPercent =
-    isReady && previewSnapshot ? evalToWhitePercent(previewSnapshot) : null;
+  const previewPercent = isReady && previewSnapshot ? evalToWhitePercent(previewSnapshot) : null;
   const scoreText = isReady ? formatEvalScore(snapshot) : '…';
   const whiteAdvantaged = whitePercent >= 50;
 
@@ -123,18 +117,12 @@ export function EvalBar({
     boardOrientation === 'white' ? `${100 - pct}%` : `${pct}%`;
 
   const resolvedLabel =
-    tooltip ??
-    (isLoading ? 'Loading evaluation' : `Position evaluation ${scoreText}`);
+    tooltip ?? (isLoading ? 'Loading evaluation' : `Position evaluation ${scoreText}`);
 
   const frameClass =
-    accent === 'sky'
-      ? 'border-sky-500/45 bg-neutral-950'
-      : 'border-neutral-700/80 bg-neutral-900';
+    accent === 'sky' ? 'border-sky-500/45 bg-neutral-950' : 'border-neutral-700/80 bg-neutral-900';
 
-  const guideLineClass =
-    accent === 'sky'
-      ? 'h-[2px] bg-sky-500/70'
-      : 'h-px bg-neutral-500/50';
+  const guideLineClass = accent === 'sky' ? 'h-[2px] bg-sky-500/70' : 'h-px bg-neutral-500/50';
 
   const tagColorClass =
     accent === 'sky'

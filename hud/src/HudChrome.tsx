@@ -23,11 +23,7 @@ export function HudToggleChip({
   onHighlightEnd,
 }: HudToggleChipProps) {
   return (
-    <span
-      className="inline-flex"
-      onMouseEnter={onHighlightStart}
-      onMouseLeave={onHighlightEnd}
-    >
+    <span className="inline-flex" onMouseEnter={onHighlightStart} onMouseLeave={onHighlightEnd}>
       <button
         type="button"
         aria-pressed={active}
@@ -88,9 +84,8 @@ export function HudKeyRow({
   onHighlightEnd,
 }: HudKeyRowProps) {
   return (
-    <div
-      role="note"
-      tabIndex={0}
+    <button
+      type="button"
       aria-label={ariaLabel ?? `Preview: ${label}${detail ? ` (${detail})` : ''}`}
       onMouseEnter={onHighlightStart}
       onMouseLeave={onHighlightEnd}
@@ -102,7 +97,7 @@ export function HudKeyRow({
           e.currentTarget.blur();
         }
       }}
-      className={`-mx-1 flex cursor-default items-center gap-2 rounded-md px-1 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
+      className={`-mx-1 flex w-[calc(100%+0.5rem)] cursor-default items-center gap-2 rounded-md px-1 py-0.5 text-left text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
         active
           ? 'bg-neutral-800/90 text-neutral-100 ring-1 ring-sky-400/60'
           : 'text-neutral-300 hover:bg-neutral-800/70 hover:text-neutral-100'
@@ -113,6 +108,6 @@ export function HudKeyRow({
         <span className="block truncate">{label}</span>
         {detail && <span className="block truncate text-[9px] text-neutral-400">{detail}</span>}
       </span>
-    </div>
+    </button>
   );
 }

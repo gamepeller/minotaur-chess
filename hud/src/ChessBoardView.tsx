@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useRef, type ReactNode } from 'react';
+import { memo, type ReactNode, useId, useMemo, useRef } from 'react';
 import {
   Chessboard,
   type ChessboardOptions,
@@ -6,14 +6,10 @@ import {
   type PieceHandlerArgs,
   type SquareHandlerArgs,
 } from 'react-chessboard';
-import {
-  DEFAULT_BOARD_COLORS,
-  getContrastingNotationColor,
-  type BoardColors,
-} from './boardColors';
+import { type BoardColors, DEFAULT_BOARD_COLORS, getContrastingNotationColor } from './boardColors';
 import { HudOverlay, type HudOverlayLine } from './HudOverlay';
-import type { SdfWashTexture } from './sdfWash';
 import { SdfWashCanvas } from './SdfWashCanvas';
+import type { SdfWashTexture } from './sdfWash';
 import { reconcileSquareHover } from './squareHoverTracker';
 
 export interface ChessBoardViewProps {
@@ -143,10 +139,10 @@ export function ChessBoardView({
       },
       onPieceDrag: ({ piece, square }: PieceHandlerArgs) => {
         if (square) {
-          activeHoveredSquareRef.current = reconcileSquareHover(
-            activeHoveredSquareRef.current,
-            { type: 'enter', square },
-          );
+          activeHoveredSquareRef.current = reconcileSquareHover(activeHoveredSquareRef.current, {
+            type: 'enter',
+            square,
+          });
           callbacksRef.current.onSquareHover?.(activeHoveredSquareRef.current);
           callbacksRef.current.onDragStart?.(square, piece.pieceType);
         }

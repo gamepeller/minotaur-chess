@@ -12,8 +12,8 @@ import {
   createWasiLineWriter,
   DEAF_UCI_REFUSAL,
   filterUnheardUciLine,
-  nextWasiThreadId,
   NO_SPAWN,
+  nextWasiThreadId,
   parseSharedMemorySpec,
   parseUciWasiDeclaration,
   QueueInput,
@@ -351,10 +351,9 @@ async function startDegradedMode(wasmUrl: string, pendingLines: string[]): Promi
 
   const runOneShot = (command: string) => {
     const isInitialUci = command.trim() === 'uci';
-    const script =
-      [...(isInitialUci ? [] : ['uci', ...options, positionLine]), command]
-        .filter((line) => line !== '')
-        .join('\n') + '\n';
+    const script = `${[...(isInitialUci ? [] : ['uci', ...options, positionLine]), command]
+      .filter((line) => line !== '')
+      .join('\n')}\n`;
     try {
       const writer = createWasiLineWriter(
         (line) => scope.postMessage(line),

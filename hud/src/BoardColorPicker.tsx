@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   BOARD_COLOR_PRESETS,
+  type BoardColors,
   boardColorsEqual,
   DEFAULT_BOARD_COLORS,
+  type HsvColor,
   hexToHsv,
   hsvToHex,
   isValidHexColor,
   normalizeHexColor,
-  type BoardColors,
-  type HsvColor,
 } from './boardColors';
 
 export interface BoardColorPickerProps {
@@ -206,11 +206,7 @@ export interface BoardColorPickerPanelProps {
  * Standalone board color editor body (HSV sliders, hex/native inputs, presets) suitable
  * for mounting inside any host popover/portal (e.g., @base-ui/react Popover) or inline panel.
  */
-export function BoardColorPickerPanel({
-  colors,
-  onChange,
-  onClose,
-}: BoardColorPickerPanelProps) {
+export function BoardColorPickerPanel({ colors, onChange, onClose }: BoardColorPickerPanelProps) {
   const [activeSlot, setActiveSlot] = useState<SquareSlot>('lightSquare');
   const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(colors.lightSquare));
   const gradientPrefix = useId();
@@ -435,10 +431,7 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
             : 'border-neutral-800 bg-neutral-900/75 text-neutral-300 hover:border-neutral-700 hover:bg-neutral-800/80 hover:text-neutral-100'
         }`}
       >
-        <BoardSwatchIcon
-          lightSquare={colors.lightSquare}
-          darkSquare={colors.darkSquare}
-        />
+        <BoardSwatchIcon lightSquare={colors.lightSquare} darkSquare={colors.darkSquare} />
         <span>Board Colors</span>
       </button>
 

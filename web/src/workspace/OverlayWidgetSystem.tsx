@@ -1,5 +1,8 @@
+import { ArrowUpToLine, GripHorizontal, GripVertical, X } from 'lucide-react';
 import {
   createContext,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useContext,
   useEffect,
@@ -7,16 +10,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from 'react';
-import { ArrowUpToLine, GripHorizontal, GripVertical, X } from 'lucide-react';
 import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
-import {
-  renderLightWidget,
-  WidgetGlyph,
-  type WidgetOrientation,
-} from '../widgets/LightWidgets';
+import { renderLightWidget, WidgetGlyph, type WidgetOrientation } from '../widgets/LightWidgets';
 import {
   computeOverlayDropTarget,
   getDockedSlotWidgets,
@@ -82,10 +78,7 @@ interface PendingDragSession {
   lastPointerY: number;
 }
 
-function isSameDropTarget(
-  a: OverlayDropTarget | null,
-  b: OverlayDropTarget | null,
-): boolean {
+function isSameDropTarget(a: OverlayDropTarget | null, b: OverlayDropTarget | null): boolean {
   if (a === b) return true;
   if (!a || !b || a.kind !== b.kind) return false;
   if (a.kind === 'top-rail' && b.kind === 'top-rail') {
@@ -97,9 +90,7 @@ function isSameDropTarget(
   if (a.kind === 'floating' && b.kind === 'floating') {
     // Sub-pixel threshold keeps the dashed preview box locked 1:1 with the cursor at 60/120fps
     return (
-      a.hostId === b.hostId &&
-      Math.abs(a.rx - b.rx) < 0.0005 &&
-      Math.abs(a.ry - b.ry) < 0.0005
+      a.hostId === b.hostId && Math.abs(a.rx - b.rx) < 0.0005 && Math.abs(a.ry - b.ry) < 0.0005
     );
   }
   return false;
@@ -110,18 +101,17 @@ function formatDropTargetLabel(target: OverlayDropTarget | null): string {
   if (target.kind === 'top-rail') return 'Dock on Top Rail';
   const hostLabel = target.hostId === 'stage' ? 'Board Stage' : 'Panel';
   if (target.kind === 'floating') return `Float over ${hostLabel}`;
-  const alignLabel =
-    isVerticalEdge(target.edge)
-      ? target.align === 'start'
-        ? 'top'
-        : target.align === 'end'
-          ? 'bottom'
-          : 'mid'
-      : target.align === 'start'
-        ? 'left'
-        : target.align === 'end'
-          ? 'right'
-          : 'center';
+  const alignLabel = isVerticalEdge(target.edge)
+    ? target.align === 'start'
+      ? 'top'
+      : target.align === 'end'
+        ? 'bottom'
+        : 'mid'
+    : target.align === 'start'
+      ? 'left'
+      : target.align === 'end'
+        ? 'right'
+        : 'center';
   return `Dock ${hostLabel} · ${target.edge}-${alignLabel}`;
 }
 
@@ -249,7 +239,9 @@ export function OverlayDragProvider({ children }: { children: ReactNode }) {
       session.lastPointerY = e.clientY;
 
       if (!session.activated) {
-        if (Math.hypot(e.clientX - session.startX, e.clientY - session.startY) < DRAG_ACTIVATION_PX) {
+        if (
+          Math.hypot(e.clientX - session.startX, e.clientY - session.startY) < DRAG_ACTIVATION_PX
+        ) {
           return;
         }
         session.activated = true;
@@ -648,11 +640,7 @@ function EdgeRailRow({
           ? `flex-col ${edge === 'right' ? 'items-end' : 'items-start'}`
           : `flex-wrap ${edge === 'bottom' ? 'items-end' : 'items-start'}`
       } ${
-        align === 'end'
-          ? 'justify-end'
-          : align === 'center'
-            ? 'justify-center'
-            : 'justify-start'
+        align === 'end' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start'
       }`}
     >
       {items.map((item) => (
@@ -686,9 +674,7 @@ function EdgeRailRow({
 
   return (
     <div
-      className={`pointer-events-none absolute z-20 ${
-        edge === 'left' ? 'left-1' : 'right-1'
-      } ${
+      className={`pointer-events-none absolute z-20 ${edge === 'left' ? 'left-1' : 'right-1'} ${
         hasCenter
           ? 'grid grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1'
           : 'flex flex-col justify-between gap-1'

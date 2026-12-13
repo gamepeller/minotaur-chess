@@ -1,24 +1,20 @@
-import { Shield } from 'lucide-react';
 import {
+  type ChessFact,
   FACT_DOMAINS,
+  type FactDomain,
+  type FactRole,
   formatEndgameDrawReason,
   getFactMeta,
   getSquareCombatTally,
-  type ChessFact,
-  type FactDomain,
-  type FactRole,
 } from '@minotaur-chess/ariadne';
-import {
-  formatPawnsFromCp,
-  formatSignedCp,
-  type BoardOrientation,
-} from '@minotaur-chess/hud';
+import { type BoardOrientation, formatPawnsFromCp, formatSignedCp } from '@minotaur-chess/hud';
 import type {
   MovePreview,
   PieceTelemetry,
   PositionTelemetry,
   SquareTelemetry,
 } from '@minotaur-chess/telemetry';
+import { Shield } from 'lucide-react';
 import { InspectorFoldout } from '../components/WorkbenchPrimitives';
 import { deriveSquareControl, type MinotaurBoardModel } from '../minotaur/hudAdapter';
 import { PIECE_GLYPHS, PIECE_NAMES } from '../minotaur/presetPositions';
@@ -135,13 +131,7 @@ function SignalFactList({ facts }: { facts: readonly ChessFact[] }) {
   );
 }
 
-function CombatTallyStrip({
-  telemetry,
-  square,
-}: {
-  telemetry: PositionTelemetry;
-  square: string;
-}) {
+function CombatTallyStrip({ telemetry, square }: { telemetry: PositionTelemetry; square: string }) {
   const tally = getSquareCombatTally(telemetry, square);
   const renderSide = (entries: typeof tally.w) =>
     entries.length > 0
@@ -467,9 +457,7 @@ export function EmptySquareView({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-xs font-semibold text-neutral-100">
-          Square {sqData.sq}
-        </span>
+        <span className="font-mono text-xs font-semibold text-neutral-100">Square {sqData.sq}</span>
         <span
           className={`font-mono text-[11px] font-semibold tabular-nums ${
             polarity === 'friendly'
@@ -624,10 +612,7 @@ export function PositionSummaryView({ boardModel }: { boardModel: MinotaurBoardM
           {(['w', 'b'] as const).map((c) => {
             const s = sides[c];
             return (
-              <div
-                key={c}
-                className="rounded border border-neutral-800/80 bg-[#121216] p-1.5"
-              >
+              <div key={c} className="rounded border border-neutral-800/80 bg-[#121216] p-1.5">
                 <div className="flex items-center justify-between font-semibold text-neutral-200">
                   <span>{c === 'w' ? 'White' : 'Black'}</span>
                   <span
@@ -681,7 +666,8 @@ export function PositionSummaryView({ boardModel }: { boardModel: MinotaurBoardM
 
       <div className="flex items-center justify-between text-[10px] text-neutral-500">
         <span>
-          Phase: {Math.round(summary.phase_mg_ratio * 100)}% MG · Scale {summary.endgame_draw_scale}×
+          Phase: {Math.round(summary.phase_mg_ratio * 100)}% MG · Scale {summary.endgame_draw_scale}
+          ×
         </span>
         <span className="font-mono">{telemetry.engine.hce}</span>
       </div>

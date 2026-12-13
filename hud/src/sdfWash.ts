@@ -1,4 +1,4 @@
-import { squareToVisualGrid, type BoardOrientation } from './squareGeometry';
+import { type BoardOrientation, squareToVisualGrid } from './squareGeometry';
 
 export const DEFAULT_SDF_PIXELS_PER_SQUARE = 24;
 
@@ -177,8 +177,8 @@ export function computeSdfWashRgba(
     const n = negativeShape[i];
     const signed = mode === 'positive' ? p : mode === 'negative' ? -n : p - n;
 
-    if (signed > 0.30) {
-      const coverage = smoothstep(0.30, 0.70, signed);
+    if (signed > 0.3) {
+      const coverage = smoothstep(0.3, 0.7, signed);
       if (coverage > 0.002) {
         const localIntensity =
           p > 0.01 ? Math.max(minIntensity, Math.min(1.0, positiveStrength[i] / p)) : minIntensity;
@@ -190,8 +190,8 @@ export function computeSdfWashRgba(
         rgba[outIdx + 2] = positiveRgb[2];
         rgba[outIdx + 3] = Math.round(alpha * 255);
       }
-    } else if (signed < -0.30) {
-      const coverage = smoothstep(0.30, 0.70, -signed);
+    } else if (signed < -0.3) {
+      const coverage = smoothstep(0.3, 0.7, -signed);
       if (coverage > 0.002) {
         const localIntensity =
           n > 0.01 ? Math.max(minIntensity, Math.min(1.0, negativeStrength[i] / n)) : minIntensity;

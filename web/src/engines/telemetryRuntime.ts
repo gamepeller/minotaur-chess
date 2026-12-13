@@ -2,9 +2,9 @@ import {
   isMovePreview,
   isPositionTelemetry,
   loadTelemetryWasm,
-  TELEMETRY_FLAGS_DEFAULT,
   type MovePreview,
   type PositionTelemetry,
+  TELEMETRY_FLAGS_DEFAULT,
   type TelemetryWasmInstance,
 } from '@minotaur-chess/telemetry';
 import { getEngineConfig } from './engineConfig';
@@ -44,10 +44,7 @@ export async function analyzeFen(
 /**
  * Runs 0 ms in-browser WASM move preview diff for hover/drag feedback.
  */
-export async function previewMove(
-  fen: string,
-  uci: string,
-): Promise<MovePreview | null> {
+export async function previewMove(fen: string, uci: string): Promise<MovePreview | null> {
   const config = getEngineConfig();
   const wasm = await getBrowserWasm(config.telemetryWasmUrl);
   if (!wasm) return null;

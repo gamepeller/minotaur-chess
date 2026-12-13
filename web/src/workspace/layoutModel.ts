@@ -1,29 +1,24 @@
 import {
+  type Action,
   Actions,
   DockLocation,
-  Model,
-  TabNode,
-  TabSetNode,
-  type Action,
   type IJsonBorderNode,
   type IJsonModel,
   type IJsonRowNode,
   type IJsonTabGroupNode,
   type IJsonTabNode,
   type IJsonTabSetNode,
+  Model,
+  TabNode,
+  TabSetNode,
 } from 'flexlayout-react';
 import {
   createDefaultOverlayLayout,
+  type OverlayWidgetLayout,
   reconcileOverlayHosts,
   sanitizeOverlayWidgetLayout,
-  type OverlayWidgetLayout,
 } from './overlayWidgets';
-import {
-  getPanelSpec,
-  isValidPanelId,
-  PANEL_SPECS,
-  type PanelId,
-} from './panelRegistry';
+import { getPanelSpec, isValidPanelId, PANEL_SPECS, type PanelId } from './panelRegistry';
 
 export const BOARD_SPACER_TABSET_ID = 'board-spacer';
 export const WORKSPACE_SCHEMA_VERSION = 2 as const;
@@ -227,7 +222,10 @@ export function buildWorkbenchPreset(): WorkspaceSnapshot {
 export function buildFullTelemetryPreset(): WorkspaceSnapshot {
   const flexLayout: IJsonModel = {
     global: { ...DEFAULT_GLOBAL_ATTRIBUTES },
-    borders: makeBaseBorders([makeTab('engine-settings')], [makeTab('uci-engine'), makeTab('maia')]),
+    borders: makeBaseBorders(
+      [makeTab('engine-settings')],
+      [makeTab('uci-engine'), makeTab('maia')],
+    ),
     layout: {
       type: 'row',
       weight: 100,
@@ -379,13 +377,15 @@ export const WORKSPACE_PRESETS: readonly WorkspacePresetSpec[] = [
   {
     id: 'workbench',
     label: 'Workbench',
-    description: 'Sovereign board framed by engines on the left and pinnable telemetry on the right',
+    description:
+      'Sovereign board framed by engines on the left and pinnable telemetry on the right',
     build: buildWorkbenchPreset,
   },
   {
     id: 'full-telemetry',
     label: 'Full Telemetry',
-    description: 'Position Summary, Square Receipt, Move Preview, HUD Layers, and Visual Key open together',
+    description:
+      'Position Summary, Square Receipt, Move Preview, HUD Layers, and Visual Key open together',
     build: buildFullTelemetryPreset,
   },
   {
@@ -407,9 +407,7 @@ export function getWorkspacePreset(id: WorkspacePresetId): WorkspaceSnapshot {
   return (found ?? WORKSPACE_PRESETS[0]).build();
 }
 
-function isTabGroupJson(
-  node: IJsonTabNode | IJsonTabGroupNode,
-): node is IJsonTabGroupNode {
+function isTabGroupJson(node: IJsonTabNode | IJsonTabGroupNode): node is IJsonTabGroupNode {
   return node.type === 'tabgroup';
 }
 
@@ -492,16 +490,15 @@ export function normalizeFlexLayoutJson(raw: IJsonModel): IJsonModel {
 
   const normalizedLayout = normalizeRow(cloned.layout ?? { type: 'row', children: [] });
   if (!foundSpacer) {
-    normalizedLayout.children = [
-      ...(normalizedLayout.children ?? []),
-      makeBoardSpacer(),
-    ];
+    normalizedLayout.children = [...(normalizedLayout.children ?? []), makeBoardSpacer()];
   }
 
   const normalizedBorders: IJsonBorderNode[] = (cloned.borders ?? []).map((border) => {
     const cleanTabs = sanitizeTabChildren(border.children);
     const selected =
-      typeof border.selected === 'number' && border.selected >= 0 && border.selected < cleanTabs.length
+      typeof border.selected === 'number' &&
+      border.selected >= 0 &&
+      border.selected < cleanTabs.length
         ? border.selected
         : -1;
     return {
@@ -553,10 +550,7 @@ export function syncLiveModelAttributes(model: Model): boolean {
   if (!(spacer instanceof TabSetNode)) return false;
 
   const hasTabs = spacer.getChildren().length > 0;
-  if (
-    spacer.isEnableTabStrip() !== hasTabs ||
-    spacer.isEnableDeleteWhenEmpty() !== false
-  ) {
+  if (spacer.isEnableTabStrip() !== hasTabs || spacer.isEnableDeleteWhenEmpty() !== false) {
     model.doAction(
       Actions.updateNodeAttributes(BOARD_SPACER_TABSET_ID, {
         enableDeleteWhenEmpty: false,
@@ -590,9 +584,7 @@ export interface PanelOpenCount {
  * Counts how many instances of each registered panel are currently open in a FlexLayout JSON tree
  * (including tabs tucked inside edge borders). Pure & O(tabs) for dropdown open-state badges.
  */
-export function countOpenPanelsFromJson(
-  json: IJsonModel,
-): Record<PanelId, PanelOpenCount> {
+export function countOpenPanelsFromJson(json: IJsonModel): Record<PanelId, PanelOpenCount> {
   const counts = {} as Record<PanelId, PanelOpenCount>;
   for (const spec of PANEL_SPECS) {
     counts[spec.id] = { total: 0, inBorder: 0 };

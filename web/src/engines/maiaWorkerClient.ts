@@ -4,8 +4,8 @@ import { fetchCachedArrayBuffer } from './assetCache';
 import {
   decodeMaiaTopMoves,
   encodeMaiaBoardTensor,
-  mapEloToMaiaCategory,
   type MaiaMovePrediction,
+  mapEloToMaiaCategory,
 } from './maiaCodec';
 
 export interface MaiaModelMetadata {
@@ -175,7 +175,9 @@ export class MaiaOnnxClient {
 
     const outputNames = session.outputNames;
     const policyKey =
-      outputNames.find((n) => n.toLowerCase().includes('maia') && !n.toLowerCase().includes('value')) ??
+      outputNames.find(
+        (n) => n.toLowerCase().includes('maia') && !n.toLowerCase().includes('value'),
+      ) ??
       outputNames.find((n) => n.toLowerCase().includes('policy')) ??
       outputNames.find((n) => {
         const t = outputs[n];
