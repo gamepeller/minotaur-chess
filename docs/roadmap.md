@@ -61,7 +61,7 @@ Completed in [ADR-0004](adr/0004-sovereign-board-flexlayout-workbench.md):
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
 - [ ] **HUD Layer Studio Polish:** Extend the Phase 1.1 `HUD Controls` and `Visual Key` panels with Phase 1.2 piece-set selection and configurable hold-to-peek hotkey bindings.
 - [ ] **Unified Permissive Engine Defaults (`Arasan v26+` WASI Pipeline + `Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable; `web/` and the sandbox mirror now ship with MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) + MIT `Maia-2` pre-configured out of the box, with a queued CI build & hosting pipeline for up-to-date single-file `Arasan v26+` WASI to consolidate the runtime engine stack.
-- [ ] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via the one-way sandbox mirror workflow.
+- [x] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via the one-way sandbox mirror workflow.
 
 ---
 

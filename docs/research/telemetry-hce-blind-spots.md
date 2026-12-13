@@ -222,9 +222,10 @@ $$\Delta_{\text{promo}} = (\text{Ranks to Queen})_{\text{White}} - (\text{Ranks 
 * **The Problem:** Static HCE evaluates a material advantage positively even when completely locked behind an impenetrable pawn chain.
 * **Implementation Barrier:** Requires complex topological graph analysis of pawn barriers, king entry squares, and sacrifice break patterns. A faulty static detector risks declaring a position a draw when a concrete piece sacrifice breaks the blockade.
 
-##### 3. Texel Re-Tuning of 1-Ply HCE Weights
+##### 3. Texel Re-Tuning of 1-Ply HCE Weights *(Superseded)*
 * **The Problem:** Upstream Arasan v22.3.0 parameters were tuned for deep search rather than 0-ply leaf stability.
 * **Implementation Barrier:** `telemetry/engine/` maintains a clean, isolated port of upstream Arasan parameters to ensure strict provenance. Running offline gradient descent over quiet leaf corpora alters the parameter baseline, severing upstream verification parity.
+* **Current Direction:** Bypassed as an unnecessary intermediate step — see [docs/backlog.md](../backlog.md). Classical Arasan HCE remains verbatim as a bootstrapper and deterministic labeler, while the post-1.0 endgame moves directly to a pluggable statistical / ML concept-bottleneck scoring layer deriving unified centipawn weights across all verified telemetry terms.
 
 ##### 4. Color Complex Dominance Networks
 * **The Problem:** When one side loses a bishop and fixes pawns on the opposite color, the vacant color complex becomes permanently weak.
