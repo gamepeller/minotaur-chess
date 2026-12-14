@@ -7,7 +7,7 @@ import { buildDisagreementAxisModel } from './evalAdapters';
 
 interface CorpusFixture {
   slots: Record<string, string>;
-  positions: Array<{ id: string; fen: string }>;
+  positions: Array<{ id: string; fen: string; slots: string[] }>;
 }
 
 function resolveWasmPath(): string {
@@ -46,8 +46,14 @@ describe('evalAdapters — Combined UCI vs. 1-Ply Disagreement Eval Bar (real Li
   beforeAll(async () => {
     wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
     corpus = loadCorpusFixture();
-    const slotFen = corpus.slots.pin_tactical ?? corpus.positions[0].fen;
-    tacticalTelemetry = wasm.analyzeFen(slotFen);
+    const slotId = corpus.slots.pins_abs_and_rel;
+    const entry =
+      (slotId ? corpus.positions.find((p) => p.id === slotId) : undefined) ??
+      corpus.positions.find((p) => p.slots.includes('pins_abs_and_rel'));
+    if (!entry) {
+      throw new Error('Missing pins_abs_and_rel slot in lichess_corpus.json');
+    }
+    tacticalTelemetry = wasm.analyzeFen(entry.fen);
   });
 
   it('partitions agreement and hatched horizon-disagreement spans cleanly for both hidden White and hidden Black edges', () => {

@@ -1,5 +1,11 @@
 import type { BoardOrientation } from '../board/boardGeometry';
-import { type AxisCallout, type AxisSpan, type AxisTick, AxisTrack } from './AxisTrack';
+import {
+  type AxisCallout,
+  type AxisDirection,
+  type AxisSpan,
+  type AxisTick,
+  AxisTrack,
+} from './AxisTrack';
 import { type EvalSnapshot, evalToWhitePercent, formatEvalScore } from './evalMath';
 
 export type EvalBarStatus = 'ready' | 'loading' | 'idle' | 'error';
@@ -12,6 +18,8 @@ export interface EvalBarDeltaBadge {
 export interface EvalBarProps {
   boardOrientation: BoardOrientation;
   snapshot: EvalSnapshot;
+  /** Track orientation (defaults to 'vertical'). */
+  axis?: AxisDirection;
   status?: EvalBarStatus;
   /** Optional projected evaluation rendered as an amber marker line across the bar. */
   previewSnapshot?: EvalSnapshot | null;
@@ -21,7 +29,7 @@ export interface EvalBarProps {
   tag?: string;
   /** Visual chrome accent ('neutral' for classic bar, 'sky' for secondary comparison bar). */
   accent?: 'neutral' | 'sky';
-  /** Optional responsive width classes overriding the default bar width. */
+  /** Optional responsive sizing classes overriding the default track size. */
   widthClassName?: string;
   /** Accessible label and native tooltip override. */
   tooltip?: string;
@@ -40,6 +48,7 @@ export interface EvalBarProps {
 export function EvalBar({
   boardOrientation,
   snapshot,
+  axis = 'vertical',
   status = 'ready',
   previewSnapshot = null,
   previewDelta = null,
@@ -52,7 +61,13 @@ export function EvalBar({
 }: EvalBarProps) {
   const isReady = status === 'ready';
   const isLoading = status === 'loading';
-  const resolvedWidth = widthClassName ?? (accent === 'sky' ? 'w-9 sm:w-10' : 'w-8 sm:w-9');
+  const resolvedSizeClass =
+    widthClassName ??
+    (axis === 'horizontal'
+      ? 'h-5 w-32'
+      : accent === 'sky'
+        ? 'w-9 sm:w-10 self-stretch'
+        : 'w-8 sm:w-9 self-stretch');
 
   const whitePercent = isReady ? evalToWhitePercent(snapshot) : 50;
   const whiteRatio = whitePercent / 100;
@@ -144,7 +159,7 @@ export function EvalBar({
 
   return (
     <AxisTrack
-      axis="vertical"
+      axis={axis}
       reverse={boardOrientation === 'black'}
       spans={spans}
       ticks={ticks}
@@ -158,7 +173,13 @@ export function EvalBar({
         tooltip: tooltip ?? 'Evaluation source unavailable.',
         onUnloadedClick,
       }}
-      className={`${resolvedWidth} self-stretch`}
+      className={
+        axis === 'vertical' &&
+        !resolvedSizeClass.includes('h-') &&
+        !resolvedSizeClass.includes('self-stretch')
+          ? `${resolvedSizeClass} self-stretch`
+          : resolvedSizeClass
+      }
       backgroundColor={darkFillColor}
       borderColor={borderColor}
       ariaLabel={resolvedLabel}

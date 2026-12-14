@@ -16,13 +16,10 @@ import {
 import {
   BoardMirrorPanel,
   ColorComplexPanel,
-  DisagreementEvalPanel,
   EngineSettingsPanel,
   MaiaPanel,
-  OnePlyEvalPanel,
   PositionPanel,
   UciEnginePanel,
-  UciEvalPanel,
 } from '../panels/WorkbenchPanels';
 import { WorkbenchStoreProvider } from '../state/WorkbenchStoreProvider';
 import { createWorkbenchStore } from '../state/workbenchStore';
@@ -59,9 +56,16 @@ function loadLichessCorpusSlot(slotName: string): string {
     if (existsSync(abs)) {
       const parsed = JSON.parse(readFileSync(abs, 'utf-8')) as {
         slots: Record<string, string>;
-        positions: Array<{ fen: string }>;
+        positions: Array<{ id: string; fen: string; slots: string[] }>;
       };
-      return parsed.slots[slotName] ?? parsed.positions[0].fen;
+      const id = parsed.slots[slotName];
+      const found =
+        (id ? parsed.positions.find((p) => p.id === id) : undefined) ??
+        parsed.positions.find((p) => p.slots.includes(slotName));
+      if (!found) {
+        throw new Error(`Slot "${slotName}" not found in lichess_corpus.json.`);
+      }
+      return found.fen;
     }
   }
   throw new Error(`Missing telemetry/fixtures/lichess_corpus.json from ${process.cwd()}.`);
@@ -74,7 +78,7 @@ describe('workbench DOM mount & cross-panel wiring', () => {
   beforeAll(async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
     startposTelemetry = wasm.analyzeFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-    complexTelemetry = wasm.analyzeFen(loadLichessCorpusSlot('bad_bishop_french'));
+    complexTelemetry = wasm.analyzeFen(loadLichessCorpusSlot('french_bad_bishop'));
   });
 
   afterEach(() => {
@@ -94,9 +98,6 @@ describe('workbench DOM mount & cross-panel wiring', () => {
       <HudControlsPanel key="hud-controls" />,
       <VisualKeyPanel key="visual-key" />,
       <BoardMirrorPanel key="board-mirror" tabId="mirror-1" />,
-      <DisagreementEvalPanel key="eval-disagreement" />,
-      <UciEvalPanel key="eval-uci" />,
-      <OnePlyEvalPanel key="eval-1ply" />,
       <PositionPanel key="position" />,
       <UciEnginePanel key="uci-engine" />,
       <MaiaPanel key="maia" />,

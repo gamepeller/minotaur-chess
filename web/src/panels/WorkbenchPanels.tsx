@@ -14,7 +14,6 @@ import { TELEMETRY_PRESET_POSITIONS } from '../minotaur/presetPositions';
 import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
 import { ColorComplexGaugeWidget } from '../widgets/ColorComplexGaugeWidget';
 import { useWorkspaceActions } from '../workspace/WorkspaceActionsContext';
-import { DisagreementEvalBarView, OnePlyEvalBarView, UciEvalBarView } from './EvalBarWidgets';
 
 /**
  * Synced dockable Board Mirror panel for presets that obscure the global Sovereign Board
@@ -82,37 +81,6 @@ export function BoardMirrorPanel({ tabId }: { tabId?: string }) {
   );
 }
 
-export function DisagreementEvalPanel() {
-  const evalBarMode = useWorkbenchStore((s) => s.boardStage.evalBarMode);
-  const setEvalBarMode = useWorkbenchStore((s) => s.setEvalBarMode);
-
-  return (
-    <PanelShell
-      ariaLabel="Combined UCI vs 1-Ply Disagreement Eval Bar"
-      tight
-      header={
-        <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="font-mono text-emerald-300">Δ UCI vs 1-Ply</span>
-          <button
-            type="button"
-            onClick={() =>
-              setEvalBarMode(evalBarMode === 'disagreement' ? 'split' : 'disagreement')
-            }
-            title="Switch board frame between combined Disagreement bar and split UCI/1P bars"
-            className="rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] text-neutral-300 hover:border-neutral-700"
-          >
-            Board: {evalBarMode}
-          </button>
-        </div>
-      }
-    >
-      <div className="flex h-full min-h-[180px] items-stretch justify-center py-1">
-        <DisagreementEvalBarView widthClassName="w-11" />
-      </div>
-    </PanelShell>
-  );
-}
-
 export function ColorComplexPanel() {
   const showStrip = useWorkbenchStore((s) => s.boardStage.showColorComplexStrip);
   const setShowStrip = useWorkbenchStore((s) => s.setShowColorComplexStrip);
@@ -135,64 +103,6 @@ export function ColorComplexPanel() {
       }
     >
       <ColorComplexGaugeWidget variant="panel" />
-    </PanelShell>
-  );
-}
-
-export function UciEvalPanel() {
-  const showUciBar = useWorkbenchStore((s) => s.boardStage.showUciBar);
-  const setShowUciBar = useWorkbenchStore((s) => s.setShowUciBar);
-
-  return (
-    <PanelShell
-      ariaLabel="UCI Evaluation Bar"
-      tight
-      header={
-        <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="font-mono text-neutral-400">UCI Eval</span>
-          <button
-            type="button"
-            onClick={() => setShowUciBar(!showUciBar)}
-            title="Toggle duplicate UCI bar strip attached to the Sovereign Board"
-            className="rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] text-neutral-300 hover:border-neutral-700"
-          >
-            Board Strip: {showUciBar ? 'On' : 'Off'}
-          </button>
-        </div>
-      }
-    >
-      <div className="flex h-full min-h-[180px] items-stretch justify-center py-1">
-        <UciEvalBarView widthClassName="w-10" />
-      </div>
-    </PanelShell>
-  );
-}
-
-export function OnePlyEvalPanel() {
-  const showOnePlyBar = useWorkbenchStore((s) => s.boardStage.showOnePlyBar);
-  const setShowOnePlyBar = useWorkbenchStore((s) => s.setShowOnePlyBar);
-
-  return (
-    <PanelShell
-      ariaLabel="1-Ply Evaluation Bar"
-      tight
-      header={
-        <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="font-mono text-sky-300">1-Ply Eval</span>
-          <button
-            type="button"
-            onClick={() => setShowOnePlyBar(!showOnePlyBar)}
-            title="Toggle duplicate 1-Ply bar strip attached to the Sovereign Board"
-            className="rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] text-neutral-300 hover:border-neutral-700"
-          >
-            Board Strip: {showOnePlyBar ? 'On' : 'Off'}
-          </button>
-        </div>
-      }
-    >
-      <div className="flex h-full min-h-[180px] items-stretch justify-center py-1">
-        <OnePlyEvalBarView widthClassName="w-10" />
-      </div>
     </PanelShell>
   );
 }

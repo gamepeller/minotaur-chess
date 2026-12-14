@@ -227,35 +227,55 @@ export const FloorSvgLayer = memo(function FloorSvgLayer({
               `M ${xL + len} ${yB} L ${xL} ${yB} L ${xL} ${yB - len}`,
             ].join(' ');
             return (
-              <path
-                key={sprite.id}
-                d={d}
-                fill="none"
-                stroke={sprite.stroke ?? '#f59e0b'}
-                strokeWidth={sprite.strokeWidth}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={sprite.opacity}
-                className={cls}
-              />
+              <g key={sprite.id} opacity={sprite.opacity} className={cls}>
+                {sprite.backingColor && (
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={sprite.backingColor}
+                    strokeOpacity={sprite.backingOpacity}
+                    strokeWidth={sprite.strokeWidth + 3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={sprite.stroke ?? '#f59e0b'}
+                  strokeWidth={sprite.strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
             );
           }
 
           case 'ring': {
             const r = Math.max(8, 46 - sprite.inset);
             return (
-              <circle
-                key={sprite.id}
-                cx={x0 + 50}
-                cy={y0 + 50}
-                r={r}
-                fill={sprite.fill ?? 'none'}
-                stroke={sprite.stroke ?? '#38bdf8'}
-                strokeWidth={sprite.strokeWidth}
-                strokeDasharray={dashStr}
-                opacity={sprite.opacity}
-                className={cls}
-              />
+              <g key={sprite.id} opacity={sprite.opacity} className={cls}>
+                {sprite.backingColor && (
+                  <circle
+                    cx={x0 + 50}
+                    cy={y0 + 50}
+                    r={r}
+                    fill="none"
+                    stroke={sprite.backingColor}
+                    strokeOpacity={sprite.backingOpacity}
+                    strokeWidth={sprite.strokeWidth + 3}
+                  />
+                )}
+                <circle
+                  cx={x0 + 50}
+                  cy={y0 + 50}
+                  r={r}
+                  fill={sprite.fill ?? 'none'}
+                  stroke={sprite.stroke ?? '#38bdf8'}
+                  strokeWidth={sprite.strokeWidth}
+                  strokeDasharray={dashStr}
+                />
+              </g>
             );
           }
 

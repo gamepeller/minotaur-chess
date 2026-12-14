@@ -23,13 +23,10 @@ import {
 import {
   BoardMirrorPanel,
   ColorComplexPanel,
-  DisagreementEvalPanel,
   EngineSettingsPanel,
   MaiaPanel,
-  OnePlyEvalPanel,
   PositionPanel,
   UciEnginePanel,
-  UciEvalPanel,
 } from '../panels/WorkbenchPanels';
 import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
 import {
@@ -361,15 +358,6 @@ export function WorkbenchShell() {
         break;
       case 'board-mirror':
         content = <BoardMirrorPanel tabId={node.getId()} />;
-        break;
-      case 'eval-disagreement':
-        content = <DisagreementEvalPanel />;
-        break;
-      case 'eval-uci':
-        content = <UciEvalPanel />;
-        break;
-      case 'eval-1ply':
-        content = <OnePlyEvalPanel />;
         break;
       case 'position':
         content = <PositionPanel />;

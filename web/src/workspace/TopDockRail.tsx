@@ -30,7 +30,7 @@ import { useWorkspaceActions } from './WorkspaceActionsContext';
 const CATEGORY_ORDER: Array<{ id: PanelCategory; label: string }> = [
   { id: 'telemetry', label: 'Telemetry & Inspection' },
   { id: 'hud', label: 'HUD & Legend' },
-  { id: 'board', label: 'Board, Position & Bars' },
+  { id: 'board', label: 'Board & Position' },
   { id: 'engines', label: 'Engines' },
 ];
 

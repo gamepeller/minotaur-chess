@@ -1,4 +1,5 @@
 import {
+  type AxisDirection,
   AxisTrack,
   EMPTY_EVAL_SNAPSHOT,
   EvalBar,
@@ -14,8 +15,10 @@ import { buildSquareMask } from '../hud-engine/spotlightMasks';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 
 export const UciEvalBarView = memo(function UciEvalBarView({
+  axis = 'vertical',
   widthClassName,
 }: {
+  axis?: AxisDirection;
   widthClassName?: string;
 }) {
   const orientation = useWorkbenchStore((s) => s.orientation);
@@ -34,6 +37,7 @@ export const UciEvalBarView = memo(function UciEvalBarView({
 
   return (
     <EvalBar
+      axis={axis}
       boardOrientation={orientation}
       snapshot={uciEval}
       status={uciChannel.status}
@@ -46,8 +50,10 @@ export const UciEvalBarView = memo(function UciEvalBarView({
 });
 
 export const OnePlyEvalBarView = memo(function OnePlyEvalBarView({
+  axis = 'vertical',
   widthClassName,
 }: {
+  axis?: AxisDirection;
   widthClassName?: string;
 }) {
   const orientation = useWorkbenchStore((s) => s.orientation);
@@ -80,6 +86,7 @@ export const OnePlyEvalBarView = memo(function OnePlyEvalBarView({
 
   return (
     <EvalBar
+      axis={axis}
       boardOrientation={orientation}
       snapshot={snapshot}
       status={telemetry ? 'ready' : 'loading'}
@@ -101,9 +108,11 @@ export const OnePlyEvalBarView = memo(function OnePlyEvalBarView({
  *   slices with live board-square spotlight hooks at zero `@minotaur-chess/hud` cost.
  */
 export const DisagreementEvalBarView = memo(function DisagreementEvalBarView({
-  widthClassName = 'w-10',
+  axis = 'vertical',
+  widthClassName,
   pvCompensationSlices = null,
 }: {
+  axis?: AxisDirection;
   widthClassName?: string;
   pvCompensationSlices?: readonly PvCompensationSlice[] | null;
 }) {
@@ -153,9 +162,11 @@ export const DisagreementEvalBarView = memo(function DisagreementEvalBarView({
     ],
   );
 
+  const sizeClass = widthClassName ?? (axis === 'horizontal' ? 'h-5 w-36' : 'w-10 self-stretch');
+
   return (
     <AxisTrack
-      axis="vertical"
+      axis={axis}
       reverse={orientation === 'black'}
       spans={model.spans}
       ticks={model.ticks}
@@ -164,7 +175,11 @@ export const DisagreementEvalBarView = memo(function DisagreementEvalBarView({
       guideColor="rgba(148, 163, 184, 0.55)"
       guideThickness={1}
       statusOverlay={model.statusOverlay}
-      className={`${widthClassName} self-stretch`}
+      className={
+        axis === 'vertical' && !sizeClass.includes('h-') && !sizeClass.includes('self-stretch')
+          ? `${sizeClass} self-stretch`
+          : sizeClass
+      }
       backgroundColor="#171717"
       borderColor={
         model.hiddenAdvantageSide === 'w'

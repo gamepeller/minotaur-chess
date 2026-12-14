@@ -43,6 +43,99 @@ function unitVec(a: Pt, b: Pt): { ux: number; uy: number; dist: number } {
   return { ux: dx / dist, uy: dy / dist, dist };
 }
 
+function arrowPolygonPoints(tip: Pt, ux: number, uy: number, width: number): string {
+  const px = -uy;
+  const py = ux;
+  const headLen = Math.max(18, width * 2.5);
+  const halfW = Math.max(11, width * 1.45);
+  const bx = tip.x - ux * headLen;
+  const by = tip.y - uy * headLen;
+  const p1x = bx + px * halfW;
+  const p1y = by + py * halfW;
+  const p2x = bx - px * halfW;
+  const p2y = by - py * halfW;
+  return `${tip.x},${tip.y} ${p1x},${p1y} ${p2x},${p2y}`;
+}
+
+function diamondPolygonPoints(tip: Pt, ux: number, uy: number, width: number): string {
+  const px = -uy;
+  const py = ux;
+  const r = Math.max(9, width * 1.25);
+  return [
+    `${tip.x + ux * r},${tip.y + uy * r}`,
+    `${tip.x + px * r * 0.72},${tip.y + py * r * 0.72}`,
+    `${tip.x - ux * r},${tip.y - uy * r}`,
+    `${tip.x - px * r * 0.72},${tip.y - py * r * 0.72}`,
+  ].join(' ');
+}
+
+function renderEndCapHalo(
+  tip: Pt,
+  ux: number,
+  uy: number,
+  kind: EdgeCapKind,
+  haloColor: string,
+  width: number,
+  haloExtra: number,
+) {
+  if (kind === 'none') return null;
+  const px = -uy;
+  const py = ux;
+
+  if (kind === 'arrow') {
+    return (
+      <polygon
+        data-vector-cap-halo="arrow"
+        points={arrowPolygonPoints(tip, ux, uy, width)}
+        fill={haloColor}
+        stroke={haloColor}
+        strokeWidth={haloExtra}
+        strokeLinejoin="round"
+      />
+    );
+  }
+
+  if (kind === 'dot') {
+    return (
+      <circle
+        data-vector-cap-halo="dot"
+        cx={tip.x}
+        cy={tip.y}
+        r={Math.max(7, width * 0.9) + haloExtra * 0.5}
+        fill={haloColor}
+      />
+    );
+  }
+
+  if (kind === 'diamond') {
+    return (
+      <polygon
+        data-vector-cap-halo="diamond"
+        points={diamondPolygonPoints(tip, ux, uy, width)}
+        fill={haloColor}
+        stroke={haloColor}
+        strokeWidth={haloExtra}
+        strokeLinejoin="round"
+      />
+    );
+  }
+
+  // 'bar' (perpendicular blocker T-cap)
+  const half = Math.max(12, width * 1.5);
+  return (
+    <line
+      data-vector-cap-halo="bar"
+      x1={tip.x + px * half}
+      y1={tip.y + py * half}
+      x2={tip.x - px * half}
+      y2={tip.y - py * half}
+      stroke={haloColor}
+      strokeWidth={Math.max(4, width * 0.55) + haloExtra}
+      strokeLinecap="round"
+    />
+  );
+}
+
 function renderEndCap(
   tip: Pt,
   ux: number,
@@ -50,27 +143,15 @@ function renderEndCap(
   kind: EdgeCapKind,
   color: string,
   width: number,
-  opacity: number,
+  opacity = 1,
 ) {
   if (kind === 'none') return null;
   const px = -uy;
   const py = ux;
 
   if (kind === 'arrow') {
-    const headLen = Math.max(18, width * 2.5);
-    const halfW = Math.max(11, width * 1.45);
-    const bx = tip.x - ux * headLen;
-    const by = tip.y - uy * headLen;
-    const p1x = bx + px * halfW;
-    const p1y = by + py * halfW;
-    const p2x = bx - px * halfW;
-    const p2y = by - py * halfW;
     return (
-      <polygon
-        points={`${tip.x},${tip.y} ${p1x},${p1y} ${p2x},${p2y}`}
-        fill={color}
-        fillOpacity={opacity}
-      />
+      <polygon points={arrowPolygonPoints(tip, ux, uy, width)} fill={color} fillOpacity={opacity} />
     );
   }
 
@@ -87,14 +168,13 @@ function renderEndCap(
   }
 
   if (kind === 'diamond') {
-    const r = Math.max(9, width * 1.25);
-    const pts = [
-      `${tip.x + ux * r},${tip.y + uy * r}`,
-      `${tip.x + px * r * 0.72},${tip.y + py * r * 0.72}`,
-      `${tip.x - ux * r},${tip.y - uy * r}`,
-      `${tip.x - px * r * 0.72},${tip.y - py * r * 0.72}`,
-    ].join(' ');
-    return <polygon points={pts} fill={color} fillOpacity={opacity} />;
+    return (
+      <polygon
+        points={diamondPolygonPoints(tip, ux, uy, width)}
+        fill={color}
+        fillOpacity={opacity}
+      />
+    );
   }
 
   // 'bar' (perpendicular blocker T-cap)
@@ -237,7 +317,7 @@ function renderUserBoardArrow(
 /**
  * Z5_VECTOR renderer: single board-wide SVG (`0 0 800 800`) presenting straight, curved
  * (including compositor-auto-separated opposing arcs), elbow, and multi-leg `via[]` rays
- * with per-leg `segmentRules`, end caps, mid-stamps, marching-ants animations, and user arrows.
+ * with unified shaft + terminator halos, per-leg `segmentRules`, mid-stamps, animations, and user arrows.
  */
 export const VectorSvgLayer = memo(function VectorSvgLayer({
   orientation,
@@ -271,6 +351,8 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
         const cls = animClass(edge.animation);
         const trimStart = edge.tail === 'none' ? 16 : 12;
         const trimEnd = edge.head === 'arrow' ? 16 : 14;
+        const haloExtra = Math.max(4.5, edge.haloWidth - edge.width);
+        const haloOpacity = edge.opacity * 0.55;
 
         // Multi-leg polyline path when `via[]` waypoints are present
         if (edge.via && edge.via.length > 0) {
@@ -294,58 +376,80 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
           const headWidth = lastRule?.width ?? edge.width;
           const headOpacity = lastRule?.opacity ?? edge.opacity;
 
+          const legs = Array.from({ length: legCount }, (_, legIdx) => {
+            const pA = waypoints[legIdx];
+            const pB = waypoints[legIdx + 1];
+            const vec = unitVec(pA, pB);
+            if (vec.dist < 1) return null;
+            const rule = edge.segmentRules?.find((r) => r.leg === legIdx);
+            const stroke = rule?.stroke ?? edge.stroke;
+            const width = rule?.width ?? edge.width;
+            const opacity = rule?.opacity ?? edge.opacity;
+            const dash = rule?.dasharray ?? edge.dasharray;
+            const sTrim = legIdx === 0 ? trimStart : 0;
+            const eTrim =
+              legIdx === legCount - 1
+                ? edge.head === 'arrow'
+                  ? trimEnd + Math.max(12, width * 1.65)
+                  : trimEnd
+                : 0;
+            return {
+              legIdx,
+              stroke,
+              width,
+              opacity,
+              dash,
+              x1: pA.x + vec.ux * sTrim,
+              y1: pA.y + vec.uy * sTrim,
+              x2: pB.x - vec.ux * eTrim,
+              y2: pB.y - vec.uy * eTrim,
+            };
+          }).filter((leg): leg is NonNullable<typeof leg> => leg !== null);
+
           return (
             <g key={edge.id} className={cls}>
-              {Array.from({ length: legCount }, (_, legIdx) => {
-                const pA = waypoints[legIdx];
-                const pB = waypoints[legIdx + 1];
-                const vec = unitVec(pA, pB);
-                if (vec.dist < 1) return null;
-                const rule = edge.segmentRules?.find((r) => r.leg === legIdx);
-                const stroke = rule?.stroke ?? edge.stroke;
-                const width = rule?.width ?? edge.width;
-                const opacity = rule?.opacity ?? edge.opacity;
-                const dash = rule?.dasharray ?? edge.dasharray;
-                const sTrim = legIdx === 0 ? trimStart : 0;
-                const eTrim =
-                  legIdx === legCount - 1
-                    ? edge.head === 'arrow'
-                      ? trimEnd + Math.max(14, width * 1.8)
-                      : trimEnd
-                    : 0;
-                const x1 = pA.x + vec.ux * sTrim;
-                const y1 = pA.y + vec.uy * sTrim;
-                const x2 = pB.x - vec.ux * eTrim;
-                const y2 = pB.y - vec.uy * eTrim;
-
-                return (
-                  <g key={`${edge.id}:leg:${legIdx}`}>
-                    {edge.halo && (
-                      <line
-                        x1={x1}
-                        y1={y1}
-                        x2={x2}
-                        y2={y2}
-                        stroke={edge.halo}
-                        strokeWidth={width + 5}
-                        strokeOpacity={opacity * 0.45}
-                        strokeLinecap={edge.linecap}
-                      />
-                    )}
+              {/* Unified halo pass (legs + terminator) composited once for zero seam */}
+              {edge.halo && (
+                <g opacity={Math.max(haloOpacity, headOpacity * 0.55)}>
+                  {legs.map((leg) => (
                     <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={stroke}
-                      strokeWidth={width}
-                      strokeOpacity={opacity}
-                      strokeDasharray={dash ? dash.join(' ') : undefined}
+                      key={`${edge.id}:halo:${leg.legIdx}`}
+                      x1={leg.x1}
+                      y1={leg.y1}
+                      x2={leg.x2}
+                      y2={leg.y2}
+                      stroke={edge.halo ?? undefined}
+                      strokeWidth={leg.width + haloExtra}
                       strokeLinecap={edge.linecap}
                     />
-                  </g>
-                );
-              })}
+                  ))}
+                  {renderEndCapHalo(
+                    tipPt,
+                    lastVec.ux,
+                    lastVec.uy,
+                    edge.head,
+                    edge.halo,
+                    headWidth,
+                    haloExtra,
+                  )}
+                </g>
+              )}
+
+              {/* Foreground legs */}
+              {legs.map((leg) => (
+                <line
+                  key={`${edge.id}:leg:${leg.legIdx}`}
+                  x1={leg.x1}
+                  y1={leg.y1}
+                  x2={leg.x2}
+                  y2={leg.y2}
+                  stroke={leg.stroke}
+                  strokeWidth={leg.width}
+                  strokeOpacity={leg.opacity}
+                  strokeDasharray={leg.dash ? leg.dash.join(' ') : undefined}
+                  strokeLinecap={edge.linecap}
+                />
+              ))}
 
               {/* Waypoint pivot ring on intermediate `via` squares */}
               {waypoints.slice(1, -1).map((vp, i) => (
@@ -379,7 +483,7 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
         if (vec.dist < 1) return null;
 
         const dashStr = edge.dasharray ? edge.dasharray.join(' ') : undefined;
-        const headPullback = edge.head === 'arrow' ? Math.max(14, edge.width * 1.8) : 0;
+        const headPullback = edge.head === 'arrow' ? Math.max(12, edge.width * 1.65) : 0;
 
         if (edge.resolvedRouting === 'arc' && Math.abs(edge.resolvedCurve) > 0.5) {
           const mx = (startPt.x + endPt.x) / 2;
@@ -405,7 +509,6 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
             y: tipPt.y - endTan.uy * headPullback,
           };
           const d = `M ${pStart.x} ${pStart.y} Q ${cx} ${cy} ${pEnd.x} ${pEnd.y}`;
-          // Midpoint of quadratic Bezier at t = 0.5
           const midPt: Pt = {
             x: 0.25 * pStart.x + 0.5 * cx + 0.25 * pEnd.x,
             y: 0.25 * pStart.y + 0.5 * cy + 0.25 * pEnd.y,
@@ -414,33 +517,53 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
           return (
             <g key={edge.id} className={cls}>
               {edge.halo && (
+                <g opacity={haloOpacity}>
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={edge.halo}
+                    strokeWidth={edge.width + haloExtra}
+                    strokeLinecap={edge.linecap}
+                  />
+                  {edge.tail === 'dot' && (
+                    <circle
+                      data-vector-cap-halo="tail-dot"
+                      cx={pStart.x}
+                      cy={pStart.y}
+                      r={Math.max(5, edge.width * 0.7) + haloExtra * 0.5}
+                      fill={edge.halo}
+                    />
+                  )}
+                  {renderEndCapHalo(
+                    tipPt,
+                    endTan.ux,
+                    endTan.uy,
+                    edge.head,
+                    edge.halo,
+                    edge.width,
+                    haloExtra,
+                  )}
+                </g>
+              )}
+              <g opacity={edge.opacity}>
                 <path
                   d={d}
                   fill="none"
-                  stroke={edge.halo}
-                  strokeWidth={edge.haloWidth}
-                  strokeOpacity={edge.opacity * 0.45}
+                  stroke={edge.stroke}
+                  strokeWidth={edge.width}
+                  strokeDasharray={dashStr}
                   strokeLinecap={edge.linecap}
                 />
-              )}
-              <path
-                d={d}
-                fill="none"
-                stroke={edge.stroke}
-                strokeWidth={edge.width}
-                strokeOpacity={edge.opacity}
-                strokeDasharray={dashStr}
-                strokeLinecap={edge.linecap}
-              />
-              {renderEndCap(
-                tipPt,
-                endTan.ux,
-                endTan.uy,
-                edge.head,
-                edge.stroke,
-                edge.width,
-                edge.opacity,
-              )}
+                {edge.tail === 'dot' && (
+                  <circle
+                    cx={pStart.x}
+                    cy={pStart.y}
+                    r={Math.max(5, edge.width * 0.7)}
+                    fill={edge.stroke}
+                  />
+                )}
+                {renderEndCap(tipPt, endTan.ux, endTan.uy, edge.head, edge.stroke, edge.width, 1)}
+              </g>
               {edge.midStamp && renderMidStamp(midPt, edge.midStamp, edge.opacity)}
             </g>
           );
@@ -459,17 +582,39 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
           const d = `M ${pStart.x} ${pStart.y} L ${bend.x} ${bend.y} L ${pEnd.x} ${pEnd.y}`;
           return (
             <g key={edge.id} className={cls}>
-              <path
-                d={d}
-                fill="none"
-                stroke={edge.stroke}
-                strokeWidth={edge.width}
-                strokeOpacity={edge.opacity}
-                strokeDasharray={dashStr}
-                strokeLinecap={edge.linecap}
-                strokeLinejoin="round"
-              />
-              {renderEndCap(tipPt, v2.ux, v2.uy, edge.head, edge.stroke, edge.width, edge.opacity)}
+              {edge.halo && (
+                <g opacity={haloOpacity}>
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={edge.halo}
+                    strokeWidth={edge.width + haloExtra}
+                    strokeLinecap={edge.linecap}
+                    strokeLinejoin="round"
+                  />
+                  {renderEndCapHalo(
+                    tipPt,
+                    v2.ux,
+                    v2.uy,
+                    edge.head,
+                    edge.halo,
+                    edge.width,
+                    haloExtra,
+                  )}
+                </g>
+              )}
+              <g opacity={edge.opacity}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={edge.stroke}
+                  strokeWidth={edge.width}
+                  strokeDasharray={dashStr}
+                  strokeLinecap={edge.linecap}
+                  strokeLinejoin="round"
+                />
+                {renderEndCap(tipPt, v2.ux, v2.uy, edge.head, edge.stroke, edge.width, 1)}
+              </g>
             </g>
           );
         }
@@ -486,38 +631,57 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
         return (
           <g key={edge.id} className={cls}>
             {edge.halo && (
+              <g opacity={haloOpacity}>
+                <line
+                  x1={pStart.x}
+                  y1={pStart.y}
+                  x2={pEnd.x}
+                  y2={pEnd.y}
+                  stroke={edge.halo}
+                  strokeWidth={edge.width + haloExtra}
+                  strokeLinecap={edge.linecap}
+                />
+                {edge.tail === 'dot' && (
+                  <circle
+                    data-vector-cap-halo="tail-dot"
+                    cx={pStart.x}
+                    cy={pStart.y}
+                    r={Math.max(5, edge.width * 0.7) + haloExtra * 0.5}
+                    fill={edge.halo}
+                  />
+                )}
+                {renderEndCapHalo(
+                  tipPt,
+                  vec.ux,
+                  vec.uy,
+                  edge.head,
+                  edge.halo,
+                  edge.width,
+                  haloExtra,
+                )}
+              </g>
+            )}
+            <g opacity={edge.opacity}>
               <line
                 x1={pStart.x}
                 y1={pStart.y}
                 x2={pEnd.x}
                 y2={pEnd.y}
-                stroke={edge.halo}
-                strokeWidth={edge.haloWidth}
-                strokeOpacity={edge.opacity * 0.45}
+                stroke={edge.stroke}
+                strokeWidth={edge.width}
+                strokeDasharray={dashStr}
                 strokeLinecap={edge.linecap}
               />
-            )}
-            <line
-              x1={pStart.x}
-              y1={pStart.y}
-              x2={pEnd.x}
-              y2={pEnd.y}
-              stroke={edge.stroke}
-              strokeWidth={edge.width}
-              strokeOpacity={edge.opacity}
-              strokeDasharray={dashStr}
-              strokeLinecap={edge.linecap}
-            />
-            {edge.tail === 'dot' && (
-              <circle
-                cx={pStart.x}
-                cy={pStart.y}
-                r={Math.max(5, edge.width * 0.7)}
-                fill={edge.stroke}
-                fillOpacity={edge.opacity}
-              />
-            )}
-            {renderEndCap(tipPt, vec.ux, vec.uy, edge.head, edge.stroke, edge.width, edge.opacity)}
+              {edge.tail === 'dot' && (
+                <circle
+                  cx={pStart.x}
+                  cy={pStart.y}
+                  r={Math.max(5, edge.width * 0.7)}
+                  fill={edge.stroke}
+                />
+              )}
+              {renderEndCap(tipPt, vec.ux, vec.uy, edge.head, edge.stroke, edge.width, 1)}
+            </g>
             {edge.midStamp && renderMidStamp(midPt, edge.midStamp, edge.opacity)}
           </g>
         );

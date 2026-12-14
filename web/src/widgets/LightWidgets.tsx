@@ -1,16 +1,19 @@
 import { Popover } from '@base-ui/react/popover';
 import {
   Activity,
+  BarChart2,
   Brain,
   Cpu,
   Crosshair,
   Eye,
   EyeOff,
   FlipVertical2,
+  Gauge,
   Grid2x2,
   Minus,
   Plus,
   RotateCcw,
+  Scale,
   Settings,
   SlidersHorizontal,
   Undo2,
@@ -19,6 +22,11 @@ import {
 import { BoardColorPopover } from '../components/WorkbenchPrimitives';
 import { useEngineCommands } from '../engines/EngineControllers';
 import { HUD_PRESETS, type HudPresetId } from '../hud-engine/presets';
+import {
+  DisagreementEvalBarView,
+  OnePlyEvalBarView,
+  UciEvalBarView,
+} from '../panels/EvalBarWidgets';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 import {
   type BoardEvalBarMode,
@@ -55,6 +63,12 @@ export function WidgetGlyph({
       return <Activity className={className} />;
     case 'color-complex':
       return <Grid2x2 className={className} />;
+    case 'eval-disagreement':
+      return <Scale className={className} />;
+    case 'eval-uci':
+      return <BarChart2 className={className} />;
+    case 'eval-1ply':
+      return <Gauge className={className} />;
   }
 }
 
@@ -531,5 +545,26 @@ export function renderLightWidget(
       return <MacroRtsBarWidget variant={variant} orientation={orientation} />;
     case 'color-complex':
       return <ColorComplexGaugeWidget variant={variant} orientation={orientation} />;
+    case 'eval-disagreement':
+      return (
+        <DisagreementEvalBarView
+          axis={orientation}
+          widthClassName={orientation === 'vertical' ? 'h-56 w-10' : 'h-5 w-36'}
+        />
+      );
+    case 'eval-uci':
+      return (
+        <UciEvalBarView
+          axis={orientation}
+          widthClassName={orientation === 'vertical' ? 'h-56 w-8' : 'h-5 w-28'}
+        />
+      );
+    case 'eval-1ply':
+      return (
+        <OnePlyEvalBarView
+          axis={orientation}
+          widthClassName={orientation === 'vertical' ? 'h-56 w-9' : 'h-5 w-28'}
+        />
+      );
   }
 }

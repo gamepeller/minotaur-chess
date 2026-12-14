@@ -201,8 +201,6 @@ export function buildStaticPositionBuffers(
   }
 
   const bishopBySq = new Map(colorComplex.bishops.map((b) => [b.sq, b]));
-  const bishopClashes: EdgeRecord[] = [];
-  const bishopTargets: EdgeRecord[] = [];
 
   for (const bp of colorComplex.bishops) {
     if (bp.quality === 'dominant' || bp.quality === 'good') {
@@ -210,22 +208,6 @@ export function buildStaticPositionBuffers(
     } else if (bp.quality === 'bad' || bp.quality === 'restricted') {
       setSquare(bishopBad, bp.sq, bp.quality === 'bad' ? 2 : 1);
       setSquare(bishopFixedPawns, bp.sq, bp.ownFixedPawnsOnColor.length);
-    }
-    for (const pawnSq of bp.ownFixedPawnsOnColor) {
-      bishopClashes.push({
-        id: `b-clash:${bp.sq}:${pawnSq}`,
-        from: bp.sq,
-        to: pawnSq,
-        tags: [bp.complex, bp.side],
-      });
-    }
-    for (const targetSq of bp.enemyPawnsOnColor) {
-      bishopTargets.push({
-        id: `b-target:${bp.sq}:${targetSq}`,
-        from: bp.sq,
-        to: targetSq,
-        tags: [bp.complex, bp.side],
-      });
     }
   }
 
@@ -408,8 +390,6 @@ export function buildStaticPositionBuffers(
       soleDefenders,
       maskedBatteries,
       skewers,
-      bishopClashes,
-      bishopTargets,
     },
     entities: {
       'board.pieces': entities,
@@ -476,6 +456,28 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
     !dragActive && hoverPiece?.type === 'N' && hoveredSquare
       ? computeKnightHopGrid(hoveredSquare)
       : EMPTY_64;
+
+  const hoveredBishop =
+    !dragActive && hoverPiece?.type === 'B' && hoveredSquare && boardModel
+      ? (boardModel.colorComplex.bishops.find((b) => b.sq === hoveredSquare) ?? null)
+      : null;
+
+  let hoverBishopClashCells = EMPTY_64;
+  let hoverBishopTargetCells = EMPTY_64;
+  if (hoveredBishop) {
+    if (hoveredBishop.ownFixedPawnsOnColor.length > 0) {
+      hoverBishopClashCells = new Float32Array(64);
+      for (const sq of hoveredBishop.ownFixedPawnsOnColor) {
+        setSquare(hoverBishopClashCells, sq, 1);
+      }
+    }
+    if (hoveredBishop.enemyPawnsOnColor.length > 0) {
+      hoverBishopTargetCells = new Float32Array(64);
+      for (const sq of hoveredBishop.enemyPawnsOnColor) {
+        setSquare(hoverBishopTargetCells, sq, 1);
+      }
+    }
+  }
 
   const hoveredPasser =
     !dragActive && hoveredSquare && boardModel
@@ -593,6 +595,8 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
     cells: {
       ...(staticBuffers?.cells ?? {}),
       'hover.knightHops': hoverKnightHops,
+      'hover.bishopClashCells': hoverBishopClashCells,
+      'hover.bishopTargetCells': hoverBishopTargetCells,
       'drag.newlyHanging': dragNewlyHanging,
       'drag.destSee': dragDestSee,
       'drag.destMask': dragDestMask,

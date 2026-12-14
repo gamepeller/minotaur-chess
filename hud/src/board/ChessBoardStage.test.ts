@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { CompositedFloorSprite } from '../pipeline/ir';
+import type { CompositedEdgePath, CompositedFloorSprite } from '../pipeline/ir';
 import { FloorSvgLayer } from '../pipeline/renderers/FloorSvgLayer';
 import { VectorSvgLayer } from '../pipeline/renderers/VectorSvgLayer';
 import { DEFAULT_BOARD_COLORS } from './boardColors';
@@ -178,5 +178,70 @@ describe('hud native board geometry, FEN field-0 parser & permissive piece sets'
     expect(toggleOffHtml).toContain('data-user-arrow="e2-e4"');
     expect(toggleOffHtml).toContain('opacity="0.35"');
     expect(toggleOffHtml).not.toContain('data-user-arrow-preview');
+  });
+
+  it('outlines vector terminators (arrow, dot, diamond, bar, and tail dot) with matching halo silhouettes across all routing modes', () => {
+    const baseEdge: Omit<
+      CompositedEdgePath,
+      'id' | 'head' | 'tail' | 'resolvedRouting' | 'resolvedCurve' | 'via'
+    > = {
+      passId: 'test.vec',
+      from: 'd4',
+      to: 'f6',
+      routing: 'straight',
+      arcCurve: 0,
+      stroke: '#34d399',
+      width: 8,
+      opacity: 0.88,
+      linecap: 'round',
+      halo: '#0a0a0c',
+      haloWidth: 13,
+      animation: 'none',
+    };
+
+    const edges: CompositedEdgePath[] = [
+      {
+        ...baseEdge,
+        id: 'e-arrow',
+        head: 'arrow',
+        tail: 'dot',
+        resolvedRouting: 'straight',
+        resolvedCurve: 0,
+      },
+      {
+        ...baseEdge,
+        id: 'e-dot',
+        head: 'dot',
+        tail: 'none',
+        resolvedRouting: 'arc',
+        resolvedCurve: 26,
+      },
+      {
+        ...baseEdge,
+        id: 'e-diamond',
+        head: 'diamond',
+        tail: 'none',
+        resolvedRouting: 'elbow',
+        resolvedCurve: 0,
+      },
+      {
+        ...baseEdge,
+        id: 'e-bar-via',
+        via: ['e5'],
+        head: 'bar',
+        tail: 'none',
+        resolvedRouting: 'straight',
+        resolvedCurve: 0,
+      },
+    ];
+
+    const svg = renderToStaticMarkup(
+      createElement(VectorSvgLayer, { orientation: 'white', edges }),
+    );
+    expect(svg).toContain('data-vector-cap-halo="arrow"');
+    expect(svg).toContain('data-vector-cap-halo="tail-dot"');
+    expect(svg).toContain('data-vector-cap-halo="dot"');
+    expect(svg).toContain('data-vector-cap-halo="diamond"');
+    expect(svg).toContain('data-vector-cap-halo="bar"');
   });
 });

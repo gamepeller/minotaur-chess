@@ -7,9 +7,6 @@ export type PanelId =
   | 'hud-controls'
   | 'visual-key'
   | 'board-mirror'
-  | 'eval-disagreement'
-  | 'eval-uci'
-  | 'eval-1ply'
   | 'position'
   | 'uci-engine'
   | 'maia'
@@ -21,7 +18,10 @@ export type WidgetId =
   | 'hud-quick'
   | 'engine-status'
   | 'macro-rts'
-  | 'color-complex';
+  | 'color-complex'
+  | 'eval-disagreement'
+  | 'eval-uci'
+  | 'eval-1ply';
 
 export type PanelCategory = 'telemetry' | 'hud' | 'board' | 'engines';
 
@@ -116,33 +116,6 @@ export const PANEL_REGISTRY: Readonly<Record<PanelId, PanelSpec>> = {
     multiInstance: true,
     defaultDockZone: 'left',
   },
-  'eval-disagreement': {
-    id: 'eval-disagreement',
-    category: 'board',
-    title: 'Disagreement Eval Bar',
-    shortTitle: 'Δ Eval',
-    description: 'Combined deep UCI vs. 1-ply horizon-disagreement evaluation bar',
-    multiInstance: false,
-    defaultDockZone: 'left',
-  },
-  'eval-uci': {
-    id: 'eval-uci',
-    category: 'board',
-    title: 'UCI Eval Bar',
-    shortTitle: 'UCI Bar',
-    description: 'Standalone dockable deep UCI evaluation bar',
-    multiInstance: false,
-    defaultDockZone: 'left',
-  },
-  'eval-1ply': {
-    id: 'eval-1ply',
-    category: 'board',
-    title: '1-Ply Eval Bar',
-    shortTitle: '1-Ply Bar',
-    description: 'Standalone dockable 1-ply static + SEE evaluation bar with drag preview marker',
-    multiInstance: false,
-    defaultDockZone: 'right',
-  },
   position: {
     id: 'position',
     category: 'board',
@@ -218,6 +191,24 @@ export const WIDGET_REGISTRY: Readonly<Record<WidgetId, WidgetSpec>> = {
     title: 'Color Complex Gauge',
     shortTitle: 'Complex',
     description: 'Detachable Light/Dark complex balance & bishop quality strip with hover-to-solo',
+  },
+  'eval-disagreement': {
+    id: 'eval-disagreement',
+    title: 'Disagreement Eval Bar',
+    shortTitle: 'Δ Eval',
+    description: 'Compact combined UCI vs. 1-ply horizon-disagreement eval bar overlay widget',
+  },
+  'eval-uci': {
+    id: 'eval-uci',
+    title: 'UCI Eval Bar',
+    shortTitle: 'UCI Bar',
+    description: 'Compact deep UCI evaluation bar overlay widget',
+  },
+  'eval-1ply': {
+    id: 'eval-1ply',
+    title: '1-Ply Eval Bar',
+    shortTitle: '1P Bar',
+    description: 'Compact 1-ply static + SEE evaluation bar overlay widget',
   },
 };
 

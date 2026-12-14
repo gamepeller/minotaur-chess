@@ -173,12 +173,21 @@ describe('web/src/hud-engine (real CC0 Lichess corpus end-to-end shader pipeline
     expect(initial.frame.entityMods.size).toBeGreaterThan(0);
     expect(initial.frame.tokens.some((t) => t.passId === 'bishop.badMarker')).toBe(true);
 
-    // Hovering the bad bishop projects amber clash rays to its own blocking pawns!
+    // Hovering the bad bishop highlights its own blocking pawns with floor corner brackets (not arrows!)
     const hovered = runPipelineForFen(entry.fen, {
       presetId: 'color-complex',
       hoveredSquare: badBishop!.sq,
     });
-    expect(hovered.frame.edges.some((e) => e.passId === 'bishop.hoverClashes')).toBe(true);
+    expect(
+      hovered.frame.floorSprites.some(
+        (s) => s.passId === 'bishop.hoverClashes' && s.shape === 'corners',
+      ),
+    ).toBe(true);
+    expect(
+      hovered.frame.edges.some(
+        (e) => e.passId === 'bishop.hoverClashes' || e.passId === 'bishop.hoverTargets',
+      ),
+    ).toBe(false);
   });
 
   it('renders Endgame Rule of the Square hover rect, promotion clock pills, and Opposition ring on real endgame positions', () => {
