@@ -1,7 +1,6 @@
 import {
   type ActiveKingDangerZones,
   type ChessFact,
-  computeFactSalience,
   type DomainProjection,
   extractFacts,
   type FactIndex,
@@ -10,9 +9,11 @@ import {
   type HorizonProjection,
   indexFacts,
   type PassedPawnRunways,
+  PIECE_BOOST_TEV_DELTA_CP,
   projectByDomain,
   projectByHorizon,
-  projectByRole,
+  summarizePieceSignals,
+  summarizeSquareTerrain,
 } from '@minotaur-chess/ariadne';
 import {
   type BoardOrientation,
@@ -69,7 +70,7 @@ export type InnerGlowKind = 'none' | 'outpost-friendly' | 'outpost-enemy' | 'hol
 export type RadialMarkKind = 'none' | 'boost' | 'strike';
 
 /** Minimum positive TEV delta (cp above base material) to trigger the `boost` radial mark. */
-export const RADIAL_BOOST_TEV_THRESHOLD_CP = 35;
+export const RADIAL_BOOST_TEV_THRESHOLD_CP = PIECE_BOOST_TEV_DELTA_CP;
 
 /**
  * Transient solo-preview filter emitted while hovering a layer toggle or visual key item.
@@ -234,26 +235,27 @@ export function deriveSquareControl(
 }
 
 /**
- * Derives the soft inner glow channel strictly from Ariadne static square terrain facts.
+ * Derives the soft inner glow channel strictly from Ariadne's canonical square terrain summary.
  */
-export function deriveInnerGlowFromFacts(
-  squareFacts: readonly ChessFact[],
+export function deriveInnerGlowFromTerrain(
+  sqData: SquareTelemetry,
   orientation: BoardOrientation = 'white',
 ): InnerGlowKind {
-  const outposts = squareFacts.filter((f) => f.id === 'supported_outpost' && f.side !== null);
-  if (outposts.length === 1 && outposts[0].side !== null) {
-    return sideToPolarity(outposts[0].side, orientation) === 'friendly'
-      ? 'outpost-friendly'
-      : 'outpost-enemy';
+  const { primaryTerrain } = summarizeSquareTerrain(sqData);
+  if (primaryTerrain === 'outpost-w') {
+    return sideToPolarity('w', orientation) === 'friendly' ? 'outpost-friendly' : 'outpost-enemy';
   }
-  if (squareFacts.some((f) => f.id === 'weak_hole')) {
+  if (primaryTerrain === 'outpost-b') {
+    return sideToPolarity('b', orientation) === 'friendly' ? 'outpost-friendly' : 'outpost-enemy';
+  }
+  if (primaryTerrain === 'hole-w' || primaryTerrain === 'hole-b') {
     return 'hole';
   }
   return 'none';
 }
 
 /**
- * Derives the sharp 4-way radial mark channel purely from piece tactical/value signals,
+ * Derives the sharp 4-way radial mark channel purely from Ariadne's canonical piece signal summary,
  * completely independent of square structural inner glows.
  */
 export function deriveRadialMark(
@@ -261,19 +263,9 @@ export function deriveRadialMark(
   pieceFacts: readonly ChessFact[],
 ): RadialMarkKind {
   if (!piece) return 'none';
-
-  const hasStrike = pieceFacts.some((f) => f.id === 'losing_see' || f.id === 'xray_threat');
-  if (hasStrike) {
-    return 'strike';
-  }
-
-  if (piece.type !== 'K') {
-    const tevDelta = piece.value.true_effective_value_cp - piece.value.base_material_cp;
-    if (tevDelta >= RADIAL_BOOST_TEV_THRESHOLD_CP) {
-      return 'boost';
-    }
-  }
-
+  const summary = summarizePieceSignals(piece, pieceFacts);
+  if (summary.hasTacticalStrike) return 'strike';
+  if (summary.isBoosted) return 'boost';
   return 'none';
 }
 
@@ -359,57 +351,25 @@ export function buildMinotaurBoardModel(
 
     const piece = pieceBySq.get(sqData.sq);
     const pieceFacts = piece ? (factIndex.byPiece[sqData.sq] ?? []) : [];
-    const squareFacts = factIndex.bySquare[sqData.sq] ?? [];
+    const sig = piece ? summarizePieceSignals(piece, pieceFacts) : null;
 
-    let constraintCount = 0;
-    let threatCount = 0;
-    let assetCount = 0;
-    let isHanging = false;
-    let isLoose = false;
-    let isPinnedAbs = false;
-    let isPinnedRel = false;
-    let isOverloaded = false;
-    let hasLosingSee = false;
+    const constraintCount = sig?.constraintCount ?? 0;
+    const threatCount = sig?.threatCount ?? 0;
+    const assetCount = sig?.assetCount ?? 0;
+    const isHanging = sig?.isHanging ?? false;
+    const isLoose = sig?.isLoose ?? false;
+    const isPinnedAbs = sig?.isPinnedAbs ?? false;
+    const isPinnedRel = sig?.isPinnedRel ?? false;
+    const isOverloaded = sig?.isOverloaded ?? false;
+    const isExposed = sig?.isExposed ?? false;
     let kingShelterPips: number | null = null;
     let kingDangerCp = 0;
-    let kingMateIn1 = false;
+    const kingMateIn1 = piece?.type === 'K' ? (sig?.hasMateIn1Threat ?? false) : false;
 
-    if (piece) {
-      const roles = projectByRole(pieceFacts);
-
-      // Transparent Ariadne role + salience counts (zero synthetic cp weights)
-      constraintCount = Math.min(
-        3,
-        roles.byRole.constraint.filter(
-          (f) => f.polarity === 'liability' && computeFactSalience(f) !== 'low',
-        ).length,
-      );
-      threatCount = Math.min(
-        3,
-        roles.incomingThreats.filter(
-          (f) => f.id !== 'king_danger' && computeFactSalience(f) !== 'low',
-        ).length,
-      );
-      assetCount = Math.min(
-        3,
-        roles.byRole.positional.filter(
-          (f) => f.polarity === 'asset' && f.id !== 'pst' && computeFactSalience(f) !== 'low',
-        ).length,
-      );
-
-      isHanging = pieceFacts.some((f) => f.id === 'hanging');
-      hasLosingSee = pieceFacts.some((f) => f.id === 'losing_see');
-      isLoose = pieceFacts.some((f) => f.id === 'loose_piece');
-      isPinnedAbs = pieceFacts.some((f) => f.id === 'pin_abs');
-      isPinnedRel = pieceFacts.some((f) => f.id === 'pin_rel');
-      isOverloaded = pieceFacts.some((f) => f.id === 'overloaded');
-
-      if (piece.type === 'K') {
-        const kingData = telemetry.sides[piece.color].king;
-        kingShelterPips = kingData.shelter_pips;
-        kingDangerCp = kingData.danger_cp;
-        kingMateIn1 = pieceFacts.some((f) => f.id === 'mate_in_1');
-      }
+    if (piece?.type === 'K') {
+      const kingData = telemetry.sides[piece.color].king;
+      kingShelterPips = kingData.shelter_pips;
+      kingDangerCp = kingData.danger_cp;
     }
 
     let solidOutline: SolidOutlineKind = 'none';
@@ -426,12 +386,18 @@ export function buildMinotaurBoardModel(
       dashedOutline = 'overloaded';
     } else if (isPinnedRel) {
       dashedOutline = 'pin-rel';
-    } else if (!isHanging && hasLosingSee) {
+    } else if (isExposed) {
       dashedOutline = 'exposed';
     }
 
-    const innerGlow = deriveInnerGlowFromFacts(squareFacts, orientation);
-    const radialMark = deriveRadialMark(piece, pieceFacts);
+    const innerGlow = deriveInnerGlowFromTerrain(sqData, orientation);
+    const radialMark: RadialMarkKind = sig
+      ? sig.hasTacticalStrike
+        ? 'strike'
+        : sig.isBoosted
+          ? 'boost'
+          : 'none'
+      : 'none';
 
     squares.set(sqData.sq, {
       sq: sqData.sq,

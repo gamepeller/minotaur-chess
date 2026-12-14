@@ -14,13 +14,20 @@ export {
   isFactId,
   lookupFactMeta,
 } from './catalog.js';
-export { extractAtomicFacts, extractFacts, extractRollupFacts } from './extract.js';
+export { analyzeColorComplexes } from './colorComplex.js';
+export { analyzeEndgameGeometry } from './endgameGeometry.js';
+export {
+  type ExtractFactContext,
+  extractAtomicFacts,
+  extractFacts,
+  extractRollupFacts,
+} from './extract.js';
 export {
   getActiveKingDangerZones,
   getPassedPawnRunways,
   getSquareCombatTally,
 } from './geometry.js';
-
+export { computeMacroMetrics, SEVERE_EXPOSURE_THRESHOLD_CP } from './macroMetrics.js';
 export {
   computeFactSalience,
   indexFacts,
@@ -30,13 +37,34 @@ export {
   projectBySalience,
   whiteRelativeCp,
 } from './projections.js';
+export {
+  PIECE_BOOST_TEV_DELTA_CP,
+  summarizePieceSignals,
+  summarizeSquareTerrain,
+} from './summaries.js';
 export type {
   ActiveKingDangerZones,
+  AnalyzedPassedPawn,
+  BalanceMetric,
+  BishopConfiguration,
+  BishopQualityProfile,
+  BishopQualityTier,
+  CenterDiamondMetrics,
+  CenterSquare,
+  CenterSquareControl,
   ChessFact,
+  ColorComplexAnalysis,
+  ColorComplexDominance,
+  ColorComplexDominanceSeverity,
+  ColorComplexKind,
+  ColoredPiece,
   CombatTally,
   CombatTallyEntry,
   DomainProjection,
   EndgameDrawReason,
+  EndgameGeometrySummary,
+  EndgameOppositionSummary,
+  EndgameRaceSummary,
   EntityRef,
   FactDomain,
   FactHorizon,
@@ -53,14 +81,28 @@ export type {
   HorizonSlice,
   KingDangerSeverity,
   KingDangerZone,
+  LongDiagonalKind,
+  MacroMetrics,
   MovePreview,
+  MutualTacticalTensionMetrics,
   NonEvalFactId,
+  OppositionKind,
+  OppositionType,
   PassedPawnRunway,
   PassedPawnRunways,
   PieceLetter,
+  PieceSignalSummary,
+  PieceUrgencyTier,
   PositionTelemetry,
+  PrimarySquareTerrain,
   RoleProjection,
   RollupFactId,
   SalienceProjection,
   SideColor,
+  SideDevelopmentMetrics,
+  SideExposureMetrics,
+  SidePawnSkeletonMetrics,
+  SingleComplexProfile,
+  SquareTerrainSummary,
+  SquareTerrainTag,
 } from './types.js';

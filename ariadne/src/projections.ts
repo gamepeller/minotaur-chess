@@ -155,6 +155,7 @@ export function computeFactSalience(fact: ChessFact): FactSalience {
   // Critical
   if (
     fact.id === 'mate_in_1' ||
+    fact.id === 'mutual_tactical_tension' ||
     (fact.id === 'hanging' && (fact.seeCp ?? 0) > 0) ||
     (fact.id === 'king_danger' && fact.cp !== null && fact.cp <= -90) ||
     (fact.id === 'losing_see' && (fact.seeCp ?? 0) >= 250)
@@ -167,8 +168,17 @@ export function computeFactSalience(fact: ChessFact): FactSalience {
     (fact.id === 'losing_see' && (fact.seeCp ?? 0) > 0) ||
     fact.id === 'pin_abs' ||
     fact.id === 'overloaded' ||
+    fact.id === 'skewer' ||
+    fact.id === 'zero_flight_king' ||
     fact.id === 'trapped_bishop' ||
     fact.id === 'trapped_rook' ||
+    fact.id === 'trapped_rim_knight' ||
+    fact.id === 'dominant_bishop' ||
+    fact.id === 'bad_bishop_structural' ||
+    fact.id === 'color_complex_dominance' ||
+    (fact.id === 'color_complex_weakness' && fact.refs.length >= 6) ||
+    fact.id === 'passed_pawn_outside_square' ||
+    fact.id === 'king_opposition' ||
     (fact.id === 'king_danger' && fact.cp !== null && fact.cp <= -25) ||
     fact.id === 'safe_checks' ||
     (fact.id === 'best_capture_see' && (fact.seeCp ?? 0) >= 100) ||
@@ -182,6 +192,11 @@ export function computeFactSalience(fact: ChessFact): FactSalience {
     fact.id === 'pin_rel' ||
     fact.id === 'sole_defender' ||
     fact.id === 'xray_threat' ||
+    fact.id === 'masked_battery' ||
+    fact.id === 'good_bishop' ||
+    fact.id === 'restricted_bishop' ||
+    fact.id === 'unopposed_bishop' ||
+    fact.id === 'color_complex_weakness' ||
     fact.id === 'king_zone_pressure' ||
     fact.id === 'supported_outpost' ||
     fact.id === 'weak_hole' ||

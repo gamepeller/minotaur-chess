@@ -6,6 +6,7 @@ import {
   formatEndgameDrawReason,
   getFactMeta,
   getSquareCombatTally,
+  summarizeSquareTerrain,
 } from '@minotaur-chess/ariadne';
 import { type BoardOrientation, formatPawnsFromCp, formatSignedCp } from '@minotaur-chess/hud';
 import type {
@@ -438,21 +439,7 @@ export function EmptySquareView({
   const squareFacts = (factIndex.bySquare[sqData.sq] ?? []).filter((f) => f.source === 'hce');
   const { polarity } = deriveSquareControl(sqData, boardOrientation);
   const friendlyControl = boardOrientation === 'white' ? sqData.control : -sqData.control;
-  const activeFlags: string[] = [];
-  if (sqData.flags.center) activeFlags.push('Center');
-  else if (sqData.flags.extended_center) activeFlags.push('Extended Center');
-  if (sqData.flags.outpost_for_w) {
-    activeFlags.push(sqData.flags.pawn_attacked_by_w ? 'White Outpost' : 'Outpost sq (W)');
-  }
-  if (sqData.flags.outpost_for_b) {
-    activeFlags.push(sqData.flags.pawn_attacked_by_b ? 'Black Outpost' : 'Outpost sq (B)');
-  }
-  if (sqData.flags.hole_for_w) activeFlags.push('Hole (White)');
-  if (sqData.flags.hole_for_b) activeFlags.push('Hole (Black)');
-  if (sqData.flags.space_w) activeFlags.push('White Space');
-  if (sqData.flags.space_b) activeFlags.push('Black Space');
-  if (sqData.flags.king_zone_w) activeFlags.push('White King Zone');
-  if (sqData.flags.king_zone_b) activeFlags.push('Black King Zone');
+  const activeFlags = summarizeSquareTerrain(sqData).labels;
 
   return (
     <div className="space-y-2">

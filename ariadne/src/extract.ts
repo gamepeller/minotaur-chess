@@ -5,7 +5,30 @@ import type {
   TelemetryTerm,
 } from '@minotaur-chess/telemetry';
 import { formatFactLabel, isFactId } from './catalog.js';
-import type { ChessFact, EntityRef, FactId, FactPolarity } from './types.js';
+import { analyzeColorComplexes } from './colorComplex.js';
+import { analyzeEndgameGeometry } from './endgameGeometry.js';
+import { computeMacroMetrics } from './macroMetrics.js';
+import type {
+  ChessFact,
+  ColorComplexAnalysis,
+  EndgameGeometrySummary,
+  EntityRef,
+  FactId,
+  FactPolarity,
+  MacroMetrics,
+} from './types.js';
+
+export interface ExtractFactContext {
+  colorComplex?: ColorComplexAnalysis;
+  macroMetrics?: MacroMetrics;
+  endgameGeometry?: EndgameGeometrySummary;
+}
+
+function isRimSquare(sq: string): boolean {
+  const file = sq[0];
+  const rank = sq[1];
+  return file === 'a' || file === 'h' || rank === '1' || rank === '8';
+}
 
 function polarityFromCp(cp: number): FactPolarity {
   if (cp > 0) return 'asset';
@@ -34,19 +57,31 @@ function createKeyBuilder() {
 /**
  * Extracts all atomic single-position facts:
  * - All active pure HCE terms across pieces, squares, and sides (`source: 'hce'`, `inEval: term.in_tev`)
- * - All 13 non-eval 1-ply tactical, king-safety, and square-terrain facts (`inEval: false`)
+ * - All 28 non-eval 0/1-ply tactical, king-safety, square-terrain, color-complex, and endgame facts (`inEval: false`)
  * - Deduplicates `pin_abs` so a piece never receives both an HCE and a fallback tactical `pin_abs`
  *
  * Excludes the 3 summary/rollup facts (`material_balance`, `king_danger`, `tactical_see_balance`).
  * Compose with `extractRollupFacts(telemetry)` or call `extractFacts(telemetry)` for full 1-ply accounting.
  */
-export function extractAtomicFacts(telemetry: PositionTelemetry): ChessFact[] {
+export function extractAtomicFacts(
+  telemetry: PositionTelemetry,
+  context?: ExtractFactContext,
+): ChessFact[] {
   const facts: ChessFact[] = [];
   const makeKey = createKeyBuilder();
+
+  const colorComplex = context?.colorComplex ?? analyzeColorComplexes(telemetry);
+  const macroMetrics = context?.macroMetrics ?? computeMacroMetrics(telemetry);
+  const endgameGeometry = context?.endgameGeometry ?? analyzeEndgameGeometry(telemetry);
 
   const pieceBySq = new Map<string, PieceTelemetry>(
     telemetry.pieces.map((piece) => [piece.sq, piece]),
   );
+
+  const candidatePasserSet: Record<SideColor, ReadonlySet<string>> = {
+    w: new Set(telemetry.sides.w.pawns.candidate_passed),
+    b: new Set(telemetry.sides.b.pawns.candidate_passed),
+  };
 
   const kingPressureByAttackerSq = new Map<string, { enemyKingSq: string; baseCp: number }>();
   for (const defSide of ['w', 'b'] as const) {
@@ -248,7 +283,8 @@ export function extractAtomicFacts(telemetry: PositionTelemetry): ChessFact[] {
     }
 
     if (piece.type === 'K') {
-      const king = telemetry.sides[piece.color].king;
+      const sideData = telemetry.sides[piece.color];
+      const king = sideData.king;
       if (king.enemy_mate_in_1.length > 0) {
         const refs = [...king.enemy_mate_in_1];
         facts.push({
@@ -281,6 +317,63 @@ export function extractAtomicFacts(telemetry: PositionTelemetry): ChessFact[] {
           label: formatFactLabel('safe_checks', refs),
         });
       }
+
+      const hasCastlingRights = sideData.castling.k || sideData.castling.q;
+      const isQuietStartingKing =
+        hasCastlingRights &&
+        king.danger_attackers.length === 0 &&
+        king.danger_cp === 0 &&
+        king.enemy_safe_checks.length === 0 &&
+        king.enemy_mate_in_1.length === 0 &&
+        !(piece.color === telemetry.side_to_move && telemetry.in_check);
+
+      if (king.flight_squares.length === 0 && !isQuietStartingKing) {
+        facts.push({
+          key: makeKey('zero_flight_king', subjectKey, []),
+          id: 'zero_flight_king',
+          source: 'king',
+          subject,
+          side: piece.color,
+          polarity: 'liability',
+          cp: null,
+          inEval: false,
+          seeCp: null,
+          refs: [],
+          label: formatFactLabel('zero_flight_king'),
+        });
+      }
+    }
+
+    if (piece.type === 'N' && isRimSquare(piece.sq) && tactics.safe_move_count === 0) {
+      facts.push({
+        key: makeKey('trapped_rim_knight', subjectKey, []),
+        id: 'trapped_rim_knight',
+        source: 'tactics',
+        subject,
+        side: piece.color,
+        polarity: 'liability',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs: [],
+        label: formatFactLabel('trapped_rim_knight'),
+      });
+    }
+
+    if (piece.type === 'P' && candidatePasserSet[piece.color].has(piece.sq)) {
+      facts.push({
+        key: makeKey('candidate_passed_pawn', subjectKey, []),
+        id: 'candidate_passed_pawn',
+        source: 'terrain',
+        subject,
+        side: piece.color,
+        polarity: 'asset',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs: [],
+        label: formatFactLabel('candidate_passed_pawn'),
+      });
     }
 
     const pressure = kingPressureByAttackerSq.get(piece.sq);
@@ -399,6 +492,227 @@ export function extractAtomicFacts(telemetry: PositionTelemetry): ChessFact[] {
     }
   }
 
+  // 4. Bishop quality & color-complex facts (`source: 'color_complex'`, `inEval: false`)
+  for (const bp of colorComplex.bishops) {
+    const subject: EntityRef = { kind: 'piece', sq: bp.sq, side: bp.side, piece: 'B' };
+    const refs = [bp.complex];
+
+    if (bp.quality === 'dominant') {
+      facts.push({
+        key: makeKey('dominant_bishop', bp.sq, refs),
+        id: 'dominant_bishop',
+        source: 'color_complex',
+        subject,
+        side: bp.side,
+        polarity: 'asset',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('dominant_bishop', refs),
+      });
+    } else if (bp.quality === 'good') {
+      facts.push({
+        key: makeKey('good_bishop', bp.sq, refs),
+        id: 'good_bishop',
+        source: 'color_complex',
+        subject,
+        side: bp.side,
+        polarity: 'asset',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('good_bishop', refs),
+      });
+    } else if (bp.quality === 'restricted') {
+      facts.push({
+        key: makeKey('restricted_bishop', bp.sq, refs),
+        id: 'restricted_bishop',
+        source: 'color_complex',
+        subject,
+        side: bp.side,
+        polarity: 'liability',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('restricted_bishop', refs),
+      });
+    } else if (bp.quality === 'bad') {
+      facts.push({
+        key: makeKey('bad_bishop_structural', bp.sq, refs),
+        id: 'bad_bishop_structural',
+        source: 'color_complex',
+        subject,
+        side: bp.side,
+        polarity: 'liability',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('bad_bishop_structural', refs),
+      });
+    }
+
+    if (bp.unopposed) {
+      facts.push({
+        key: makeKey('unopposed_bishop', bp.sq, refs),
+        id: 'unopposed_bishop',
+        source: 'color_complex',
+        subject,
+        side: bp.side,
+        polarity: 'asset',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('unopposed_bishop', refs),
+      });
+    }
+  }
+
+  for (const profile of [colorComplex.light, colorComplex.dark]) {
+    for (const side of ['w', 'b'] as const) {
+      if (profile.isWeak[side]) {
+        const refs = [profile.complex, ...profile.weakSquares[side]];
+        facts.push({
+          key: makeKey('color_complex_weakness', `side:${side}`, refs),
+          id: 'color_complex_weakness',
+          source: 'color_complex',
+          subject: { kind: 'side', side },
+          side,
+          polarity: 'liability',
+          cp: null,
+          inEval: false,
+          seeCp: null,
+          refs,
+          label: formatFactLabel('color_complex_weakness', refs),
+        });
+      }
+    }
+
+    if (profile.dominance.side !== null && profile.dominance.severity >= 1) {
+      const domSide = profile.dominance.side;
+      const refs = [profile.complex];
+      facts.push({
+        key: makeKey('color_complex_dominance', `side:${domSide}`, refs),
+        id: 'color_complex_dominance',
+        source: 'color_complex',
+        subject: { kind: 'side', side: domSide },
+        side: domSide,
+        polarity: 'asset',
+        cp: null,
+        inEval: false,
+        seeCp: null,
+        refs,
+        label: formatFactLabel('color_complex_dominance', refs),
+      });
+    }
+  }
+
+  // 5. Category A 0-ply ray tactics & mutual tension (`source: 'tactics'`, `inEval: false`)
+  for (const battery of telemetry.tactics.masked_batteries) {
+    const slider = pieceBySq.get(battery.slider);
+    if (!slider) continue;
+    const refs = [battery.blocker, battery.target];
+    facts.push({
+      key: makeKey('masked_battery', slider.sq, refs),
+      id: 'masked_battery',
+      source: 'tactics',
+      subject: { kind: 'piece', sq: slider.sq, side: slider.color, piece: slider.type },
+      side: battery.side,
+      polarity: 'asset',
+      cp: null,
+      inEval: false,
+      seeCp: null,
+      refs,
+      label: formatFactLabel('masked_battery', refs),
+    });
+  }
+
+  for (const skewer of telemetry.tactics.skewers) {
+    const attacker = pieceBySq.get(skewer.attacker);
+    if (!attacker) continue;
+    const refs = [skewer.front, skewer.behind];
+    facts.push({
+      key: makeKey('skewer', attacker.sq, refs),
+      id: 'skewer',
+      source: 'tactics',
+      subject: { kind: 'piece', sq: attacker.sq, side: attacker.color, piece: attacker.type },
+      side: skewer.side,
+      polarity: 'asset',
+      cp: null,
+      inEval: false,
+      seeCp: null,
+      refs,
+      label: formatFactLabel('skewer', refs),
+    });
+  }
+
+  if (macroMetrics.tension.bothSidesSevereExposure) {
+    const refs = [
+      ...macroMetrics.tension.w.severeExposedPieceSquares,
+      ...macroMetrics.tension.b.severeExposedPieceSquares,
+    ];
+    facts.push({
+      key: makeKey('mutual_tactical_tension', 'position', refs),
+      id: 'mutual_tactical_tension',
+      source: 'tactics',
+      subject: { kind: 'position' },
+      side: null,
+      polarity: 'neutral',
+      cp: null,
+      inEval: false,
+      seeCp: Math.min(
+        macroMetrics.tension.w.maxExposureSeeCp,
+        macroMetrics.tension.b.maxExposureSeeCp,
+      ),
+      refs,
+      label: formatFactLabel('mutual_tactical_tension', refs),
+    });
+  }
+
+  // 6. Endgame geometry facts (`source: 'endgame'`, `inEval: false`)
+  for (const pp of endgameGeometry.passedPawns) {
+    if (!pp.isUnstoppable) continue;
+    const pawn = pieceBySq.get(pp.sq);
+    if (!pawn) continue;
+    const refs = [pp.promoSq];
+    facts.push({
+      key: makeKey('passed_pawn_outside_square', pawn.sq, refs),
+      id: 'passed_pawn_outside_square',
+      source: 'endgame',
+      subject: { kind: 'piece', sq: pawn.sq, side: pawn.color, piece: pawn.type },
+      side: pp.side,
+      polarity: 'asset',
+      cp: null,
+      inEval: false,
+      seeCp: null,
+      refs,
+      label: formatFactLabel('passed_pawn_outside_square', refs),
+    });
+  }
+
+  if (endgameGeometry.opposition.active && endgameGeometry.opposition.holder !== null) {
+    const holder = endgameGeometry.opposition.holder;
+    const kingSq = telemetry.sides[holder].king.sq;
+    const refs = [endgameGeometry.opposition.type];
+    facts.push({
+      key: makeKey('king_opposition', kingSq, refs),
+      id: 'king_opposition',
+      source: 'endgame',
+      subject: { kind: 'piece', sq: kingSq, side: holder, piece: 'K' },
+      side: holder,
+      polarity: 'asset',
+      cp: null,
+      inEval: false,
+      seeCp: null,
+      refs,
+      label: formatFactLabel('king_opposition', refs),
+    });
+  }
+
   return facts;
 }
 
@@ -473,6 +787,9 @@ export function extractRollupFacts(telemetry: PositionTelemetry): ChessFact[] {
  * Composes `extractAtomicFacts(telemetry)` and `extractRollupFacts(telemetry)` into one
  * lossless single-position `ChessFact[]` stream whose `inEval` terms sum exactly to `rawTotalCp`.
  */
-export function extractFacts(telemetry: PositionTelemetry): ChessFact[] {
-  return [...extractAtomicFacts(telemetry), ...extractRollupFacts(telemetry)];
+export function extractFacts(
+  telemetry: PositionTelemetry,
+  context?: ExtractFactContext,
+): ChessFact[] {
+  return [...extractAtomicFacts(telemetry, context), ...extractRollupFacts(telemetry)];
 }

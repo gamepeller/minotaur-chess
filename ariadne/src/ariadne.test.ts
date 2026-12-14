@@ -12,9 +12,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   ARIADNE_VERSION,
+  analyzeColorComplexes,
+  analyzeEndgameGeometry,
   type ChessFact,
   type CombatTallyEntry,
   computeFactSalience,
+  computeMacroMetrics,
   ENDGAME_DRAW_REASON_LABELS,
   extractAtomicFacts,
   extractFacts,
@@ -30,11 +33,16 @@ import {
   getPassedPawnRunways,
   getSquareCombatTally,
   indexFacts,
+  PIECE_BOOST_TEV_DELTA_CP,
+  type PrimarySquareTerrain,
   projectByDomain,
   projectByHorizon,
   projectByRole,
   projectBySalience,
+  SEVERE_EXPOSURE_THRESHOLD_CP,
   SUPPORTED_TELEMETRY_SCHEMA_VERSION,
+  summarizePieceSignals,
+  summarizeSquareTerrain,
   whiteRelativeCp,
 } from './index.js';
 
@@ -167,6 +175,28 @@ function mirrorTallyEntries(entries: readonly CombatTallyEntry[]): string[] {
     .sort();
 }
 
+function mirrorPrimaryTerrain(terrain: PrimarySquareTerrain): PrimarySquareTerrain {
+  switch (terrain) {
+    case 'outpost-w':
+      return 'outpost-b';
+    case 'outpost-b':
+      return 'outpost-w';
+    case 'hole-w':
+      return 'hole-b';
+    case 'hole-b':
+      return 'hole-w';
+    case 'hole-both':
+      return 'hole-both';
+    case 'none':
+      return 'none';
+  }
+}
+
+function mirrorSide(side: 'w' | 'b' | null): 'w' | 'b' | null {
+  if (side === null) return null;
+  return side === 'w' ? 'b' : 'w';
+}
+
 const PIECE_ORDER: Record<CombatTallyEntry['type'], number> = {
   P: 0,
   N: 1,
@@ -184,17 +214,21 @@ describe('@minotaur-chess/ariadne', () => {
     expect(SUPPORTED_TELEMETRY_SCHEMA_VERSION).toBe(TELEMETRY_SCHEMA_VERSION);
 
     const catalogEntries = Object.values(FACT_CATALOG);
-    expect(catalogEntries).toHaveLength(55);
+    expect(catalogEntries).toHaveLength(70);
 
     const hceEntries = catalogEntries.filter((entry) => entry.source === 'hce');
     const rollupEntries = catalogEntries.filter((entry) => entry.source === 'rollup');
     const nonEvalEntries = catalogEntries.filter(
       (entry) =>
-        entry.source === 'king' || entry.source === 'tactics' || entry.source === 'terrain',
+        entry.source === 'king' ||
+        entry.source === 'tactics' ||
+        entry.source === 'terrain' ||
+        entry.source === 'color_complex' ||
+        entry.source === 'endgame',
     );
     expect(hceEntries).toHaveLength(39);
     expect(rollupEntries).toHaveLength(3);
-    expect(nonEvalEntries).toHaveLength(13);
+    expect(nonEvalEntries).toHaveLength(28);
 
     const registry = loadTermsRegistry();
     expect(registry.schema_version).toBe(SUPPORTED_TELEMETRY_SCHEMA_VERSION);
@@ -231,15 +265,22 @@ describe('@minotaur-chess/ariadne', () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
 
     const verifyPosition = (rep: PositionTelemetry, label: string) => {
+      const colorComplex = analyzeColorComplexes(rep);
+      const macroMetrics = computeMacroMetrics(rep);
+      const endgameGeometry = analyzeEndgameGeometry(rep);
       const atomic = extractAtomicFacts(rep);
       const rollups = extractRollupFacts(rep);
       const facts = extractFacts(rep);
 
-      // Composable extraction invariant
+      // Composable extraction & precomputed context equivalence
       expect(facts, `${label} extractFacts composes atomic + rollups`).toEqual([
         ...atomic,
         ...rollups,
       ]);
+      expect(
+        extractFacts(rep, { colorComplex, macroMetrics, endgameGeometry }),
+        `${label} precomputed context equivalence`,
+      ).toEqual(facts);
       expect(
         atomic.some((f) => f.source === 'rollup'),
         `${label} atomic contains zero rollups`,
@@ -248,6 +289,17 @@ describe('@minotaur-chess/ariadne', () => {
         rollups.every((f) => f.source === 'rollup' && f.inEval),
         `${label} rollups are all source=rollup inEval=true`,
       ).toBe(true);
+
+      // Every formatted label must be completely resolved (zero stray placeholders or '?')
+      for (const fact of facts) {
+        expect(fact.label, `${label} resolved label ${fact.key}`).not.toMatch(/\{ref|\?/);
+        if (fact.source !== 'hce' && fact.source !== 'rollup') {
+          expect(fact.inEval, `${label} non-eval ${fact.key} inEval=false`).toBe(false);
+          if (fact.id !== 'king_zone_pressure') {
+            expect(fact.cp, `${label} non-eval ${fact.key} cp=null`).toBeNull();
+          }
+        }
+      }
 
       // Deterministic unique keys
       const keys = new Set(facts.map((f) => f.key));
@@ -470,6 +522,222 @@ describe('@minotaur-chess/ariadne', () => {
     expect(getSquareCombatTally(xrayRep, 'z9')).toEqual({ w: [], b: [] });
   });
 
+  it('synthesizes color complexes, macro metrics, endgame geometry, relocated summaries, and all 15 new facts on real Lichess positions', async () => {
+    const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
+
+    // 1. Startpos baseline: zero false alarms (no zero_flight_king, neutral bishops, balanced complexes/center)
+    const startRep = wasm.analyzeFen(DEFAULT_STARTPOS_FEN);
+    const startFacts = extractFacts(startRep);
+    expect(startFacts.some((f) => f.id === 'zero_flight_king')).toBe(false);
+    expect(startFacts.some((f) => f.id === 'trapped_rim_knight')).toBe(false);
+    expect(startFacts.some((f) => f.id === 'mutual_tactical_tension')).toBe(false);
+    const startCC = analyzeColorComplexes(startRep);
+    expect(startCC.bishopConfiguration).toBe('both-pairs');
+    expect(startCC.bishops).toHaveLength(4);
+    expect(startCC.bishops.every((b) => b.quality === 'neutral' && !b.unopposed)).toBe(true);
+    expect(startCC.light.dominance).toMatchObject({ side: null, severity: 0, score: 0 });
+    expect(startCC.dark.dominance).toMatchObject({ side: null, severity: 0, score: 0 });
+    const startMacro = computeMacroMetrics(startRep);
+    expect(startMacro.center.netControl).toBe(0);
+    expect(startMacro.center.advantageSide).toBeNull();
+    expect(startMacro.development.w).toMatchObject({
+      minorsOffBackRank: 0,
+      castled: false,
+      rooksConnected: false,
+      canCastleKingside: true,
+      canCastleQueenside: true,
+    });
+    expect(startMacro.space.whiteShare).toBe(0.5);
+    expect(startMacro.safeMobility.whiteShare).toBe(0.5);
+    expect(startMacro.tension.bothSidesSevereExposure).toBe(false);
+    expect(startMacro.tension.thresholdCp).toBe(SEVERE_EXPOSURE_THRESHOLD_CP);
+    const startEndgame = analyzeEndgameGeometry(startRep);
+    expect(startEndgame.passedPawns).toHaveLength(0);
+    expect(startEndgame.race).toEqual({
+      whiteMinSteps: null,
+      blackMinSteps: null,
+      clockDelta: null,
+      leader: null,
+      isMutualRace: false,
+    });
+    expect(startEndgame.opposition).toEqual({
+      raw: 'none',
+      active: false,
+      type: 'none',
+      holder: null,
+    });
+
+    // 2. French bad bishop slot: bad_bishop_structural + dark complex dominance/weakness
+    const frenchRep = wasm.analyzeFen(getCorpusSlot(corpus, 'french_bad_bishop').fen);
+    const frenchCC = analyzeColorComplexes(frenchRep);
+    expect(frenchCC.bishops.some((b) => b.quality === 'bad' && b.reasons.length > 0)).toBe(true);
+    const frenchFacts = extractFacts(frenchRep);
+    expect(frenchFacts.some((f) => f.id === 'bad_bishop_structural')).toBe(true);
+
+    // 3. Opposite-colored bishops slot: configuration & unopposed bishops
+    const oppBishRep = wasm.analyzeFen(getCorpusSlot(corpus, 'opposite_bishops_endgame').fen);
+    const oppBishCC = analyzeColorComplexes(oppBishRep);
+    expect(oppBishCC.bishopConfiguration).toBe('opposite-colored');
+    expect(oppBishCC.bishops).toHaveLength(2);
+    expect(oppBishCC.bishops.every((b) => b.unopposed)).toBe(true);
+    const oppBishFacts = extractFacts(oppBishRep);
+    expect(oppBishFacts.filter((f) => f.id === 'unopposed_bishop')).toHaveLength(2);
+
+    // 4. Masked battery & skewer slots land in outgoingThreats with exact [blocker,target] / [front,behind] refs
+    const batteryRep = wasm.analyzeFen(getCorpusSlot(corpus, 'masked_battery_king').fen);
+    const batteryFacts = extractFacts(batteryRep);
+    const batteryList = batteryFacts.filter((f) => f.id === 'masked_battery');
+    expect(batteryList.length).toBe(batteryRep.tactics.masked_batteries.length);
+    expect(batteryList.length).toBeGreaterThan(0);
+    const batteryRoles = projectByRole(batteryFacts);
+    for (const bf of batteryList) {
+      expect(batteryRoles.outgoingThreats).toContain(bf);
+      expect(computeFactSalience(bf)).toBe('medium');
+    }
+
+    const skewerRep = wasm.analyzeFen(getCorpusSlot(corpus, 'skewer').fen);
+    const skewerFacts = extractFacts(skewerRep);
+    const skewerList = skewerFacts.filter((f) => f.id === 'skewer');
+    expect(skewerList.length).toBe(skewerRep.tactics.skewers.length);
+    expect(skewerList.length).toBeGreaterThan(0);
+    const skewerRoles = projectByRole(skewerFacts);
+    for (const sf of skewerList) {
+      expect(skewerRoles.outgoingThreats).toContain(sf);
+      expect(computeFactSalience(sf)).toBe('high');
+    }
+
+    // 5. Endgame geometry slots: Rule of the Square unstoppable passer & king opposition
+    const outsideRep = wasm.analyzeFen(getCorpusSlot(corpus, 'pawn_endgame_outside_square').fen);
+    const outsideEg = analyzeEndgameGeometry(outsideRep);
+    expect(
+      outsideEg.unstoppablePassers.w.length + outsideEg.unstoppablePassers.b.length,
+    ).toBeGreaterThan(0);
+    const outsideFacts = extractFacts(outsideRep);
+    const unstoppableFacts = outsideFacts.filter((f) => f.id === 'passed_pawn_outside_square');
+    expect(unstoppableFacts.length).toBe(
+      outsideEg.unstoppablePassers.w.length + outsideEg.unstoppablePassers.b.length,
+    );
+    expect(unstoppableFacts.every((f) => computeFactSalience(f) === 'high')).toBe(true);
+
+    const oppRep = wasm.analyzeFen(getCorpusSlot(corpus, 'pawn_endgame_opposition').fen);
+    const oppEg = analyzeEndgameGeometry(oppRep);
+    expect(oppEg.opposition.active).toBe(true);
+    expect(oppEg.opposition.holder).not.toBeNull();
+    const oppFacts = extractFacts(oppRep);
+    const kingOppFact = oppFacts.find((f) => f.id === 'king_opposition');
+    expect(kingOppFact).toBeDefined();
+    expect(kingOppFact?.side).toBe(oppEg.opposition.holder);
+    expect(kingOppFact?.refs).toEqual([oppEg.opposition.type]);
+    expect(computeFactSalience(kingOppFact!)).toBe('high');
+
+    // 6. Verify ALL 15 new non-eval facts occur genuinely across the real Lichess corpus
+    //    and uphold domain/invariance rules (e.g., passed_pawn_outside_square never fires vs defending pieces)
+    const corpusReps = corpus.positions.map((p) => wasm.analyzeFen(p.fen));
+    const observedFactIds = new Set<string>();
+    let observedMutualRace = false;
+
+    for (const rep of corpusReps) {
+      const facts = extractFacts(rep);
+      const eg = analyzeEndgameGeometry(rep);
+      const cc = analyzeColorComplexes(rep);
+      const macro = computeMacroMetrics(rep);
+
+      for (const f of facts) {
+        observedFactIds.add(f.id);
+      }
+      if (eg.race.isMutualRace) {
+        observedMutualRace = true;
+        expect(eg.race.clockDelta).toBe(eg.race.blackMinSteps! - eg.race.whiteMinSteps!);
+      }
+      for (const pp of eg.passedPawns) {
+        if (pp.enemyHasDefendingPieces) {
+          expect(pp.isUnstoppable).toBe(false);
+        }
+      }
+
+      // Verify diagonal weak-square clusters are truly >= 2 diagonally connected squares
+      for (const prof of [cc.light, cc.dark]) {
+        for (const side of ['w', 'b'] as const) {
+          for (const cluster of prof.weakDiagonalClusters[side]) {
+            expect(cluster.length).toBeGreaterThanOrEqual(2);
+            for (const sq of cluster) {
+              expect(prof.weakSquares[side]).toContain(sq);
+            }
+          }
+        }
+      }
+
+      // Verify mutual_tactical_tension fact matches macroMetrics.tension 1:1
+      const hasTensionFact = facts.some((f) => f.id === 'mutual_tactical_tension');
+      expect(hasTensionFact).toBe(macro.tension.bothSidesSevereExposure);
+    }
+
+    const expectedNewFactIds = [
+      'dominant_bishop',
+      'good_bishop',
+      'restricted_bishop',
+      'bad_bishop_structural',
+      'unopposed_bishop',
+      'color_complex_weakness',
+      'color_complex_dominance',
+      'masked_battery',
+      'skewer',
+      'zero_flight_king',
+      'trapped_rim_knight',
+      'candidate_passed_pawn',
+      'mutual_tactical_tension',
+      'passed_pawn_outside_square',
+      'king_opposition',
+    ] as const;
+
+    for (const id of expectedNewFactIds) {
+      expect(observedFactIds.has(id), `real Lichess corpus exercises ${id}`).toBe(true);
+    }
+    expect(observedMutualRace).toBe(true);
+
+    // 7. Relocated summaries (`summarizePieceSignals` & `summarizeSquareTerrain`) on real positions
+    const boostPos = corpusReps.find((rep) =>
+      rep.pieces.some(
+        (p) =>
+          p.type !== 'K' &&
+          p.value.true_effective_value_cp - p.value.base_material_cp >= PIECE_BOOST_TEV_DELTA_CP,
+      ),
+    )!;
+    const boostPiece = boostPos.pieces.find(
+      (p) =>
+        p.type !== 'K' &&
+        p.value.true_effective_value_cp - p.value.base_material_cp >= PIECE_BOOST_TEV_DELTA_CP,
+    )!;
+    const boostIdx = indexFacts(extractFacts(boostPos));
+    const boostSummary = summarizePieceSignals(boostPiece, boostIdx.byPiece[boostPiece.sq] ?? []);
+    expect(boostSummary.isBoosted).toBe(true);
+    expect(boostSummary.tevDeltaCp).toBeGreaterThanOrEqual(PIECE_BOOST_TEV_DELTA_CP);
+
+    const hangingSummaryPos = wasm.analyzeFen(getCorpusSlot(corpus, 'hanging_piece').fen);
+    const hangingPiece = hangingSummaryPos.pieces.find((p) => p.tactics.is_hanging)!;
+    const hangingIdx = indexFacts(extractFacts(hangingSummaryPos));
+    const hangingSummary = summarizePieceSignals(
+      hangingPiece,
+      hangingIdx.byPiece[hangingPiece.sq] ?? [],
+    );
+    expect(hangingSummary.isHanging).toBe(true);
+    expect(hangingSummary.isExposed).toBe(false);
+    expect(hangingSummary.urgencyTier).toBe('critical');
+    expect(hangingSummary.threatCount).toBeGreaterThanOrEqual(1);
+    expect(hangingSummary.threatCount).toBeLessThanOrEqual(3);
+
+    const outpostRep = wasm.analyzeFen(getCorpusSlot(corpus, 'supported_outpost').fen);
+    const outpostSq = outpostRep.squares.find(
+      (s) =>
+        (s.flags.outpost_for_w && s.flags.pawn_attacked_by_w) ||
+        (s.flags.outpost_for_b && s.flags.pawn_attacked_by_b),
+    )!;
+    const outpostTerrain = summarizeSquareTerrain(outpostSq);
+    expect(['outpost-w', 'outpost-b']).toContain(outpostTerrain.primaryTerrain);
+    expect(outpostTerrain.tags.length).toBe(outpostTerrain.labels.length);
+    expect(outpostTerrain.labels.length).toBeGreaterThan(0);
+  });
+
   it('preserves exact color-mirror symmetry across projections and geometry helpers on all real Lichess positions', async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
 
@@ -543,19 +811,157 @@ describe('@minotaur-chess/ariadne', () => {
       expect(kOrig.b.dangerCp).toBe(kMirr.w.dangerCp);
       expect(mirrorSq(kOrig.b.kingSq)).toBe(kMirr.w.kingSq);
 
-      // Square combat tally symmetry (every square on the board)
+      // Square combat tally & terrain summary symmetry (every square on the board)
       const origPieces = new Map(orig.pieces.map((p) => [p.sq, p]));
       const mirrPieces = new Map(mirr.pieces.map((p) => [p.sq, p]));
+      const origFactIdx = indexFacts(origFacts);
+      const mirrFactIdx = indexFacts(mirrFacts);
+
       for (const sq of orig.squares) {
+        const mSqName = mirrorSq(sq.sq);
+        const mSq = mirr.squares.find((s) => s.sq === mSqName)!;
         const tOrig = getSquareCombatTally(orig, sq, origPieces);
-        const tMirr = getSquareCombatTally(mirr, mirrorSq(sq.sq), mirrPieces);
+        const tMirr = getSquareCombatTally(mirr, mSq, mirrPieces);
         expect(mirrorTallyEntries(tOrig.w), `${pos.id} mirror tally ${sq.sq} w->b`).toEqual(
           normalizeTallyEntries(tMirr.b),
         );
         expect(mirrorTallyEntries(tOrig.b), `${pos.id} mirror tally ${sq.sq} b->w`).toEqual(
           normalizeTallyEntries(tMirr.w),
         );
+
+        const terrOrig = summarizeSquareTerrain(sq);
+        const terrMirr = summarizeSquareTerrain(mSq);
+        expect(terrOrig.center).toBe(terrMirr.center);
+        expect(terrOrig.extendedCenter).toBe(terrMirr.extendedCenter);
+        expect(terrOrig.supportedOutpostFor.w).toBe(terrMirr.supportedOutpostFor.b);
+        expect(terrOrig.supportedOutpostFor.b).toBe(terrMirr.supportedOutpostFor.w);
+        expect(terrOrig.holeFor.w).toBe(terrMirr.holeFor.b);
+        expect(terrOrig.holeFor.b).toBe(terrMirr.holeFor.w);
+        expect(mirrorPrimaryTerrain(terrOrig.primaryTerrain)).toBe(terrMirr.primaryTerrain);
       }
+
+      // Piece signal summary symmetry (every piece on the board)
+      for (const piece of orig.pieces) {
+        const mPiece = mirrPieces.get(mirrorSq(piece.sq))!;
+        const sOrig = summarizePieceSignals(piece, origFactIdx.byPiece[piece.sq] ?? []);
+        const sMirr = summarizePieceSignals(mPiece, mirrFactIdx.byPiece[mPiece.sq] ?? []);
+        expect(sOrig.constraintCount, `${pos.id} ${piece.sq} constraintCount`).toBe(
+          sMirr.constraintCount,
+        );
+        expect(sOrig.threatCount, `${pos.id} ${piece.sq} threatCount`).toBe(sMirr.threatCount);
+        expect(sOrig.assetCount, `${pos.id} ${piece.sq} assetCount`).toBe(sMirr.assetCount);
+        expect(sOrig.urgencyTier, `${pos.id} ${piece.sq} urgencyTier`).toBe(sMirr.urgencyTier);
+        expect(sOrig.isBoosted, `${pos.id} ${piece.sq} isBoosted`).toBe(sMirr.isBoosted);
+        expect(sOrig.hasTacticalStrike, `${pos.id} ${piece.sq} hasTacticalStrike`).toBe(
+          sMirr.hasTacticalStrike,
+        );
+        expect(sOrig.tevDeltaCp, `${pos.id} ${piece.sq} tevDeltaCp`).toBe(sMirr.tevDeltaCp);
+      }
+
+      // Color-complex synthesis symmetry (rank mirror swaps light <-> dark and w <-> b!)
+      const ccOrig = analyzeColorComplexes(orig);
+      const ccMirr = analyzeColorComplexes(mirr);
+      expect(ccOrig.bishopConfiguration, `${pos.id} mirror bishopConfiguration`).toBe(
+        ccMirr.bishopConfiguration,
+      );
+      expect(ccOrig.bishops.length, `${pos.id} mirror bishop count`).toBe(ccMirr.bishops.length);
+      for (const bOrig of ccOrig.bishops) {
+        const mSq = mirrorSq(bOrig.sq);
+        const bMirr = ccMirr.bishops.find((b) => b.sq === mSq)!;
+        expect(bMirr, `${pos.id} mirrored bishop at ${mSq}`).toBeDefined();
+        expect(bMirr.side).toBe(bOrig.side === 'w' ? 'b' : 'w');
+        expect(bMirr.complex).toBe(bOrig.complex === 'light' ? 'dark' : 'light');
+        expect(bMirr.unopposed).toBe(bOrig.unopposed);
+        expect(bMirr.quality).toBe(bOrig.quality);
+        expect(bMirr.safeMobility).toBe(bOrig.safeMobility);
+        expect(bMirr.legalMobility).toBe(bOrig.legalMobility);
+        expect(bMirr.hceBadBishopCp).toBe(bOrig.hceBadBishopCp);
+        expect(bMirr.onLongDiagonal).toBe(
+          bOrig.onLongDiagonal === null
+            ? null
+            : bOrig.onLongDiagonal === 'a1-h8'
+              ? 'h1-a8'
+              : 'a1-h8',
+        );
+      }
+      for (const [origProf, mirrProf] of [
+        [ccOrig.light, ccMirr.dark],
+        [ccOrig.dark, ccMirr.light],
+      ] as const) {
+        expect(origProf.controlNet + mirrProf.controlNet, `${pos.id} cc controlNet`).toBe(0);
+        expect(
+          origProf.centerControlNet + mirrProf.centerControlNet,
+          `${pos.id} cc centerControlNet`,
+        ).toBe(0);
+        expect(origProf.weakSquares.w.map(mirrorSq).sort()).toEqual(
+          [...mirrProf.weakSquares.b].sort(),
+        );
+        expect(origProf.weakSquares.b.map(mirrorSq).sort()).toEqual(
+          [...mirrProf.weakSquares.w].sort(),
+        );
+        expect(origProf.isWeak.w).toBe(mirrProf.isWeak.b);
+        expect(origProf.isWeak.b).toBe(mirrProf.isWeak.w);
+        expect(
+          origProf.weakDiagonalClusters.w.map((c) => c.map(mirrorSq).sort().join(',')).sort(),
+        ).toEqual(mirrProf.weakDiagonalClusters.b.map((c) => [...c].sort().join(',')).sort());
+        expect(
+          origProf.weakDiagonalClusters.b.map((c) => c.map(mirrorSq).sort().join(',')).sort(),
+        ).toEqual(mirrProf.weakDiagonalClusters.w.map((c) => [...c].sort().join(',')).sort());
+        expect(origProf.dominance.score + mirrProf.dominance.score).toBe(0);
+        expect(origProf.dominance.severity).toBe(mirrProf.dominance.severity);
+        expect(mirrorSide(origProf.dominance.side)).toBe(mirrProf.dominance.side);
+      }
+
+      // Macro metrics symmetry
+      const mOrig = computeMacroMetrics(orig);
+      const mMirr = computeMacroMetrics(mirr);
+      expect(mOrig.center.netControl + mMirr.center.netControl).toBe(0);
+      expect(mOrig.center.controlledSquares.w).toBe(mMirr.center.controlledSquares.b);
+      expect(mOrig.center.controlledSquares.b).toBe(mMirr.center.controlledSquares.w);
+      expect(mOrig.center.pawnPresence.w).toBe(mMirr.center.pawnPresence.b);
+      expect(mOrig.center.pawnPresence.b).toBe(mMirr.center.pawnPresence.w);
+      expect(mirrorSide(mOrig.center.advantageSide)).toBe(mMirr.center.advantageSide);
+      expect(mOrig.development.w).toEqual(mMirr.development.b);
+      expect(mOrig.development.b).toEqual(mMirr.development.w);
+      expect(mOrig.space.w).toBe(mMirr.space.b);
+      expect(mOrig.space.delta + mMirr.space.delta).toBe(0);
+      expect(mOrig.space.whiteShare + mMirr.space.whiteShare).toBeCloseTo(1, 10);
+      expect(mOrig.safeMobility.w).toBe(mMirr.safeMobility.b);
+      expect(mOrig.safeMobility.delta + mMirr.safeMobility.delta).toBe(0);
+      expect(mOrig.safeMobility.whiteShare + mMirr.safeMobility.whiteShare).toBeCloseTo(1, 10);
+      expect(mOrig.pawns.w).toEqual(mMirr.pawns.b);
+      expect(mOrig.pawns.b).toEqual(mMirr.pawns.w);
+      expect(mOrig.kingShelter.w).toBe(mMirr.kingShelter.b);
+      expect(mOrig.tension.bothSidesSevereExposure).toBe(mMirr.tension.bothSidesSevereExposure);
+      expect(mOrig.tension.w.maxExposureSeeCp).toBe(mMirr.tension.b.maxExposureSeeCp);
+      expect(mOrig.tension.b.maxExposureSeeCp).toBe(mMirr.tension.w.maxExposureSeeCp);
+      expect(mOrig.tension.w.severeExposedPieceSquares.map(mirrorSq).sort()).toEqual(
+        [...mMirr.tension.b.severeExposedPieceSquares].sort(),
+      );
+
+      // Endgame geometry symmetry
+      const eOrig = analyzeEndgameGeometry(orig);
+      const eMirr = analyzeEndgameGeometry(mirr);
+      expect(eOrig.race.isMutualRace).toBe(eMirr.race.isMutualRace);
+      expect(eOrig.race.whiteMinSteps).toBe(eMirr.race.blackMinSteps);
+      expect(eOrig.race.blackMinSteps).toBe(eMirr.race.whiteMinSteps);
+      if (eOrig.race.clockDelta === null) {
+        expect(eMirr.race.clockDelta).toBeNull();
+      } else {
+        expect(eOrig.race.clockDelta + (eMirr.race.clockDelta ?? 0)).toBe(0);
+      }
+      expect(mirrorSide(eOrig.race.leader)).toBe(eMirr.race.leader);
+      expect(eOrig.opposition.active).toBe(eMirr.opposition.active);
+      expect(eOrig.opposition.type).toBe(eMirr.opposition.type);
+      expect(mirrorSide(eOrig.opposition.holder)).toBe(eMirr.opposition.holder);
+      expect(eOrig.unstoppablePassers.w.map((p) => mirrorSq(p.sq)).sort()).toEqual(
+        eMirr.unstoppablePassers.b.map((p) => p.sq).sort(),
+      );
+      expect(eOrig.unstoppablePassers.b.map((p) => mirrorSq(p.sq)).sort()).toEqual(
+        eMirr.unstoppablePassers.w.map((p) => p.sq).sort(),
+      );
+      expect(eOrig.keySquares.w.map(mirrorSq).sort()).toEqual([...eMirr.keySquares.b].sort());
+      expect(eOrig.keySquares.b.map(mirrorSq).sort()).toEqual([...eMirr.keySquares.w].sort());
     }
   });
 
@@ -666,6 +1072,98 @@ describe('@minotaur-chess/ariadne', () => {
     expect(computeFactSalience(baseFact({ id: 'pst', source: 'hce', cp: 19 }))).toBe('low');
     expect(
       computeFactSalience(baseFact({ id: 'material_balance', source: 'rollup', cp: 300 })),
+    ).toBe('low');
+
+    // New M2 fact salience tiers
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'mutual_tactical_tension', source: 'tactics', cp: null, seeCp: 250 }),
+      ),
+    ).toBe('critical');
+    expect(computeFactSalience(baseFact({ id: 'skewer', source: 'tactics', cp: null }))).toBe(
+      'high',
+    );
+    expect(
+      computeFactSalience(baseFact({ id: 'zero_flight_king', source: 'king', cp: null })),
+    ).toBe('high');
+    expect(
+      computeFactSalience(baseFact({ id: 'trapped_rim_knight', source: 'tactics', cp: null })),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'dominant_bishop', source: 'color_complex', cp: null, refs: ['dark'] }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({
+          id: 'bad_bishop_structural',
+          source: 'color_complex',
+          cp: null,
+          refs: ['light'],
+        }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({
+          id: 'color_complex_dominance',
+          source: 'color_complex',
+          cp: null,
+          refs: ['dark'],
+        }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({
+          id: 'color_complex_weakness',
+          source: 'color_complex',
+          cp: null,
+          refs: ['dark', 'a5', 'c5', 'e5', 'b6', 'd6'],
+        }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({
+          id: 'color_complex_weakness',
+          source: 'color_complex',
+          cp: null,
+          refs: ['dark', 'a5', 'c5', 'e5'],
+        }),
+      ),
+    ).toBe('medium');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'passed_pawn_outside_square', source: 'endgame', cp: null, refs: ['a1'] }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'king_opposition', source: 'endgame', cp: null, refs: ['direct'] }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(baseFact({ id: 'masked_battery', source: 'tactics', cp: null })),
+    ).toBe('medium');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'good_bishop', source: 'color_complex', cp: null, refs: ['light'] }),
+      ),
+    ).toBe('medium');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'restricted_bishop', source: 'color_complex', cp: null, refs: ['dark'] }),
+      ),
+    ).toBe('medium');
+    expect(
+      computeFactSalience(
+        baseFact({ id: 'unopposed_bishop', source: 'color_complex', cp: null, refs: ['dark'] }),
+      ),
+    ).toBe('medium');
+    expect(
+      computeFactSalience(baseFact({ id: 'candidate_passed_pawn', source: 'terrain', cp: null })),
     ).toBe('low');
   });
 

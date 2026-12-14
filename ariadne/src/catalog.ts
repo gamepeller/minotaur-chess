@@ -37,10 +37,10 @@ export const FACT_SALIENCES: readonly FactSalience[] = [
 ] as const;
 
 /**
- * Flat 55-entry semantic catalog for single-position 0/1-ply facts:
+ * Flat 70-entry semantic catalog for single-position 0/1-ply facts:
  * - 39 pure Arasan HCE terms (`labelTemplate` verified 1:1 against `telemetry/contracts/terms.json`)
  * - 3 lossless eval-rollup facts (`material_balance`, `king_danger`, `tactical_see_balance`)
- * - 13 non-eval 1-ply tactical, king-safety, and square-terrain facts
+ * - 28 non-eval 0/1-ply tactical, king-safety, square-terrain, color-complex, and endgame facts
  */
 export const FACT_CATALOG: Readonly<Record<FactId, FactMeta>> = {
   // ---------------------------------------------------------------------------
@@ -444,7 +444,7 @@ export const FACT_CATALOG: Readonly<Record<FactId, FactMeta>> = {
   },
 
   // ---------------------------------------------------------------------------
-  // C. 13 Non-Eval 1-Ply Facts (`inEval: false`)
+  // C. 28 Non-Eval 0/1-Ply Facts (`inEval: false`)
   // ---------------------------------------------------------------------------
   mate_in_1: {
     id: 'mate_in_1',
@@ -562,6 +562,147 @@ export const FACT_CATALOG: Readonly<Record<FactId, FactMeta>> = {
     role: 'terrain',
     scope: 'square',
     labelTemplate: 'Weak hole square',
+  },
+
+  // Bishop & color complex (7)
+  dominant_bishop: {
+    id: 'dominant_bishop',
+    source: 'color_complex',
+    domain: 'activity',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'piece',
+    labelTemplate: 'Dominant {ref}-squared bishop',
+  },
+  good_bishop: {
+    id: 'good_bishop',
+    source: 'color_complex',
+    domain: 'activity',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'piece',
+    labelTemplate: 'Good {ref}-squared bishop',
+  },
+  restricted_bishop: {
+    id: 'restricted_bishop',
+    source: 'color_complex',
+    domain: 'activity',
+    horizon: 'static',
+    role: 'constraint',
+    scope: 'piece',
+    labelTemplate: 'Restricted {ref}-squared bishop',
+  },
+  bad_bishop_structural: {
+    id: 'bad_bishop_structural',
+    source: 'color_complex',
+    domain: 'activity',
+    horizon: 'static',
+    role: 'constraint',
+    scope: 'piece',
+    labelTemplate: 'Structurally bad {ref}-squared bishop',
+  },
+  unopposed_bishop: {
+    id: 'unopposed_bishop',
+    source: 'color_complex',
+    domain: 'activity',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'piece',
+    labelTemplate: 'Unopposed {ref}-squared bishop',
+  },
+  color_complex_weakness: {
+    id: 'color_complex_weakness',
+    source: 'color_complex',
+    domain: 'structure',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'side',
+    labelTemplate: 'Weak {ref}-square complex',
+  },
+  color_complex_dominance: {
+    id: 'color_complex_dominance',
+    source: 'color_complex',
+    domain: 'structure',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'side',
+    labelTemplate: 'Dominates {ref}-square complex',
+  },
+
+  // Category A tactics & structure (6)
+  masked_battery: {
+    id: 'masked_battery',
+    source: 'tactics',
+    domain: 'threats',
+    horizon: 'dynamic',
+    role: 'threat',
+    scope: 'piece',
+    labelTemplate: 'Masked battery via {ref} targeting {ref2}',
+  },
+  skewer: {
+    id: 'skewer',
+    source: 'tactics',
+    domain: 'threats',
+    horizon: 'dynamic',
+    role: 'threat',
+    scope: 'piece',
+    labelTemplate: 'Skewers {ref} through to {ref2}',
+  },
+  zero_flight_king: {
+    id: 'zero_flight_king',
+    source: 'king',
+    domain: 'king_safety',
+    horizon: 'dynamic',
+    role: 'constraint',
+    scope: 'piece',
+    labelTemplate: 'Zero king flight squares',
+  },
+  trapped_rim_knight: {
+    id: 'trapped_rim_knight',
+    source: 'tactics',
+    domain: 'activity',
+    horizon: 'dynamic',
+    role: 'constraint',
+    scope: 'piece',
+    labelTemplate: 'Trapped rim knight (no safe moves)',
+  },
+  candidate_passed_pawn: {
+    id: 'candidate_passed_pawn',
+    source: 'terrain',
+    domain: 'passed_pawns',
+    horizon: 'static',
+    role: 'positional',
+    scope: 'piece',
+    labelTemplate: 'Candidate passed pawn',
+  },
+  mutual_tactical_tension: {
+    id: 'mutual_tactical_tension',
+    source: 'tactics',
+    domain: 'threats',
+    horizon: 'dynamic',
+    role: 'alarm',
+    scope: 'position',
+    labelTemplate: 'Mutual tactical tension ({refs})',
+  },
+
+  // Endgame geometry (2)
+  passed_pawn_outside_square: {
+    id: 'passed_pawn_outside_square',
+    source: 'endgame',
+    domain: 'passed_pawns',
+    horizon: 'dynamic',
+    role: 'threat',
+    scope: 'piece',
+    labelTemplate: 'Unstoppable passed pawn toward {ref}',
+  },
+  king_opposition: {
+    id: 'king_opposition',
+    source: 'endgame',
+    domain: 'activity',
+    horizon: 'dynamic',
+    role: 'positional',
+    scope: 'piece',
+    labelTemplate: 'Holds {ref} king opposition',
   },
 };
 
