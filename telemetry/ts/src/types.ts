@@ -28,6 +28,15 @@ export type ColoredPiece =
   | 'bK';
 export type TermScope = 'piece' | 'square' | 'side';
 export type TermProvenance = 'arasan_v22_3' | 'custom_1ply';
+export const STABILITY_LEVELS = ['stable', 'experimental', 'untagged'] as const;
+export type StabilityLevel = (typeof STABILITY_LEVELS)[number];
+
+const STABILITY_LEVEL_SET = new Set<string>(STABILITY_LEVELS);
+
+export function isStabilityLevel(value: unknown): value is StabilityLevel {
+  return typeof value === 'string' && STABILITY_LEVEL_SET.has(value);
+}
+
 export type GameStatus = 'ongoing' | 'checkmate' | 'stalemate' | 'insufficient' | 'fifty_move';
 export type TelemetryErrorCode = 'invalid_fen' | 'invalid_uci' | 'internal_error';
 
@@ -64,6 +73,7 @@ export interface TelemetryTermDescriptor {
   in_tev: boolean;
   provenance: TermProvenance;
   label_template?: string;
+  stability?: StabilityLevel;
 }
 
 export interface TelemetryTerm {

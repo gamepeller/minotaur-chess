@@ -19,8 +19,11 @@ import {
   DEFAULT_STARTPOS_FEN,
   isMovePreview,
   isPositionTelemetry,
+  isStabilityLevel,
   isTelemetryError,
   type PositionTelemetry,
+  STABILITY_LEVELS,
+  type StabilityLevel,
   TELEMETRY_FLAG_INCLUDE_MOVES,
   TELEMETRY_FLAG_RAW_MGEG,
   TELEMETRY_SCHEMA_VERSION,
@@ -73,7 +76,54 @@ function sideTermMap(rep: PositionTelemetry, side: 'w' | 'b'): Record<string, nu
 
 interface TermRegistryFile {
   schema_version: string;
+  stability_levels?: readonly StabilityLevel[];
   terms: TelemetryTermDescriptor[];
+}
+
+function collectSchemaPropertyStabilities(
+  root: Record<string, unknown>,
+): Array<{ path: string; stability: unknown }> {
+  const results: Array<{ path: string; stability: unknown }> = [];
+
+  const walk = (node: unknown, path: string): void => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) {
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (obj.properties && typeof obj.properties === 'object' && !Array.isArray(obj.properties)) {
+      for (const [key, propSchema] of Object.entries(obj.properties as Record<string, unknown>)) {
+        const propPath = `${path}/${key}`;
+        const stability =
+          propSchema && typeof propSchema === 'object' && !Array.isArray(propSchema)
+            ? (propSchema as Record<string, unknown>)['x-stability']
+            : undefined;
+        results.push({ path: propPath, stability });
+        walk(propSchema, propPath);
+      }
+    }
+    for (const mapKey of ['$defs', 'patternProperties'] as const) {
+      const map = obj[mapKey];
+      if (map && typeof map === 'object' && !Array.isArray(map)) {
+        for (const [subKey, subVal] of Object.entries(map as Record<string, unknown>)) {
+          walk(subVal, `${path}/${mapKey}/${subKey}`);
+        }
+      }
+    }
+    if (obj.items) {
+      walk(obj.items, `${path}/items`);
+    }
+    for (const listKey of ['oneOf', 'anyOf', 'allOf', 'prefixItems'] as const) {
+      const list = obj[listKey];
+      if (Array.isArray(list)) {
+        list.forEach((entry, index) => {
+          walk(entry, `${path}/${listKey}[${index}]`);
+        });
+      }
+    }
+  };
+
+  walk(root, '#');
+  return results;
 }
 
 const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -347,6 +397,31 @@ describe('Minotaur telemetry contract & WASM core (v0.4.0)', () => {
         provenance,
       }));
       expect(wasmTerms).toEqual(expectedTerms);
+    });
+
+    it('declares explicit stability on every term in terms.json', () => {
+      expect(termRegistry.stability_levels).toEqual([...STABILITY_LEVELS]);
+      const invalid = termRegistry.terms
+        .filter((term) => !isStabilityLevel(term.stability))
+        .map((term) => `${term.id}: ${String(term.stability)}`);
+      expect(invalid, 'every term in terms.json must declare a valid stability').toEqual([]);
+
+      const unstableArasan = termRegistry.terms
+        .filter((term) => term.provenance === 'arasan_v22_3' && term.stability !== 'stable')
+        .map((term) => `${term.id}: ${String(term.stability)}`);
+      expect(unstableArasan, 'every Arasan v22.3 HCE term must be tagged stable').toEqual([]);
+    });
+
+    it.each([
+      ['telemetry.schema.json', positionSchema],
+      ['preview.schema.json', previewSchema],
+    ] as const)('declares explicit x-stability on every property in %s', (name, schema) => {
+      const fields = collectSchemaPropertyStabilities(schema);
+      expect(fields.length, `${name} should contain schema properties`).toBeGreaterThan(0);
+      const invalid = fields
+        .filter((entry) => !isStabilityLevel(entry.stability))
+        .map((entry) => `${entry.path}: ${String(entry.stability)}`);
+      expect(invalid, `${name} properties missing valid x-stability`).toEqual([]);
     });
 
     it('satisfies schema, accounting, oracle, and baseline invariants on startpos', () => {

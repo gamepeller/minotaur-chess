@@ -2,279 +2,319 @@
   "schema_version": "0.4.0",
   "hce_source": "arasan@v22.3.0-port",
   "provenances": ["arasan_v22_3", "custom_1ply"],
+  "stability_levels": ["stable", "experimental", "untagged"],
   "terms": [
     {
       "id": "pst",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Piece-square placement"
+      "label_template": "Piece-square placement",
+      "stability": "stable"
     },
     {
       "id": "safe_mobility",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Safe mobility"
+      "label_template": "Safe mobility",
+      "stability": "stable"
     },
     {
       "id": "restricted_mobility",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Restricted mobility"
+      "label_template": "Restricted mobility",
+      "stability": "stable"
     },
     {
       "id": "outpost",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Outpost"
+      "label_template": "Outpost",
+      "stability": "stable"
     },
     {
       "id": "outpost_supported",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Pawn-defended outpost"
+      "label_template": "Pawn-defended outpost",
+      "stability": "stable"
     },
     {
       "id": "rook_open_file",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Rook on open file"
+      "label_template": "Rook on open file",
+      "stability": "stable"
     },
     {
       "id": "rook_7th",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Rook on 7th rank"
+      "label_template": "Rook on 7th rank",
+      "stability": "stable"
     },
     {
       "id": "connected_rooks_7th",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Connected rooks on 7th (with {ref})"
+      "label_template": "Connected rooks on 7th (with {ref})",
+      "stability": "stable"
     },
     {
       "id": "rook_behind_passer",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Rook behind passed pawn on {ref}"
+      "label_template": "Rook behind passed pawn on {ref}",
+      "stability": "stable"
     },
     {
       "id": "trapped_bishop",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Trapped bishop"
+      "label_template": "Trapped bishop",
+      "stability": "stable"
     },
     {
       "id": "trapped_rook",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Trapped rook"
+      "label_template": "Trapped rook",
+      "stability": "stable"
     },
     {
       "id": "bad_bishop",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Bad bishop (blocked by own pawns)"
+      "label_template": "Bad bishop (blocked by own pawns)",
+      "stability": "stable"
     },
     {
       "id": "queen_out_early",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Premature queen development"
+      "label_template": "Premature queen development",
+      "stability": "stable"
     },
     {
       "id": "pin_abs",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Pinned to {ref2} by {ref}"
+      "label_template": "Pinned to {ref2} by {ref}",
+      "stability": "stable"
     },
     {
       "id": "passed_pawn",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Passed pawn"
+      "label_template": "Passed pawn",
+      "stability": "stable"
     },
     {
       "id": "connected_passer",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Connected passed pawn"
+      "label_template": "Connected passed pawn",
+      "stability": "stable"
     },
     {
       "id": "blocked_pawn",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Blocked pawn"
+      "label_template": "Blocked pawn",
+      "stability": "stable"
     },
     {
       "id": "isolated_pawn",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Isolated pawn"
+      "label_template": "Isolated pawn",
+      "stability": "stable"
     },
     {
       "id": "doubled_pawn",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Doubled pawn"
+      "label_template": "Doubled pawn",
+      "stability": "stable"
     },
     {
       "id": "backward_pawn",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Backward pawn"
+      "label_template": "Backward pawn",
+      "stability": "stable"
     },
     {
       "id": "pawn_space",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Advanced pawn space"
+      "label_template": "Advanced pawn space",
+      "stability": "stable"
     },
     {
       "id": "threat_by_lesser",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Threatened by {ref}"
+      "label_template": "Threatened by {ref}",
+      "stability": "stable"
     },
     {
       "id": "pawn_push_threat",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Pawn-push threat from {ref}"
+      "label_template": "Pawn-push threat from {ref}",
+      "stability": "stable"
     },
     {
       "id": "endgame_king_threat",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Endgame king threat from {ref}"
+      "label_template": "Endgame king threat from {ref}",
+      "stability": "stable"
     },
     {
       "id": "king_endgame_activity",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Endgame king activity"
+      "label_template": "Endgame king activity",
+      "stability": "stable"
     },
     {
       "id": "king_pawn_proximity",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Endgame king-pawn proximity"
+      "label_template": "Endgame king-pawn proximity",
+      "stability": "stable"
     },
     {
       "id": "king_passer_proximity",
       "scope": "piece",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Endgame king-passer proximity"
+      "label_template": "Endgame king-passer proximity",
+      "stability": "stable"
     },
     {
       "id": "center_pawn_control",
       "scope": "square",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Central pawn control"
+      "label_template": "Central pawn control",
+      "stability": "stable"
     },
     {
       "id": "bishop_pair",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Bishop pair"
+      "label_template": "Bishop pair",
+      "stability": "stable"
     },
     {
       "id": "bishop_pawn_placement",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Pawns on enemy bishop's color"
+      "label_template": "Pawns on enemy bishop's color",
+      "stability": "stable"
     },
     {
       "id": "king_shelter",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "King pawn shelter"
+      "label_template": "King pawn shelter",
+      "stability": "stable"
     },
     {
       "id": "king_defenders",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Pieces defending king zone"
+      "label_template": "Pieces defending king zone",
+      "stability": "stable"
     },
     {
       "id": "outside_passer",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Outside passed pawn"
+      "label_template": "Outside passed pawn",
+      "stability": "stable"
     },
     {
       "id": "minor_for_pawns",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Minor piece vs. pawns"
+      "label_template": "Minor piece vs. pawns",
+      "stability": "stable"
     },
     {
       "id": "exchange_imbalance",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Exchange imbalance (R vs. minor)"
+      "label_template": "Exchange imbalance (R vs. minor)",
+      "stability": "stable"
     },
     {
       "id": "rook_vs_two_minors",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Rook vs. two minors"
+      "label_template": "Rook vs. two minors",
+      "stability": "stable"
     },
     {
       "id": "queen_vs_rooks",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Queen vs. two rooks"
+      "label_template": "Queen vs. two rooks",
+      "stability": "stable"
     },
     {
       "id": "queen_vs_three_minors",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Queen vs. three minors"
+      "label_template": "Queen vs. three minors",
+      "stability": "stable"
     },
     {
       "id": "simplification_bonus",
       "scope": "side",
       "in_tev": true,
       "provenance": "arasan_v22_3",
-      "label_template": "Simplification advantage (trade pieces, keep pawns)"
+      "label_template": "Simplification advantage (trade pieces, keep pawns)",
+      "stability": "stable"
     }
   ]
 }
