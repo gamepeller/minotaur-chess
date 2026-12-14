@@ -53,6 +53,7 @@ Read this before editing code, changing contracts, or adding dependencies.
 
 ## 3. Testing & Verification
 
+- **Real or programmatically constructed FENs only:** Never hand-type or LLM-invent FEN strings (or physically contradictory mutated telemetry payloads) in tests, fixtures, or presets. FENs must **always** either be pulled from real game corpora (e.g., `telemetry/fixtures/lichess_corpus.json`) or constructed programmatically via verified legal move sequences (e.g., via `chess.js` from the standard startpos).
 - **`telemetry/ts/src/telemetry.test.ts` (Vitest + `Ajv2020`):** Canonical engine & contract test suite (Draft 2020-12 schemas, accounting invariants, 39-term registry, curated test FENs, mirror symmetry, flags, errors, Arasan HCE regressions). Runs identically in the monorepo and the exported sandbox.
 - **`telemetry/python/tests/test_wasmtime.py` (`pytest`):** Thin `wasmtime` binding suite verifying the Python bridge against the exact same `minotaur_telemetry.wasm` binary (version, 39 terms, envelope, preview, flags, errors).
 - **`ariadne/`, `hud/`, `web/`:** Co-located Vitest unit tests per package.
