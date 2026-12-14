@@ -1,0 +1,57 @@
+/* GPU-composited SVG/CSS attention animations for @minotaur-chess/hud.
+ * All animations are opt-in per pass/material and strictly respect reducedMotion.
+ */
+
+@keyframes minotaur-hud-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes minotaur-hud-marching-ants {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes minotaur-hud-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.minotaur-hud-anim-pulse {
+  animation: minotaur-hud-pulse 1.5s ease-in-out infinite;
+}
+
+.minotaur-hud-anim-marching-ants {
+  animation: minotaur-hud-marching-ants 1.1s linear infinite;
+}
+
+.minotaur-hud-anim-fade-in {
+  animation: minotaur-hud-fade-in 140ms ease-out both;
+}
+
+[data-hud-reduced-motion="true"] .minotaur-hud-anim-pulse,
+[data-hud-reduced-motion="true"] .minotaur-hud-anim-marching-ants,
+[data-hud-reduced-motion="true"] .minotaur-hud-anim-fade-in {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minotaur-hud-anim-pulse,
+  .minotaur-hud-anim-marching-ants,
+  .minotaur-hud-anim-fade-in {
+    animation: none;
+  }
+}

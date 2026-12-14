@@ -1,12 +1,16 @@
 import { type BoardOrientation, loadBoardColors, saveBoardColors } from '@minotaur-chess/hud';
-import { buildMinotaurBoardModel } from '../../minotaur/hudAdapter';
-import { INITIAL_INTERACTION_STATE, reduceInteraction } from '../../minotaur/interactionFsm';
 import {
   createHudConfigFromPreset,
-  setHudEnabled,
-  setHudGroupEnabled,
-  toggleHudCue,
-} from '../../minotaur/layerRegistry';
+  setHudMasterEnabledInConfig,
+  setTechniqueGroupEnabledInConfig,
+  setTechniqueParamInConfig,
+  toggleTechniqueInConfig,
+} from '../../hud-engine/presets';
+import {
+  parseHudPipelineConfigJson,
+  serializeHudPipelineConfig,
+} from '../../hud-engine/techniques';
+import { INITIAL_INTERACTION_STATE, reduceInteraction } from '../../minotaur/interactionFsm';
 import type { HudSlice, WorkbenchPersistenceHelpers, WorkbenchSliceCreator } from './types';
 
 export function createHudSlice(
@@ -16,7 +20,10 @@ export function createHudSlice(
     interaction: INITIAL_INTERACTION_STATE,
     orientation: 'white',
     boardColors: loadBoardColors(),
+    pieceSet: helpers.loadPieceSet(),
+    reducedMotion: helpers.loadReducedMotion(),
     hudConfig: helpers.loadHudConfig(),
+    highlightMask: null,
 
     dispatchInteraction: (event) => {
       set((state) => {
@@ -27,15 +34,11 @@ export function createHudSlice(
 
     flipOrientation: () => {
       const nextOrientation: BoardOrientation = get().orientation === 'white' ? 'black' : 'white';
-      get().setOrientation(nextOrientation);
+      set({ orientation: nextOrientation });
     },
 
     setOrientation: (orientation) => {
-      const { telemetry } = get();
-      set({
-        orientation,
-        boardModel: buildMinotaurBoardModel(telemetry, orientation),
-      });
+      set({ orientation });
     },
 
     setBoardColors: (boardColors) => {
@@ -43,8 +46,22 @@ export function createHudSlice(
       set({ boardColors });
     },
 
+    setPieceSet: (pieceSet) => {
+      helpers.savePieceSet(pieceSet);
+      set({ pieceSet });
+    },
+
+    setReducedMotion: (reducedMotion) => {
+      helpers.saveReducedMotion(reducedMotion);
+      set({ reducedMotion });
+    },
+
+    setHighlightMask: (highlightMask) => {
+      set({ highlightMask });
+    },
+
     setHudMasterEnabled: (enabled) => {
-      const next = setHudEnabled(get().hudConfig, enabled);
+      const next = setHudMasterEnabledInConfig(get().hudConfig, enabled);
       helpers.saveHudConfig(next);
       set({ hudConfig: next });
     },
@@ -55,16 +72,32 @@ export function createHudSlice(
       set({ hudConfig: next });
     },
 
-    toggleHudCueById: (cueId) => {
-      const next = toggleHudCue(get().hudConfig, cueId);
+    toggleTechniqueById: (techniqueId) => {
+      const next = toggleTechniqueInConfig(get().hudConfig, techniqueId);
       helpers.saveHudConfig(next);
       set({ hudConfig: next });
     },
 
-    setHudGroupEnabledById: (groupId, enabled) => {
-      const next = setHudGroupEnabled(get().hudConfig, groupId, enabled);
+    setTechniqueGroupEnabledById: (groupId, enabled) => {
+      const next = setTechniqueGroupEnabledInConfig(get().hudConfig, groupId, enabled);
       helpers.saveHudConfig(next);
       set({ hudConfig: next });
+    },
+
+    setTechniqueParam: (techniqueId, paramName, value) => {
+      const next = setTechniqueParamInConfig(get().hudConfig, techniqueId, paramName, value);
+      helpers.saveHudConfig(next);
+      set({ hudConfig: next });
+    },
+
+    exportHudConfigJson: () => serializeHudPipelineConfig(get().hudConfig),
+
+    importHudConfigJson: (jsonText) => {
+      const parsed = parseHudPipelineConfigJson(jsonText);
+      if (!parsed.ok) return parsed;
+      helpers.saveHudConfig(parsed.config);
+      set({ hudConfig: parsed.config });
+      return { ok: true };
     },
   });
 }

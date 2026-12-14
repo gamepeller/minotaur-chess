@@ -1,5 +1,5 @@
+import type { BoardOrientation } from './board/boardGeometry';
 import { type EvalSnapshot, evalToWhitePercent, formatEvalScore } from './evalMath';
-import type { BoardOrientation } from './squareGeometry';
 
 export type EvalBarStatus = 'ready' | 'loading' | 'idle' | 'error';
 

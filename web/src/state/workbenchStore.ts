@@ -1,5 +1,7 @@
+import { isPieceSetId, type PieceSetId } from '@minotaur-chess/hud';
 import { createStore, type StoreApi } from 'zustand';
-import { DEFAULT_HUD_CONFIG, type HudConfig, sanitizeHudConfig } from '../minotaur/layerRegistry';
+import { DEFAULT_HUD_PIPELINE_CONFIG } from '../hud-engine/presets';
+import { type HudPipelineConfig, sanitizeHudPipelineConfig } from '../hud-engine/techniques';
 import {
   buildWorkbenchPreset,
   parseWorkspaceSnapshot,
@@ -22,28 +24,70 @@ import { createWorkspaceSlice } from './slices/workspaceSlice';
 export type { EngineChannelStatus, SpacerRect, WorkbenchState };
 
 const STORAGE_KEYS = {
-  hudConfig: 'minotaur:hud-config:v2',
+  hudConfig: 'minotaur:hud-pipeline:v3',
+  pieceSet: 'minotaur:piece-set:v1',
+  reducedMotion: 'minotaur:reduced-motion:v1',
   workspace: 'minotaur:workspace:v2',
   legacyWorkspaceV1: 'minotaur:workspace:v1',
 } as const;
 
-function loadPersistedHudConfig(persist: boolean): HudConfig {
+function loadPersistedHudConfig(persist: boolean): HudPipelineConfig {
   if (!persist || typeof window === 'undefined') {
-    return DEFAULT_HUD_CONFIG;
+    return DEFAULT_HUD_PIPELINE_CONFIG;
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.hudConfig);
-    if (!raw) return DEFAULT_HUD_CONFIG;
-    return sanitizeHudConfig(JSON.parse(raw));
+    if (!raw) return DEFAULT_HUD_PIPELINE_CONFIG;
+    return sanitizeHudPipelineConfig(JSON.parse(raw));
   } catch {
-    return DEFAULT_HUD_CONFIG;
+    return DEFAULT_HUD_PIPELINE_CONFIG;
   }
 }
 
-function savePersistedHudConfig(persist: boolean, config: HudConfig): void {
+function savePersistedHudConfig(persist: boolean, config: HudPipelineConfig): void {
   if (!persist || typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEYS.hudConfig, JSON.stringify(config));
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+function loadPersistedPieceSet(persist: boolean): PieceSetId {
+  if (!persist || typeof window === 'undefined') return 'chessnut';
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.pieceSet);
+    return isPieceSetId(raw) ? raw : 'chessnut';
+  } catch {
+    return 'chessnut';
+  }
+}
+
+function savePersistedPieceSet(persist: boolean, pieceSet: PieceSetId): void {
+  if (!persist || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.pieceSet, pieceSet);
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+function loadPersistedReducedMotion(persist: boolean): boolean {
+  if (!persist || typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.reducedMotion);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function savePersistedReducedMotion(persist: boolean, reduced: boolean): void {
+  if (!persist || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.reducedMotion, String(reduced));
   } catch {
     // Ignore storage quota errors.
   }
@@ -100,6 +144,10 @@ export function createWorkbenchStore(
     initialWorkspace: loadPersistedWorkspace(persist),
     loadHudConfig: () => loadPersistedHudConfig(persist),
     saveHudConfig: (config) => savePersistedHudConfig(persist, config),
+    loadPieceSet: () => loadPersistedPieceSet(persist),
+    savePieceSet: (pieceSet) => savePersistedPieceSet(persist, pieceSet),
+    loadReducedMotion: () => loadPersistedReducedMotion(persist),
+    saveReducedMotion: (reduced) => savePersistedReducedMotion(persist, reduced),
     persistWorkspaceFrom: (state) => savePersistedWorkspace(persist, state),
   };
 

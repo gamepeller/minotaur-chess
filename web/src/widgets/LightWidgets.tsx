@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { BoardColorPopover } from '../components/WorkbenchPrimitives';
 import { useEngineCommands } from '../engines/EngineControllers';
-import { HUD_PRESETS, type HudPresetId } from '../minotaur/layerRegistry';
+import { HUD_PRESETS, type HudPresetId } from '../hud-engine/presets';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 import {
   DEFAULT_SOVEREIGN_BOARD_PX,

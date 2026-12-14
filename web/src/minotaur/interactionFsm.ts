@@ -1,40 +1,46 @@
 import type { MaiaMovePrediction } from '../engines/engineTypes';
-import type { HudSoloFilter } from './hudAdapter';
+
+export interface ActivePeekState {
+  readonly groupId: string;
+  readonly label: string;
+  readonly techniqueIds: readonly string[];
+}
 
 export type InteractionMode =
-  | { kind: 'idle' }
-  | { kind: 'hovering'; square: string }
-  | { kind: 'selected'; square: string; hoveredSquare: string | null }
-  | { kind: 'dragging'; from: string; hoveredSquare: string | null }
-  | { kind: 'promoting'; from: string; to: string }
-  | { kind: 'soloPreview'; filter: HudSoloFilter }
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'hovering'; readonly square: string }
+  | { readonly kind: 'selected'; readonly square: string; readonly hoveredSquare: string | null }
+  | { readonly kind: 'dragging'; readonly from: string; readonly hoveredSquare: string | null }
+  | { readonly kind: 'promoting'; readonly from: string; readonly to: string }
+  | { readonly kind: 'soloPreview'; readonly targetId: string }
   | {
-      kind: 'peeking';
-      filter: HudSoloFilter;
-      returnTo: 'idle' | 'hovering';
-      hoveredSquare: string | null;
+      readonly kind: 'peeking';
+      readonly peek: ActivePeekState;
+      readonly returnTo: 'idle' | 'hovering' | 'selected';
+      readonly hoveredSquare: string | null;
+      readonly selectedSquare: string | null;
     };
 
 export interface InteractionState {
-  mode: InteractionMode;
+  readonly mode: InteractionMode;
   /** Sticky last hovered square so unpinned Square Receipt panels stay calm on mouse-leave. */
-  lastHoveredSquare: string | null;
-  hoveredMaiaMove: MaiaMovePrediction | null;
+  readonly lastHoveredSquare: string | null;
+  readonly hoveredMaiaMove: MaiaMovePrediction | null;
 }
 
 export type InteractionEvent =
-  | { type: 'SQUARE_HOVER'; square: string | null }
-  | { type: 'SQUARE_SELECT'; square: string | null }
-  | { type: 'DRAG_START'; from: string }
-  | { type: 'DRAG_END' }
-  | { type: 'PROMOTION_OPEN'; from: string; to: string }
-  | { type: 'PROMOTION_CLOSE' }
-  | { type: 'SOLO_START'; filter: HudSoloFilter }
-  | { type: 'SOLO_END' }
-  | { type: 'PEEK_START'; filter: HudSoloFilter }
-  | { type: 'PEEK_END' }
-  | { type: 'MAIA_HOVER'; move: MaiaMovePrediction | null }
-  | { type: 'POSITION_CHANGED'; clearLastHovered?: boolean };
+  | { readonly type: 'SQUARE_HOVER'; readonly square: string | null }
+  | { readonly type: 'SQUARE_SELECT'; readonly square: string | null }
+  | { readonly type: 'DRAG_START'; readonly from: string }
+  | { readonly type: 'DRAG_END' }
+  | { readonly type: 'PROMOTION_OPEN'; readonly from: string; readonly to: string }
+  | { readonly type: 'PROMOTION_CLOSE' }
+  | { readonly type: 'SOLO_START'; readonly targetId: string }
+  | { readonly type: 'SOLO_END' }
+  | { readonly type: 'PEEK_START'; readonly peek: ActivePeekState }
+  | { readonly type: 'PEEK_END'; readonly groupId?: string }
+  | { readonly type: 'MAIA_HOVER'; readonly move: MaiaMovePrediction | null }
+  | { readonly type: 'POSITION_CHANGED'; readonly clearLastHovered?: boolean };
 
 export const INITIAL_INTERACTION_STATE: InteractionState = {
   mode: { kind: 'idle' },
@@ -102,9 +108,10 @@ export function reduceInteraction(
         return state;
       }
       if (!event.square) {
+        const hover = getActiveHoveredSquare(state);
         return {
           ...state,
-          mode: { kind: 'idle' },
+          mode: hover ? { kind: 'hovering', square: hover } : { kind: 'idle' },
         };
       }
       const hovered = getActiveHoveredSquare(state);
@@ -136,7 +143,7 @@ export function reduceInteraction(
             mode: {
               ...state.mode,
               hoveredSquare: event.square,
-              returnTo: event.square ? 'hovering' : 'idle',
+              returnTo: state.mode.selectedSquare ? 'selected' : event.square ? 'hovering' : 'idle',
             },
           };
 
@@ -148,7 +155,7 @@ export function reduceInteraction(
           };
 
         case 'soloPreview':
-          // Moving onto the board cancels Visual Key solo preview so inspection responds immediately.
+          // Moving onto the board cancels Shader Lab / Visual Key solo preview so inspection responds immediately.
           if (event.square !== null) {
             return {
               ...state,
@@ -165,8 +172,9 @@ export function reduceInteraction(
             lastHoveredSquare: nextLast,
             mode: event.square ? { kind: 'hovering', square: event.square } : { kind: 'idle' },
           };
+        default:
+          return state;
       }
-      return state;
     }
 
     case 'SOLO_START':
@@ -175,7 +183,7 @@ export function reduceInteraction(
       }
       return {
         ...state,
-        mode: { kind: 'soloPreview', filter: event.filter },
+        mode: { kind: 'soloPreview', targetId: event.targetId },
       };
 
     case 'SOLO_END':
@@ -190,20 +198,31 @@ export function reduceInteraction(
         return state;
       }
       const currentHover = getActiveHoveredSquare(state);
+      const currentSelect = getActiveSelectedSquare(state);
       return {
         ...state,
         mode: {
           kind: 'peeking',
-          filter: event.filter,
-          returnTo: currentHover ? 'hovering' : 'idle',
+          peek: event.peek,
+          returnTo: currentSelect ? 'selected' : currentHover ? 'hovering' : 'idle',
           hoveredSquare: currentHover,
+          selectedSquare: currentSelect,
         },
       };
     }
 
     case 'PEEK_END': {
       if (state.mode.kind !== 'peeking') return state;
-      const { returnTo, hoveredSquare } = state.mode;
+      if (event.groupId && state.mode.peek.groupId !== event.groupId) {
+        return state;
+      }
+      const { returnTo, hoveredSquare, selectedSquare } = state.mode;
+      if (returnTo === 'selected' && selectedSquare) {
+        return {
+          ...state,
+          mode: { kind: 'selected', square: selectedSquare, hoveredSquare },
+        };
+      }
       return {
         ...state,
         mode:
@@ -220,9 +239,7 @@ export function getActiveHoveredSquare(state: InteractionState): string | null {
     case 'hovering':
       return state.mode.square;
     case 'selected':
-      return state.mode.hoveredSquare;
     case 'dragging':
-      return state.mode.hoveredSquare;
     case 'peeking':
       return state.mode.hoveredSquare;
     case 'idle':
@@ -232,13 +249,26 @@ export function getActiveHoveredSquare(state: InteractionState): string | null {
   }
 }
 
+export function getActiveSelectedSquare(state: InteractionState): string | null {
+  if (state.mode.kind === 'selected') return state.mode.square;
+  if (state.mode.kind === 'peeking') return state.mode.selectedSquare;
+  return null;
+}
+
 export function getActiveDragFrom(state: InteractionState): string | null {
   return state.mode.kind === 'dragging' ? state.mode.from : null;
 }
 
-export function getActiveSoloFilter(state: InteractionState): HudSoloFilter | null {
-  if (state.mode.kind === 'soloPreview' || state.mode.kind === 'peeking') {
-    return state.mode.filter;
-  }
-  return null;
+export function getActiveSoloTarget(state: InteractionState): string | null {
+  return state.mode.kind === 'soloPreview' ? state.mode.targetId : null;
+}
+
+export function getActivePeek(state: InteractionState): ActivePeekState | null {
+  return state.mode.kind === 'peeking' ? state.mode.peek : null;
+}
+
+export function getActivePromotion(
+  state: InteractionState,
+): { readonly from: string; readonly to: string } | null {
+  return state.mode.kind === 'promoting' ? { from: state.mode.from, to: state.mode.to } : null;
 }

@@ -1,0 +1,37 @@
+/**
+ * Minotaur visual palette tokens for `web/src/hud-engine/` shader techniques.
+ * Kept strictly in `web/` so `@minotaur-chess/hud` stays completely theme- and semantics-agnostic.
+ */
+export const MINOTAUR_THEME = {
+  friendly: '#10b981',
+  friendlySoft: '#34d399',
+  enemy: '#f43f5e',
+  enemySoft: '#fb7185',
+  danger: '#ef4444',
+  dangerBg: 'rgba(127, 29, 29, 0.92)',
+  dangerFg: '#fecaca',
+  safeBg: 'rgba(6, 78, 59, 0.92)',
+  safeFg: '#a7f3d0',
+  neutralBg: 'rgba(24, 24, 27, 0.90)',
+  neutralFg: '#e4e4e7',
+  warnAmber: '#f59e0b',
+  warnYellow: '#fbbf24',
+  constraintBg: 'rgba(69, 26, 3, 0.92)',
+  constraintFg: '#fcd34d',
+  threatBg: 'rgba(76, 5, 25, 0.92)',
+  threatFg: '#fda4af',
+  assetEmerald: '#10b981',
+  assetBg: 'rgba(6, 78, 59, 0.90)',
+  assetFg: '#6ee7b7',
+  assetCyan: '#38bdf8',
+  enemyOrange: '#fb923c',
+  vulnViolet: '#8b5cf6',
+  lightComplexFriendly: '#38bdf8',
+  lightComplexEnemy: '#fb923c',
+  darkComplexFriendly: '#10b981',
+  darkComplexEnemy: '#a855f7',
+  frontline: '#e2e8f0',
+  maiaSky: '#38bdf8',
+  knightSlate: '#64748b',
+  backingDark: '#141418',
+} as const;

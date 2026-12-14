@@ -3,24 +3,22 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Data-model-agnostic React chess board, SVG overlay, SDF shader, and HUD primitives for Minotaur Chess.",
+  "description": "Zero-dependency React chess board renderer, fixed-function 2-stage shader pipeline, and zero-semantic HUD primitives for Minotaur Chess.",
   "exports": {
     ".": {
       "@minotaur-chess/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./styles/hudAnimations.css": "./dist/styles/hudAnimations.css"
   },
   "files": [
     "dist"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist/styles',{recursive:true});fs.copyFileSync('src/styles/hudAnimations.css','dist/styles/hudAnimations.css');\"",
     "test": "vitest run"
-  },
-  "dependencies": {
-    "react-chessboard": "^5.12.4"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -7,7 +7,7 @@ import {
 } from '@minotaur-chess/hud';
 import { memo } from 'react';
 import { useEngineCommands } from '../engines/EngineControllers';
-import { telemetryToEvalSnapshot } from '../minotaur/hudAdapter';
+import { telemetryToEvalSnapshot } from '../hud-engine/boardModel';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 
 export const UciEvalBarView = memo(function UciEvalBarView({

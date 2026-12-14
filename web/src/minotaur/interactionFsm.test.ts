@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   getActiveDragFrom,
   getActiveHoveredSquare,
-  getActiveSoloFilter,
+  getActivePeek,
+  getActivePromotion,
+  getActiveSelectedSquare,
+  getActiveSoloTarget,
   INITIAL_INTERACTION_STATE,
   reduceInteraction,
 } from './interactionFsm';
@@ -25,19 +28,19 @@ describe('minotaur interactionFsm', () => {
     let s = INITIAL_INTERACTION_STATE;
     s = reduceInteraction(s, {
       type: 'SOLO_START',
-      filter: { kind: 'outline', group: 'urgent' },
+      targetId: 'tactics.urgent',
     });
-    expect(getActiveSoloFilter(s)).toEqual({ kind: 'outline', group: 'urgent' });
+    expect(getActiveSoloTarget(s)).toBe('tactics.urgent');
 
     // Starting a drag cancels solo preview and locks dragging state
     s = reduceInteraction(s, { type: 'DRAG_START', from: 'g1' });
     expect(getActiveDragFrom(s)).toBe('g1');
-    expect(getActiveSoloFilter(s)).toBeNull();
+    expect(getActiveSoloTarget(s)).toBeNull();
 
     // Stray solo preview cannot interrupt an active drag
     s = reduceInteraction(s, {
       type: 'SOLO_START',
-      filter: { kind: 'layer', layer: 'wash' },
+      targetId: 'territory.control',
     });
     expect(s.mode.kind).toBe('dragging');
 
@@ -48,37 +51,51 @@ describe('minotaur interactionFsm', () => {
     expect(s.mode).toEqual({ kind: 'hovering', square: 'f3' });
   });
 
-  it('cancels Visual Key soloPreview immediately when cursor enters a board square', () => {
+  it('cancels Shader Lab / Visual Key soloPreview immediately when cursor enters a board square', () => {
     let s = INITIAL_INTERACTION_STATE;
     s = reduceInteraction(s, {
       type: 'SOLO_START',
-      filter: { kind: 'glow', group: 'hole' },
+      targetId: 'structure.terrain',
     });
     s = reduceInteraction(s, { type: 'SQUARE_HOVER', square: 'd5' });
     expect(s.mode).toEqual({ kind: 'hovering', square: 'd5' });
-    expect(getActiveSoloFilter(s)).toBeNull();
+    expect(getActiveSoloTarget(s)).toBeNull();
   });
 
-  it('supports hold-to-peek and restores prior hover on release', () => {
+  it('supports click-to-move selection alongside hover and hold-to-peek restoration', () => {
     let s = INITIAL_INTERACTION_STATE;
-    s = reduceInteraction(s, { type: 'SQUARE_HOVER', square: 'c6' });
+    s = reduceInteraction(s, { type: 'SQUARE_SELECT', square: 'e2' });
+    expect(getActiveSelectedSquare(s)).toBe('e2');
+
+    s = reduceInteraction(s, { type: 'SQUARE_HOVER', square: 'e4' });
+    expect(getActiveSelectedSquare(s)).toBe('e2');
+    expect(getActiveHoveredSquare(s)).toBe('e4');
+
     s = reduceInteraction(s, {
       type: 'PEEK_START',
-      filter: { kind: 'layer', layer: 'wash' },
+      peek: {
+        groupId: 'peek:complex',
+        label: 'Color Complex',
+        techniqueIds: ['complex.colorComplex', 'complex.bishops'],
+      },
     });
-    expect(getActiveSoloFilter(s)).toEqual({ kind: 'layer', layer: 'wash' });
-    expect(getActiveHoveredSquare(s)).toBe('c6');
+    expect(getActivePeek(s)?.groupId).toBe('peek:complex');
+    expect(getActiveHoveredSquare(s)).toBe('e4');
 
-    s = reduceInteraction(s, { type: 'PEEK_END' });
-    expect(s.mode).toEqual({ kind: 'hovering', square: 'c6' });
-    expect(getActiveSoloFilter(s)).toBeNull();
+    // Releasing a mismatched peek group does nothing; releasing matching restores selection
+    s = reduceInteraction(s, { type: 'PEEK_END', groupId: 'peek:pawns' });
+    expect(s.mode.kind).toBe('peeking');
+
+    s = reduceInteraction(s, { type: 'PEEK_END', groupId: 'peek:complex' });
+    expect(s.mode).toEqual({ kind: 'selected', square: 'e2', hoveredSquare: 'e4' });
+    expect(getActivePeek(s)).toBeNull();
   });
 
   it('locks board hover/drag while promotion picker is open and resets cleanly on position change', () => {
     let s = INITIAL_INTERACTION_STATE;
     s = reduceInteraction(s, { type: 'PROMOTION_OPEN', from: 'e7', to: 'e8' });
     s = reduceInteraction(s, { type: 'DRAG_START', from: 'a2' });
-    expect(s.mode).toEqual({ kind: 'promoting', from: 'e7', to: 'e8' });
+    expect(getActivePromotion(s)).toEqual({ from: 'e7', to: 'e8' });
 
     s = reduceInteraction(s, { type: 'POSITION_CHANGED', clearLastHovered: true });
     expect(s.mode).toEqual({ kind: 'idle' });

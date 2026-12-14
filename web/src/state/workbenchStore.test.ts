@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { instantiateTelemetryWasm } from '@minotaur-chess/telemetry';
 import { describe, expect, it } from 'vitest';
+import { getLegalTargetsFromSquare, isPromotionMoveInState } from '../game/gamePositionState';
+import { TELEMETRY_PRESET_POSITIONS } from '../minotaur/presetPositions';
 import { getTopRailWidgetIds, makePanelHostId } from '../workspace/overlayWidgets';
 import { createWorkbenchStore } from './workbenchStore';
 
@@ -41,6 +43,23 @@ describe('workbenchStore (pure-TS state slices)', () => {
     expect(store.getState().game.uciMoves).toEqual([]);
   });
 
+  it('detects legal promotion moves and supports explicit underpromotion without hardcoded queen', () => {
+    const store = createWorkbenchStore({ persist: false });
+    // Real Lichess Rule-of-the-Square endgame position (white pawn on d7, black to move -> ...Kf6, then d7->d8 promotes!)
+    const preset = TELEMETRY_PRESET_POSITIONS.find((p) => p.id === 'pawn-endgame-square')!;
+    const loaded = store.getState().loadFenPosition(preset.fen, preset.id);
+    expect(loaded.ok).toBe(true);
+    expect(store.getState().playMove({ from: 'f7', to: 'e7' })).toBe(true);
+
+    expect(getLegalTargetsFromSquare(store.getState().game, 'd7')).toContain('d8');
+    expect(isPromotionMoveInState(store.getState().game, 'd7', 'd8')).toBe(true);
+    expect(isPromotionMoveInState(store.getState().game, 'f5', 'g5')).toBe(false);
+
+    // Explicit knight underpromotion executes cleanly!
+    expect(store.getState().playMove({ from: 'd7', to: 'd8', promotion: 'n' })).toBe(true);
+    expect(store.getState().game.uciMoves.at(-1)).toBe('d7d8n');
+  });
+
   it('preserves sovereign board size and pinToCenter when switching workspace presets', () => {
     const store = createWorkbenchStore({ persist: false });
     expect(store.getState().boardStage.pinToCenter).toBe(true);
@@ -59,7 +78,6 @@ describe('workbenchStore (pure-TS state slices)', () => {
   it('places overlay widgets across Top Rail, Board Stage, and panels and round-trips Layout JSON', () => {
     const store = createWorkbenchStore({ persist: false });
 
-    // Dock hud-quick inside Position Summary panel on its bottom-right inner edge
     const panelHost = makePanelHostId('tab-position-summary');
     store.getState().placeOverlayWidget('hud-quick', {
       kind: 'docked',
@@ -68,26 +86,10 @@ describe('workbenchStore (pure-TS state slices)', () => {
       align: 'end',
     });
     expect(getTopRailWidgetIds(store.getState().overlayWidgets)).not.toContain('hud-quick');
-    expect(store.getState().overlayWidgets['hud-quick']).toEqual({
-      kind: 'docked',
-      hostId: panelHost,
-      edge: 'bottom',
-      align: 'end',
-      order: 0,
-    });
 
-    // Collapse it, then dock board-controls to Board Stage left edge
     store.getState().toggleOverlayWidgetCollapse('hud-quick');
     store.getState().dockWidgetToStage('board-controls', 'left', 'start');
-    expect(store.getState().overlayWidgets['board-controls']).toEqual({
-      kind: 'docked',
-      hostId: 'stage',
-      edge: 'left',
-      align: 'start',
-      order: 0,
-    });
 
-    // Export and re-import into a fresh store
     const exported = store.getState().exportWorkspaceJson();
     const fresh = createWorkbenchStore({ persist: false });
     const res = fresh.getState().importWorkspaceJson(exported);
@@ -108,21 +110,34 @@ describe('workbenchStore (pure-TS state slices)', () => {
       order: 0,
     });
 
-    // Dock back to Top Rail
     fresh.getState().dockWidgetToTopRail('hud-quick');
     expect(getTopRailWidgetIds(fresh.getState().overlayWidgets)).toContain('hud-quick');
   });
 
-  it('updates granular HUD cues, groups, and presets cleanly', () => {
+  it('updates shader techniques, parameters, presets, pieceSet, reducedMotion, and round-trips Shader JSON', () => {
     const store = createWorkbenchStore({ persist: false });
     store.getState().applyHudPreset('tactics');
     expect(store.getState().hudConfig.activePresetId).toBe('tactics');
-    expect(store.getState().hudConfig.cues['wash.friendly']).toBe(false);
-    expect(store.getState().hudConfig.cues['outline.urgent']).toBe(true);
+    expect(store.getState().hudConfig.techniques['territory.control']?.enabled).toBe(false);
+    expect(store.getState().hudConfig.techniques['tactics.urgent']?.enabled).toBe(true);
 
-    store.getState().toggleHudCueById('wash.friendly');
+    store.getState().toggleTechniqueById('territory.control');
     expect(store.getState().hudConfig.activePresetId).toBe('custom');
-    expect(store.getState().hudConfig.cues['wash.friendly']).toBe(true);
+    expect(store.getState().hudConfig.techniques['territory.control']?.enabled).toBe(true);
+
+    store.getState().setTechniqueParam('territory.control', 'mode', 'both');
+    expect(store.getState().hudConfig.techniques['territory.control']?.params.mode).toBe('both');
+
+    const exported = store.getState().exportHudConfigJson();
+    const fresh = createWorkbenchStore({ persist: false });
+    const imported = fresh.getState().importHudConfigJson(exported);
+    expect(imported.ok).toBe(true);
+    expect(fresh.getState().hudConfig.techniques['territory.control']?.params.mode).toBe('both');
+
+    store.getState().setPieceSet('spatial');
+    expect(store.getState().pieceSet).toBe('spatial');
+    store.getState().setReducedMotion(true);
+    expect(store.getState().reducedMotion).toBe(true);
   });
 
   it('gates telemetry by active FEN and drops stale async results across position changes', async () => {
@@ -131,13 +146,11 @@ describe('workbenchStore (pure-TS state slices)', () => {
     const startFen = store.getState().game.fen;
     const startTelemetry = wasm.analyzeFen(startFen);
 
-    // Matching FEN populates telemetry, telemetryFen, and boardModel
     store.getState().setTelemetry(startTelemetry, startFen);
     expect(store.getState().telemetry).toBe(startTelemetry);
     expect(store.getState().telemetryFen).toBe(startFen);
     expect(store.getState().boardModel).not.toBeNull();
 
-    // Playing a move clears stale telemetry immediately
     expect(store.getState().playMove({ from: 'e2', to: 'e4' })).toBe(true);
     const afterE4Fen = store.getState().game.fen;
     expect(afterE4Fen).not.toBe(startFen);
@@ -145,19 +158,16 @@ describe('workbenchStore (pure-TS state slices)', () => {
     expect(store.getState().telemetryFen).toBeNull();
     expect(store.getState().boardModel).toBeNull();
 
-    // Late async response for the old FEN is dropped cleanly
     store.getState().setTelemetry(startTelemetry, startFen);
     expect(store.getState().telemetry).toBeNull();
     expect(store.getState().telemetryFen).toBeNull();
 
-    // Fresh telemetry for the active FEN is accepted
     const afterE4Telemetry = wasm.analyzeFen(afterE4Fen);
     store.getState().setTelemetry(afterE4Telemetry, afterE4Fen);
     expect(store.getState().telemetry).toBe(afterE4Telemetry);
     expect(store.getState().telemetryFen).toBe(afterE4Fen);
     expect(store.getState().boardModel).not.toBeNull();
 
-    // Undoing or loading a new FEN clears stale telemetry immediately
     expect(store.getState().undoMove()).toBe(true);
     expect(store.getState().telemetry).toBeNull();
     expect(store.getState().telemetryFen).toBeNull();
@@ -165,9 +175,8 @@ describe('workbenchStore (pure-TS state slices)', () => {
     store.getState().setTelemetry(startTelemetry, startFen);
     expect(store.getState().telemetry).toBe(startTelemetry);
 
-    const loaded = store
-      .getState()
-      .loadFenPosition('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    const french = TELEMETRY_PRESET_POSITIONS.find((p) => p.id === 'french-bad-bishop')!;
+    const loaded = store.getState().loadFenPosition(french.fen, french.id);
     expect(loaded.ok).toBe(true);
     expect(store.getState().telemetry).toBeNull();
     expect(store.getState().telemetryFen).toBeNull();

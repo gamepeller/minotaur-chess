@@ -171,3 +171,37 @@ export function undoMoveInState(state: GamePositionState): UndoTransitionResult 
     return { ok: false, kind: 'error', message };
   }
 }
+
+/**
+ * Returns true iff moving `from -> to` is a legal pawn promotion in the current position.
+ */
+export function isPromotionMoveInState(
+  state: GamePositionState,
+  from: string,
+  to: string,
+): boolean {
+  try {
+    const chess = replayScratchChess(state.rootFen, state.uciMoves);
+    const legalMoves = chess.moves({ verbose: true });
+    return legalMoves.some((m) => m.from === from && m.to === to && Boolean(m.promotion));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns all unique legal destination squares for a piece on `from`.
+ */
+export function getLegalTargetsFromSquare(state: GamePositionState, from: string): string[] {
+  try {
+    const chess = replayScratchChess(state.rootFen, state.uciMoves);
+    const legalMoves = chess.moves({ verbose: true });
+    const targets = new Set<string>();
+    for (const m of legalMoves) {
+      if (m.from === from) targets.add(m.to);
+    }
+    return [...targets];
+  } catch {
+    return [];
+  }
+}

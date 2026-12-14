@@ -1,4 +1,4 @@
-import type { BoardColors, BoardOrientation } from '@minotaur-chess/hud';
+import type { BoardColors, BoardOrientation, ParamValue, PieceSetId } from '@minotaur-chess/hud';
 import type { MovePreview, PositionTelemetry } from '@minotaur-chess/telemetry';
 import type { IJsonModel } from 'flexlayout-react';
 import type { StateCreator } from 'zustand';
@@ -11,14 +11,10 @@ import type {
 } from '../../engines/engineTypes';
 import type { GamePositionState } from '../../game/gamePositionState';
 import type { RandomPositionResult, RandomPositionSource } from '../../game/randomFenClient';
-import type { MinotaurBoardModel } from '../../minotaur/hudAdapter';
+import type { MinotaurBoardModel } from '../../hud-engine/boardModel';
+import type { HudPresetId } from '../../hud-engine/presets';
+import type { HudPipelineConfig, TechniqueGroupId } from '../../hud-engine/techniques';
 import type { InteractionEvent, InteractionState } from '../../minotaur/interactionFsm';
-import type {
-  HudConfig,
-  HudCueId,
-  HudLayerGroupId,
-  HudPresetId,
-} from '../../minotaur/layerRegistry';
 import type {
   BoardStageSettings,
   WorkspacePresetId,
@@ -107,16 +103,26 @@ export interface HudSlice {
   interaction: InteractionState;
   orientation: BoardOrientation;
   boardColors: BoardColors;
-  hudConfig: HudConfig;
+  pieceSet: PieceSetId;
+  reducedMotion: boolean;
+  hudConfig: HudPipelineConfig;
+  /** Optional 64-square spotlight mask pushed by hovering peripheral widgets (Center, Color Complex). */
+  highlightMask: Float32Array | null;
 
   dispatchInteraction: (event: InteractionEvent) => void;
   flipOrientation: () => void;
   setOrientation: (orientation: BoardOrientation) => void;
   setBoardColors: (colors: BoardColors) => void;
+  setPieceSet: (pieceSet: PieceSetId) => void;
+  setReducedMotion: (reduced: boolean) => void;
+  setHighlightMask: (mask: Float32Array | null) => void;
   setHudMasterEnabled: (enabled: boolean) => void;
   applyHudPreset: (presetId: HudPresetId) => void;
-  toggleHudCueById: (cueId: HudCueId) => void;
-  setHudGroupEnabledById: (groupId: HudLayerGroupId, enabled: boolean) => void;
+  toggleTechniqueById: (techniqueId: string) => void;
+  setTechniqueGroupEnabledById: (groupId: TechniqueGroupId, enabled: boolean) => void;
+  setTechniqueParam: (techniqueId: string, paramName: string, value: ParamValue) => void;
+  exportHudConfigJson: () => string;
+  importHudConfigJson: (jsonText: string) => { ok: true } | { ok: false; error: string };
 }
 
 export interface WorkspaceSlice {
@@ -166,8 +172,12 @@ export type WorkbenchSliceCreator<TSlice> = StateCreator<WorkbenchState, [], [],
 export interface WorkbenchPersistenceHelpers {
   persist: boolean;
   initialWorkspace: WorkspaceSnapshot;
-  loadHudConfig: () => HudConfig;
-  saveHudConfig: (config: HudConfig) => void;
+  loadHudConfig: () => HudPipelineConfig;
+  saveHudConfig: (config: HudPipelineConfig) => void;
+  loadPieceSet: () => PieceSetId;
+  savePieceSet: (pieceSet: PieceSetId) => void;
+  loadReducedMotion: () => boolean;
+  saveReducedMotion: (reduced: boolean) => void;
   persistWorkspaceFrom: (
     state: Pick<
       WorkbenchState,

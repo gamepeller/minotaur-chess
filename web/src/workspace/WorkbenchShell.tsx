@@ -12,6 +12,7 @@ import {
 } from 'flexlayout-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './flexlayoutTheme.css';
+import { findPeekHotkeyByEvent, isEditableEventTarget } from '../hud-engine/peekHotkeys';
 import { HudControlsPanel, VisualKeyPanel } from '../panels/HudPanels';
 import {
   LiveContextPanel,
@@ -215,6 +216,50 @@ export function WorkbenchShell() {
       }
     };
   }, []);
+
+  // Global Hold-to-Peek hotkey listener (Tab, C, P, L, E)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || isEditableEventTarget(e.target)) return;
+      const spec = findPeekHotkeyByEvent(e);
+      if (!spec) return;
+      if (spec.key === 'Tab') {
+        e.preventDefault();
+      }
+      storeApi.getState().dispatchInteraction({
+        type: 'PEEK_START',
+        peek: {
+          groupId: spec.peekGroupId,
+          label: spec.label,
+          techniqueIds: spec.techniqueIds,
+        },
+      });
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const spec = findPeekHotkeyByEvent(e);
+      if (!spec) return;
+      storeApi.getState().dispatchInteraction({
+        type: 'PEEK_END',
+        groupId: spec.peekGroupId,
+      });
+    };
+
+    const handleBlur = () => {
+      storeApi.getState().dispatchInteraction({ type: 'PEEK_END' });
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [storeApi]);
 
   const handleAction = useCallback((action: Action) => {
     return guardFlexLayoutAction(modelRef.current, action);

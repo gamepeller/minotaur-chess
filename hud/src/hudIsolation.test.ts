@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -7,29 +7,56 @@ const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 const FORBIDDEN_PACKAGES = [
   '@minotaur-chess/telemetry',
   '@minotaur-chess/ariadne',
-  'chess.js',
   'onnxruntime-web',
+  'react-chessboard',
 ] as const;
 
-describe('@minotaur-chess/hud data-model isolation', () => {
-  it('contains zero imports or references to telemetry, ariadne, chess.js, or onnxruntime-web in hud/src/', () => {
-    const files = readdirSync(SRC_DIR).filter(
-      (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && name !== 'hudIsolation.test.ts',
-    );
-    expect(files.length).toBeGreaterThan(0);
+const FORBIDDEN_IMPORT_PATTERNS = [
+  /from\s+['"]\.\.\/.*web\//,
+  /from\s+['"]@minotaur-chess\/(telemetry|ariadne)['"]/,
+] as const;
+
+function collectSourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectSourceFiles(full));
+    } else if (
+      entry.isFile() &&
+      (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) &&
+      entry.name !== 'hudIsolation.test.ts'
+    ) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+describe('@minotaur-chess/hud data-model isolation & zero-runtime-dep guarantee', () => {
+  it('contains zero imports or references to telemetry, ariadne, onnxruntime-web, react-chessboard, or web/ recursively across hud/src/**', () => {
+    const files = collectSourceFiles(SRC_DIR);
+    expect(files.length).toBeGreaterThan(10);
 
     for (const file of files) {
-      const content = readFileSync(join(SRC_DIR, file), 'utf-8');
+      const rel = relative(SRC_DIR, file).replace(/\\/g, '/');
+      const content = readFileSync(file, 'utf-8');
       for (const pkg of FORBIDDEN_PACKAGES) {
         expect(
           content,
-          `hud/src/${file} must remain data-model-agnostic and not reference "${pkg}"`,
+          `hud/src/${rel} must remain analysis-schema-agnostic and not reference "${pkg}"`,
         ).not.toContain(pkg);
+      }
+      for (const re of FORBIDDEN_IMPORT_PATTERNS) {
+        expect(
+          re.test(content),
+          `hud/src/${rel} must not import from forbidden path matching ${re}`,
+        ).toBe(false);
       }
     }
   });
 
-  it('keeps hud/package.json free of telemetry, ariadne, and chess.js dependencies', () => {
+  it('keeps hud/package.json at zero runtime dependencies and free of forbidden packages', () => {
     const pkgPath = join(SRC_DIR, '..', 'package.json');
     if (!existsSync(pkgPath)) {
       // Flattened sandbox mirrors only copy hud/src/ under packages/hud/src/ without package.json.
@@ -45,6 +72,8 @@ describe('@minotaur-chess/hud data-model isolation', () => {
     if (pkg.name !== '@minotaur-chess/hud') {
       return;
     }
+
+    expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
 
     const allDeps = {
       ...pkg.dependencies,

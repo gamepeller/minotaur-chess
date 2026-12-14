@@ -75,7 +75,6 @@ export default defineConfig({
       'react-dom/client',
       'react/jsx-runtime',
       'react/jsx-dev-runtime',
-      'react-chessboard',
       'chess.js',
       'flexlayout-react',
       'zustand',

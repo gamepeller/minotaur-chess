@@ -130,22 +130,18 @@ describe('workbench DOM mount & cross-panel wiring', () => {
     expect(panelHostEl?.getAttribute('data-has-overlay-right')).toBe('true');
     expect(panelHostEl?.getAttribute('data-has-overlay-bottom')).toBeNull();
 
-    // Vertical orientation automatically applied on right edge, horizontal on top edge
     const controlsPill = container.querySelector('[data-overlay-widget="board-controls"]');
     const hudPill = container.querySelector('[data-overlay-widget="hud-quick"]');
     expect(controlsPill?.getAttribute('data-overlay-orientation')).toBe('horizontal');
     expect(hudPill?.getAttribute('data-overlay-orientation')).toBe('vertical');
 
-    // Double-clicking the micro grip handle collapses the widget to an icon pill
     const grip = screen.getByRole('button', { name: 'Drag Board Controls overlay widget' });
     fireEvent.doubleClick(grip);
     expect(controlsPill?.getAttribute('data-overlay-collapsed')).toBe('true');
 
-    // Clicking the expand icon restores full controls
     fireEvent.click(screen.getByRole('button', { name: 'Expand Board Controls' }));
     expect(controlsPill?.getAttribute('data-overlay-collapsed')).toBe('false');
 
-    // Clicking 1-click "Dock on Top Rail" moves it cleanly out of the panel and back onto Top Rail
     fireEvent.click(screen.getByRole('button', { name: 'Dock Board Controls on Top Rail' }));
     expect(panelHostEl?.getAttribute('data-has-overlay-top')).toBeNull();
     expect(container.querySelector('[data-top-rail-widget="board-controls"]')).toBeTruthy();
@@ -162,35 +158,30 @@ describe('workbench DOM mount & cross-panel wiring', () => {
       </WorkbenchStoreProvider>,
     );
 
-    // Pinned panel immediately shows White Knight on g1
     expect(screen.getByText('Pinned · g1')).toBeTruthy();
     expect(screen.getByText(/White Knight/)).toBeTruthy();
 
-    // Hover e2 -> live panel updates
     act(() => {
       store.getState().dispatchInteraction({ type: 'SQUARE_HOVER', square: 'e2' });
     });
     expect(screen.getByText('Live · e2')).toBeTruthy();
 
-    // Mouse leave -> live panel calmly stays on Last · e2 instead of blanking out
     act(() => {
       store.getState().dispatchInteraction({ type: 'SQUARE_HOVER', square: null });
     });
     expect(screen.getByText('Last · e2')).toBeTruthy();
-    // Pinned g1 panel remains untouched
     expect(screen.getByText('Pinned · g1')).toBeTruthy();
 
-    // Clicking Pin inside the live receipt switches it to Pinned · e2 immediately
     fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
     expect(screen.getByText('Pinned · e2')).toBeTruthy();
   });
 
-  it('wires HudControlsPanel presets and SovereignBoardLayer fixed size + pinToCenter toggle', () => {
+  it('wires ShaderLabPanel presets and SovereignBoardLayer native ChessBoardStage + pinToCenter toggle', () => {
     const store = createWorkbenchStore({ persist: false });
     store.getState().setTelemetry(startposTelemetry);
     store.getState().setBoardSizePx(640);
 
-    render(
+    const { container } = render(
       <WorkbenchStoreProvider store={store}>
         <OverlayDragProvider>
           <TopDockRail />
@@ -200,10 +191,14 @@ describe('workbench DOM mount & cross-panel wiring', () => {
       </WorkbenchStoreProvider>,
     );
 
-    // Clicking "Tactics" preset updates store HUD config cleanly
+    // Native ChessBoardStage mounts all 64 squares & 32 startpos pieces cleanly
+    expect(container.querySelectorAll('[data-square]').length).toBe(64);
+    expect(container.querySelectorAll('[data-piece-square]').length).toBe(32);
+
+    // Clicking "Tactics" preset updates shader pipeline config cleanly
     fireEvent.click(screen.getByRole('button', { name: 'Tactics' }));
     expect(store.getState().hudConfig.activePresetId).toBe('tactics');
-    expect(store.getState().hudConfig.cues['wash.friendly']).toBe(false);
+    expect(store.getState().hudConfig.techniques['territory.control']?.enabled).toBe(false);
 
     // Sovereign board layer renders exact 640px and defaults to pinned center (50% / 50%)
     const slider = screen.getByRole('slider', { name: 'Resize sovereign chessboard' });
@@ -213,7 +208,6 @@ describe('workbench DOM mount & cross-panel wiring', () => {
     const anchor = layer.firstElementChild as HTMLElement;
     expect(anchor.style.left).toBe('50%');
 
-    // Switching pinToCenter off glides anchor to spacerRect center while keeping 640px exact size
     act(() => {
       store.getState().setSpacerRect({ left: 300, top: 40, width: 800, height: 700 });
       store.getState().setPinToCenter(false);

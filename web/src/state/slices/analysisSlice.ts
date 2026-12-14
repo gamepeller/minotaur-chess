@@ -1,5 +1,5 @@
 import { EMPTY_UCI_EVAL_SNAPSHOT } from '../../engines/engineTypes';
-import { buildMinotaurBoardModel } from '../../minotaur/hudAdapter';
+import { buildMinotaurBoardModel } from '../../hud-engine/boardModel';
 import { type AnalysisSlice, INITIAL_ENGINE_CHANNEL, type WorkbenchSliceCreator } from './types';
 
 function fenCoreKey(fen: string): string {
@@ -21,7 +21,7 @@ export const createAnalysisSlice: WorkbenchSliceCreator<AnalysisSlice> = (set, g
   maiaInferenceError: null,
 
   setTelemetry: (telemetry, sourceFen) => {
-    const { game, orientation } = get();
+    const { game } = get();
     if (!telemetry) {
       set({
         telemetry: null,
@@ -40,7 +40,7 @@ export const createAnalysisSlice: WorkbenchSliceCreator<AnalysisSlice> = (set, g
     set({
       telemetry,
       telemetryFen: game.fen,
-      boardModel: buildMinotaurBoardModel(telemetry, orientation),
+      boardModel: buildMinotaurBoardModel(telemetry),
     });
   },
 

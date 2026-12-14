@@ -1,0 +1,250 @@
+import {
+  grid,
+  lift,
+  param,
+  paramRef,
+  pass,
+  px,
+  type TechniqueSpec,
+  technique,
+  when,
+} from '@minotaur-chess/hud';
+import { MINOTAUR_THEME } from '../theme';
+
+export const COLOR_COMPLEX_TECHNIQUES: readonly TechniqueSpec[] = [
+  technique({
+    id: 'complex.colorComplex',
+    label: 'Color Complex Dominance',
+    group: 'colorComplex',
+    description:
+      'Checkerboard-clipped diagonal diffusion on Light/Dark squares, Retina 45° weak-square hatches, diagonal weak clusters, and optional piece dimming',
+    detail: 'Light / Dark',
+    defaultEnabled: false,
+    params: [
+      param.bool('showLight', 'Show Light Complex', true),
+      param.bool('showDark', 'Show Dark Complex', true),
+      param.range('radius', 'Diagonal Diffusion', 0.15, 0.5, 0.02, 0.34),
+      param.range('dimOtherPieces', 'Non-Bishop/Pawn Opacity', 0.2, 1.0, 0.05, 0.45),
+    ],
+    passes: [
+      pass.rasterField({
+        id: 'complex.dark.dominance',
+        label: 'Dark Complex Dominance',
+        when: when.paramTruthy('showDark'),
+        field: px.mask(
+          lift.diffuse(
+            grid.mask(
+              grid.tanh(grid.mul(grid.cell('control.net'), grid.constant(0.7))),
+              grid.darkSquares(),
+            ),
+            { axis: 'diag', radius: paramRef('radius') },
+          ),
+          grid.darkSquares(),
+        ),
+        material: {
+          transfer: {
+            kind: 'bipolarContinuous',
+            neg: { color: MINOTAUR_THEME.darkComplexEnemy, alpha: 0.28 },
+            pos: { color: MINOTAUR_THEME.darkComplexFriendly, alpha: 0.28 },
+            gamma: 1.05,
+          },
+          stackAttenuation: 0.85,
+        },
+      }),
+      pass.rasterField({
+        id: 'complex.light.dominance',
+        label: 'Light Complex Dominance',
+        when: when.paramTruthy('showLight'),
+        field: px.mask(
+          lift.diffuse(
+            grid.mask(
+              grid.tanh(grid.mul(grid.cell('control.net'), grid.constant(0.7))),
+              grid.lightSquares(),
+            ),
+            { axis: 'diag', radius: paramRef('radius') },
+          ),
+          grid.lightSquares(),
+        ),
+        material: {
+          transfer: {
+            kind: 'bipolarContinuous',
+            neg: { color: MINOTAUR_THEME.lightComplexEnemy, alpha: 0.26 },
+            pos: { color: MINOTAUR_THEME.lightComplexFriendly, alpha: 0.26 },
+            gamma: 1.05,
+          },
+          stackAttenuation: 0.85,
+        },
+      }),
+      pass.regionPoly({
+        id: 'complex.dark.weakHatch',
+        label: 'Dark Weak-Square Hatch',
+        when: when.paramTruthy('showDark'),
+        source: {
+          kind: 'cells',
+          mask: grid.and(grid.cell('complex.weak.any'), grid.darkSquares()),
+        },
+        material: {
+          pattern: {
+            kind: 'hatch45',
+            color: MINOTAUR_THEME.vulnViolet,
+            pitch: 14,
+            width: 2.6,
+            opacity: 0.62,
+          },
+        },
+      }),
+      pass.regionPoly({
+        id: 'complex.light.weakHatch',
+        label: 'Light Weak-Square Hatch',
+        when: when.paramTruthy('showLight'),
+        source: {
+          kind: 'cells',
+          mask: grid.and(grid.cell('complex.weak.any'), grid.lightSquares()),
+        },
+        material: {
+          pattern: {
+            kind: 'hatch-45',
+            color: MINOTAUR_THEME.warnAmber,
+            pitch: 14,
+            width: 2.6,
+            opacity: 0.6,
+          },
+        },
+      }),
+      pass.regionPoly({
+        id: 'complex.dark.clusters',
+        label: 'Dark Diagonal Weak Clusters',
+        when: when.paramTruthy('showDark'),
+        source: {
+          kind: 'components',
+          mask: grid.and(grid.cell('complex.weak.any'), grid.darkSquares()),
+          connectivity: 'diag',
+          minSize: 2,
+        },
+        material: {
+          stroke: MINOTAUR_THEME.vulnViolet,
+          strokeWidth: 2.8,
+          dasharray: [8, 6],
+          inset: 6,
+          cornerRadius: 6,
+        },
+      }),
+      pass.regionPoly({
+        id: 'complex.light.clusters',
+        label: 'Light Diagonal Weak Clusters',
+        when: when.paramTruthy('showLight'),
+        source: {
+          kind: 'components',
+          mask: grid.and(grid.cell('complex.weak.any'), grid.lightSquares()),
+          connectivity: 'diag',
+          minSize: 2,
+        },
+        material: {
+          stroke: MINOTAUR_THEME.warnAmber,
+          strokeWidth: 2.8,
+          dasharray: [8, 6],
+          inset: 6,
+          cornerRadius: 6,
+        },
+      }),
+      pass.entityMod({
+        id: 'complex.focusPieces',
+        label: 'Focus Bishops & Pawns',
+        when: when.paramLt('dimOtherPieces', 0.99),
+        filter: { excludeTypes: ['B', 'P'] },
+        material: {
+          opacity: paramRef('dimOtherPieces'),
+          saturate: 0.35,
+        },
+      }),
+    ],
+    swatchProbe: {
+      cellValues: {
+        'control.net': { d4: 2, e5: 2, d5: -2, e4: -2 },
+        'complex.weak.any': { d4: 1, e5: 1 },
+      },
+    },
+  }),
+
+  technique({
+    id: 'complex.bishops',
+    label: 'Good / Bad Bishops & Rays',
+    group: 'colorComplex',
+    description:
+      'Emerald halo on Good/Dominant bishops, clash badge on Bad bishops, and hover rays to own blocking pawns (amber) & enemy targets (emerald)',
+    detail: 'Hover Bishop',
+    defaultEnabled: true,
+    params: [param.bool('hoverRays', 'Hover Clash & Target Rays', true)],
+    passes: [
+      pass.entityMod({
+        id: 'bishop.goodHalo',
+        label: 'Good / Dominant Bishop Halo',
+        filter: { types: ['B'], attrEquals: { isGoodBishop: true } },
+        material: {
+          halo: { color: MINOTAUR_THEME.assetEmerald, radius: 9, opacity: 0.55 },
+        },
+      }),
+      pass.tokenSprite({
+        id: 'bishop.badMarker',
+        label: 'Bad Bishop Badge',
+        priority: 72,
+        where: grid.step(2, grid.cell('bishop.bad')),
+        valueExpr: grid.cell('bishop.fixedPawns'),
+        material: {
+          shape: 'badge',
+          anchor: 'se',
+          icon: 'bishop',
+          minTextValue: 1,
+          bg: MINOTAUR_THEME.constraintBg,
+          fg: MINOTAUR_THEME.constraintFg,
+          border: 'rgba(245, 158, 11, 0.65)',
+          slotPolicy: 'auto-flow',
+        },
+      }),
+      pass.edgePath({
+        id: 'bishop.hoverClashes',
+        label: 'Bishop Pawn Clashes (Hover)',
+        when: when.and(
+          when.paramTruthy('hoverRays'),
+          when.uniformEq('hover.piece.type', 'B'),
+          when.not(when.flag('drag.active')),
+        ),
+        edgeBuffer: 'bishopClashes',
+        filter: { fromUniform: 'hover.cell' },
+        material: {
+          routing: 'straight',
+          stroke: MINOTAUR_THEME.warnAmber,
+          width: 7,
+          dasharray: [14, 10],
+          head: 'bar',
+          halo: MINOTAUR_THEME.backingDark,
+          animation: 'fade-in',
+        },
+      }),
+      pass.edgePath({
+        id: 'bishop.hoverTargets',
+        label: 'Bishop Pawn Targets (Hover)',
+        when: when.and(
+          when.paramTruthy('hoverRays'),
+          when.uniformEq('hover.piece.type', 'B'),
+          when.not(when.flag('drag.active')),
+        ),
+        edgeBuffer: 'bishopTargets',
+        filter: { fromUniform: 'hover.cell' },
+        material: {
+          routing: 'straight',
+          stroke: MINOTAUR_THEME.assetEmerald,
+          width: 7.5,
+          head: 'arrow',
+          halo: MINOTAUR_THEME.backingDark,
+          animation: 'fade-in',
+        },
+      }),
+    ],
+    swatchProbe: {
+      cellValues: { 'bishop.bad': { d4: 2 }, 'bishop.fixedPawns': { d4: 3 } },
+      edges: { bishopTargets: [{ from: 'd4', to: 'e5' }] },
+      cells: { 'hover.cell': 'd4' },
+    },
+  }),
+];

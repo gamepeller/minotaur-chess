@@ -17,7 +17,7 @@ import type {
 } from '@minotaur-chess/telemetry';
 import { Shield } from 'lucide-react';
 import { InspectorFoldout } from '../components/WorkbenchPrimitives';
-import { deriveSquareControl, type MinotaurBoardModel } from '../minotaur/hudAdapter';
+import { deriveSquareControl, type MinotaurBoardModel } from '../hud-engine/boardModel';
 import { PIECE_GLYPHS, PIECE_NAMES } from '../minotaur/presetPositions';
 
 const ROLE_BADGE_STYLES: Record<FactRole, string> = {

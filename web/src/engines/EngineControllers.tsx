@@ -57,7 +57,9 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   const telemetry = useWorkbenchStore((s) => s.telemetry);
   const telemetryFen = useWorkbenchStore((s) => s.telemetryFen);
   const hudEnabled = useWorkbenchStore((s) => s.hudConfig.enabled);
-  const dragDiffEnabled = useWorkbenchStore((s) => s.hudConfig.cues['dynamic.dragDiff']);
+  const dragDiffEnabled = useWorkbenchStore(
+    (s) => s.hudConfig.techniques['dynamic.dragDiff']?.enabled ?? true,
+  );
   const interaction = useWorkbenchStore((s) => s.interaction);
   const showEngineHints = useWorkbenchStore((s) => s.showEngineHints);
   const maiaAutoMove = useWorkbenchStore((s) => s.maiaAutoMove);
