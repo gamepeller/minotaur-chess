@@ -1,10 +1,13 @@
 import { Popover } from '@base-ui/react/popover';
 import {
+  Activity,
+  Brain,
   Cpu,
   Crosshair,
   Eye,
   EyeOff,
   FlipVertical2,
+  Grid2x2,
   Minus,
   Plus,
   RotateCcw,
@@ -18,6 +21,7 @@ import { useEngineCommands } from '../engines/EngineControllers';
 import { HUD_PRESETS, type HudPresetId } from '../hud-engine/presets';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 import {
+  type BoardEvalBarMode,
   DEFAULT_SOVEREIGN_BOARD_PX,
   MAX_SOVEREIGN_BOARD_PX,
   MIN_SOVEREIGN_BOARD_PX,
@@ -25,6 +29,8 @@ import {
 } from '../workspace/layoutModel';
 import type { WidgetId } from '../workspace/panelRegistry';
 import { useWorkspaceActions } from '../workspace/WorkspaceActionsContext';
+import { ColorComplexGaugeWidget } from './ColorComplexGaugeWidget';
+import { MacroRtsBarWidget } from './MacroRtsBarWidget';
 
 export type WidgetVariant = 'rail' | 'overlay';
 export type WidgetOrientation = 'horizontal' | 'vertical';
@@ -45,6 +51,10 @@ export function WidgetGlyph({
       return <Eye className={className} />;
     case 'engine-status':
       return <Cpu className={className} />;
+    case 'macro-rts':
+      return <Activity className={className} />;
+    case 'color-complex':
+      return <Grid2x2 className={className} />;
   }
 }
 
@@ -135,10 +145,26 @@ export function BoardStageToolsWidget({
   const boardStage = useWorkbenchStore((s) => s.boardStage);
   const setBoardSizePx = useWorkbenchStore((s) => s.setBoardSizePx);
   const setPinToCenter = useWorkbenchStore((s) => s.setPinToCenter);
+  const setEvalBarMode = useWorkbenchStore((s) => s.setEvalBarMode);
   const setShowUciBar = useWorkbenchStore((s) => s.setShowUciBar);
   const setShowOnePlyBar = useWorkbenchStore((s) => s.setShowOnePlyBar);
+  const setShowMacroBar = useWorkbenchStore((s) => s.setShowMacroBar);
+  const setShowColorComplexStrip = useWorkbenchStore((s) => s.setShowColorComplexStrip);
 
   const vertical = orientation === 'vertical';
+
+  const cycleEvalBarMode = () => {
+    const order: readonly BoardEvalBarMode[] = ['disagreement', 'split', 'both'];
+    const idx = order.indexOf(boardStage.evalBarMode);
+    setEvalBarMode(order[(idx + 1) % order.length]);
+  };
+
+  const evalModeLabel =
+    boardStage.evalBarMode === 'disagreement'
+      ? 'Δ'
+      : boardStage.evalBarMode === 'split'
+        ? 'Split'
+        : 'Both';
 
   return (
     <WidgetWrap orientation={orientation}>
@@ -240,36 +266,84 @@ export function BoardStageToolsWidget({
         {!vertical && <span>Pin</span>}
       </button>
 
-      {/* Built-in flanking Eval Bar strip toggles */}
+      {/* Built-in 4-rail board-frame toggles: Eval Bar Mode + Top/Bottom Rails */}
       <button
         type="button"
-        onClick={() => setShowUciBar(!boardStage.showUciBar)}
-        aria-pressed={boardStage.showUciBar}
-        title="Toggle built-in UCI eval bar strip on board"
-        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+        onClick={cycleEvalBarMode}
+        title={`Eval bar mode: ${boardStage.evalBarMode} (click to cycle Δ Disagreement → Split → Both)`}
+        aria-label={`Cycle eval bar mode (current: ${boardStage.evalBarMode})`}
+        className={`rounded border border-emerald-500/45 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-200 transition-colors hover:border-emerald-400/70 hover:bg-emerald-900/60 ${
           vertical ? 'w-full text-center' : ''
-        } ${
-          boardStage.showUciBar
-            ? 'border-neutral-600 bg-neutral-800 text-neutral-100'
-            : 'border-neutral-800 bg-neutral-900/80 text-neutral-500 hover:text-neutral-300'
         }`}
       >
-        UCI
+        {vertical ? evalModeLabel : `Bar:${evalModeLabel}`}
       </button>
+
+      {boardStage.evalBarMode !== 'disagreement' && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowUciBar(!boardStage.showUciBar)}
+            aria-pressed={boardStage.showUciBar}
+            title="Toggle built-in UCI eval bar strip on board"
+            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+              vertical ? 'w-full text-center' : ''
+            } ${
+              boardStage.showUciBar
+                ? 'border-neutral-600 bg-neutral-800 text-neutral-100'
+                : 'border-neutral-800 bg-neutral-900/80 text-neutral-500 hover:text-neutral-300'
+            }`}
+          >
+            UCI
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowOnePlyBar(!boardStage.showOnePlyBar)}
+            aria-pressed={boardStage.showOnePlyBar}
+            title="Toggle built-in 1-Ply eval bar strip on board"
+            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+              vertical ? 'w-full text-center' : ''
+            } ${
+              boardStage.showOnePlyBar
+                ? 'border-sky-500/50 bg-sky-950/70 text-sky-200'
+                : 'border-neutral-800 bg-neutral-900/80 text-neutral-500 hover:text-neutral-300'
+            }`}
+          >
+            1P
+          </button>
+        </>
+      )}
+
       <button
         type="button"
-        onClick={() => setShowOnePlyBar(!boardStage.showOnePlyBar)}
-        aria-pressed={boardStage.showOnePlyBar}
-        title="Toggle built-in 1-Ply eval bar strip on board"
+        onClick={() => setShowMacroBar(!boardStage.showMacroBar)}
+        aria-pressed={boardStage.showMacroBar}
+        title="Toggle top board-frame Macro RTS strip"
         className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors ${
           vertical ? 'w-full text-center' : ''
         } ${
-          boardStage.showOnePlyBar
+          boardStage.showMacroBar
             ? 'border-sky-500/50 bg-sky-950/70 text-sky-200'
             : 'border-neutral-800 bg-neutral-900/80 text-neutral-500 hover:text-neutral-300'
         }`}
       >
-        1P
+        {vertical ? 'RTS' : 'Macro'}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setShowColorComplexStrip(!boardStage.showColorComplexStrip)}
+        aria-pressed={boardStage.showColorComplexStrip}
+        title="Toggle bottom board-frame Color Complex strip"
+        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+          vertical ? 'w-full text-center' : ''
+        } ${
+          boardStage.showColorComplexStrip
+            ? 'border-amber-500/50 bg-amber-950/70 text-amber-200'
+            : 'border-neutral-800 bg-neutral-900/80 text-neutral-500 hover:text-neutral-300'
+        }`}
+      >
+        CC
       </button>
     </WidgetWrap>
   );
@@ -284,8 +358,10 @@ export function HudQuickWidget({
   const hudConfig = useWorkbenchStore((s) => s.hudConfig);
   const setHudMasterEnabled = useWorkbenchStore((s) => s.setHudMasterEnabled);
   const applyHudPreset = useWorkbenchStore((s) => s.applyHudPreset);
+  const toggleActiveRecallMode = useWorkbenchStore((s) => s.toggleActiveRecallMode);
 
   const vertical = orientation === 'vertical';
+  const isRecallActive = hudConfig.activePresetId === 'active-recall';
 
   const cyclePreset = () => {
     const idx = HUD_PRESETS.findIndex((p) => p.id === hudConfig.activePresetId);
@@ -313,6 +389,23 @@ export function HudQuickWidget({
       >
         {hudConfig.enabled ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
         {!vertical && <span>HUD</span>}
+      </button>
+
+      <button
+        type="button"
+        onClick={toggleActiveRecallMode}
+        aria-pressed={isRecallActive}
+        title="Active-Recall Mode — clean resting board so you read the position first (hold Tab/C/P/L/E to peek)"
+        className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+          vertical ? 'w-full' : ''
+        } ${
+          isRecallActive
+            ? 'border-amber-500/60 bg-amber-950/75 text-amber-200'
+            : 'border-neutral-800 bg-neutral-900/90 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+        }`}
+      >
+        <Brain className="h-3 w-3" />
+        {!vertical && <span>Recall</span>}
       </button>
 
       {vertical ? (
@@ -434,5 +527,9 @@ export function renderLightWidget(
       return <HudQuickWidget variant={variant} orientation={orientation} />;
     case 'engine-status':
       return <EngineStatusWidget variant={variant} orientation={orientation} />;
+    case 'macro-rts':
+      return <MacroRtsBarWidget variant={variant} orientation={orientation} />;
+    case 'color-complex':
+      return <ColorComplexGaugeWidget variant={variant} orientation={orientation} />;
   }
 }

@@ -1,6 +1,8 @@
 import { type BoardOrientation, loadBoardColors, saveBoardColors } from '@minotaur-chess/hud';
 import {
   createHudConfigFromPreset,
+  HUD_PRESET_BY_ID,
+  type HudPresetId,
   setHudMasterEnabledInConfig,
   setTechniqueGroupEnabledInConfig,
   setTechniqueParamInConfig,
@@ -24,6 +26,7 @@ export function createHudSlice(
     reducedMotion: helpers.loadReducedMotion(),
     hudConfig: helpers.loadHudConfig(),
     highlightMask: null,
+    preRecallPresetId: null,
 
     dispatchInteraction: (event) => {
       set((state) => {
@@ -67,9 +70,36 @@ export function createHudSlice(
     },
 
     applyHudPreset: (presetId) => {
+      const currentPreset = get().hudConfig.activePresetId;
+      const isKnownNonRecall =
+        currentPreset !== 'active-recall' && currentPreset in HUD_PRESET_BY_ID;
       const next = createHudConfigFromPreset(presetId);
       helpers.saveHudConfig(next);
-      set({ hudConfig: next });
+      set((state) => ({
+        hudConfig: next,
+        preRecallPresetId:
+          presetId === 'active-recall'
+            ? isKnownNonRecall
+              ? (currentPreset as HudPresetId)
+              : (state.preRecallPresetId ?? 'lab')
+            : null,
+      }));
+    },
+
+    toggleActiveRecallMode: () => {
+      const state = get();
+      if (state.hudConfig.activePresetId === 'active-recall') {
+        const restore = state.preRecallPresetId ?? 'lab';
+        const next = createHudConfigFromPreset(restore);
+        helpers.saveHudConfig(next);
+        set({ hudConfig: next, preRecallPresetId: null });
+      } else {
+        const current = state.hudConfig.activePresetId;
+        const prev: HudPresetId = current in HUD_PRESET_BY_ID ? (current as HudPresetId) : 'lab';
+        const next = createHudConfigFromPreset('active-recall');
+        helpers.saveHudConfig(next);
+        set({ hudConfig: next, preRecallPresetId: prev });
+      }
     },
 
     toggleTechniqueById: (techniqueId) => {

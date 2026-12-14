@@ -9,7 +9,7 @@ import {
   hsvToHex,
   isValidHexColor,
   normalizeHexColor,
-} from './board/boardColors';
+} from '../board/boardColors';
 
 export interface BoardColorPickerProps {
   colors: BoardColors;

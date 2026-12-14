@@ -504,7 +504,9 @@ export function sanitizeOverlayWidgetLayout(
   for (const widgetId of ALL_WIDGET_IDS) {
     const entry = record[widgetId];
     if (!entry || typeof entry !== 'object') {
-      out[widgetId] = { kind: 'top-rail', order: fallbackRailOrder++ };
+      out[widgetId] = DEFAULT_TOP_RAIL_WIDGETS.includes(widgetId)
+        ? { kind: 'top-rail', order: fallbackRailOrder++ }
+        : { kind: 'hidden' };
       continue;
     }
     const obj = entry as Record<string, unknown>;

@@ -3,9 +3,11 @@ export type PanelId =
   | 'square-receipt'
   | 'move-preview'
   | 'live-context'
+  | 'color-complex'
   | 'hud-controls'
   | 'visual-key'
   | 'board-mirror'
+  | 'eval-disagreement'
   | 'eval-uci'
   | 'eval-1ply'
   | 'position'
@@ -13,7 +15,13 @@ export type PanelId =
   | 'maia'
   | 'engine-settings';
 
-export type WidgetId = 'board-controls' | 'board-stage-tools' | 'hud-quick' | 'engine-status';
+export type WidgetId =
+  | 'board-controls'
+  | 'board-stage-tools'
+  | 'hud-quick'
+  | 'engine-status'
+  | 'macro-rts'
+  | 'color-complex';
 
 export type PanelCategory = 'telemetry' | 'hud' | 'board' | 'engines';
 
@@ -72,6 +80,15 @@ export const PANEL_REGISTRY: Readonly<Record<PanelId, PanelSpec>> = {
     multiInstance: false,
     defaultDockZone: 'right',
   },
+  'color-complex': {
+    id: 'color-complex',
+    category: 'telemetry',
+    title: 'Color Complex & Bishops',
+    shortTitle: 'Complex',
+    description: 'Light/Dark complex dominance, weak-square counts, bishop configuration & quality',
+    multiInstance: false,
+    defaultDockZone: 'right',
+  },
   'hud-controls': {
     id: 'hud-controls',
     category: 'hud',
@@ -97,6 +114,15 @@ export const PANEL_REGISTRY: Readonly<Record<PanelId, PanelSpec>> = {
     shortTitle: 'Mirror',
     description: 'Synced dockable mini-board (with optional independent flip) for covered presets',
     multiInstance: true,
+    defaultDockZone: 'left',
+  },
+  'eval-disagreement': {
+    id: 'eval-disagreement',
+    category: 'board',
+    title: 'Disagreement Eval Bar',
+    shortTitle: 'Δ Eval',
+    description: 'Combined deep UCI vs. 1-ply horizon-disagreement evaluation bar',
+    multiInstance: false,
     defaultDockZone: 'left',
   },
   'eval-uci': {
@@ -179,6 +205,19 @@ export const WIDGET_REGISTRY: Readonly<Record<WidgetId, WidgetSpec>> = {
     title: 'Engine Status',
     shortTitle: 'Engines',
     description: 'Compact WASM, UCI, and Maia status and 1-click load pills',
+  },
+  'macro-rts': {
+    id: 'macro-rts',
+    title: 'Macro RTS Bar',
+    shortTitle: 'Macro',
+    description:
+      'Center diamond, development/rooks, space/mobility, mutual tension & color complex',
+  },
+  'color-complex': {
+    id: 'color-complex',
+    title: 'Color Complex Gauge',
+    shortTitle: 'Complex',
+    description: 'Detachable Light/Dark complex balance & bishop quality strip with hover-to-solo',
   },
 };
 

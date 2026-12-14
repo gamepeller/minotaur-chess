@@ -1,13 +1,16 @@
 import {
+  AxisTrack,
   EMPTY_EVAL_SNAPSHOT,
   EvalBar,
   type EvalBarDeltaBadge,
   formatEvalScore,
   formatSignedCp,
 } from '@minotaur-chess/hud';
-import { memo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useEngineCommands } from '../engines/EngineControllers';
 import { telemetryToEvalSnapshot } from '../hud-engine/boardModel';
+import { buildDisagreementAxisModel, type PvCompensationSlice } from '../hud-engine/evalAdapters';
+import { buildSquareMask } from '../hud-engine/spotlightMasks';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
 
 export const UciEvalBarView = memo(function UciEvalBarView({
@@ -86,6 +89,95 @@ export const OnePlyEvalBarView = memo(function OnePlyEvalBarView({
       accent="sky"
       tooltip={tooltip}
       widthClassName={widthClassName}
+    />
+  );
+});
+
+/**
+ * Combined Deep UCI vs. 0/1-Ply Disagreement Eval Bar rendered directly over `<AxisTrack>`.
+ * - Agreement intervals render crisp White/Black fill (`[0, min]` & `[max, 1]`).
+ * - Disagreement interval (`[min, max]`) renders a hatched horizon-divergence span (emerald for
+ *   hidden White edge, rose for hidden Black edge) — and accepts Phase 2 PV-Sweep compensation
+ *   slices with live board-square spotlight hooks at zero `@minotaur-chess/hud` cost.
+ */
+export const DisagreementEvalBarView = memo(function DisagreementEvalBarView({
+  widthClassName = 'w-10',
+  pvCompensationSlices = null,
+}: {
+  widthClassName?: string;
+  pvCompensationSlices?: readonly PvCompensationSlice[] | null;
+}) {
+  const orientation = useWorkbenchStore((s) => s.orientation);
+  const uciEval = useWorkbenchStore((s) => s.uciEval);
+  const uciChannel = useWorkbenchStore((s) => s.uciChannel);
+  const showEngineHints = useWorkbenchStore((s) => s.showEngineHints);
+  const telemetry = useWorkbenchStore((s) => s.telemetry);
+  const dragPreview = useWorkbenchStore((s) => s.dragPreview);
+  const setHighlightMask = useWorkbenchStore((s) => s.setHighlightMask);
+  const { loadUci } = useEngineCommands();
+
+  const handleHoverSquares = useCallback(
+    (squares: readonly string[] | null) => {
+      setHighlightMask(buildSquareMask(squares));
+    },
+    [setHighlightMask],
+  );
+
+  const handleRequestLoadUci = useCallback(() => {
+    void loadUci();
+  }, [loadUci]);
+
+  const model = useMemo(
+    () =>
+      buildDisagreementAxisModel({
+        uciEval,
+        uciStatus: uciChannel.status,
+        uciError: uciChannel.error,
+        showEngineHints,
+        telemetry,
+        dragPreview,
+        pvCompensationSlices,
+        onHoverSquares: handleHoverSquares,
+        onRequestLoadUci: handleRequestLoadUci,
+      }),
+    [
+      uciEval,
+      uciChannel.status,
+      uciChannel.error,
+      showEngineHints,
+      telemetry,
+      dragPreview,
+      pvCompensationSlices,
+      handleHoverSquares,
+      handleRequestLoadUci,
+    ],
+  );
+
+  return (
+    <AxisTrack
+      axis="vertical"
+      reverse={orientation === 'black'}
+      spans={model.spans}
+      ticks={model.ticks}
+      callouts={model.callouts}
+      guideAt={0.5}
+      guideColor="rgba(148, 163, 184, 0.55)"
+      guideThickness={1}
+      statusOverlay={model.statusOverlay}
+      className={`${widthClassName} self-stretch`}
+      backgroundColor="#171717"
+      borderColor={
+        model.hiddenAdvantageSide === 'w'
+          ? 'rgba(16, 185, 129, 0.5)'
+          : model.hiddenAdvantageSide === 'b'
+            ? 'rgba(244, 63, 94, 0.5)'
+            : 'rgba(14, 165, 233, 0.45)'
+      }
+      ariaLabel={`Combined UCI and 1-Ply evaluation: ${model.ariaValueText}`}
+      ariaValueNow={model.ariaValueNow}
+      ariaValueText={model.ariaValueText}
+      tooltip={model.tooltip}
+      testId="disagreement-eval-bar"
     />
   );
 });

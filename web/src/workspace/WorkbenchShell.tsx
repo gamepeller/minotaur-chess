@@ -22,6 +22,8 @@ import {
 } from '../panels/TelemetryPanels';
 import {
   BoardMirrorPanel,
+  ColorComplexPanel,
+  DisagreementEvalPanel,
   EngineSettingsPanel,
   MaiaPanel,
   OnePlyEvalPanel,
@@ -348,6 +350,9 @@ export function WorkbenchShell() {
       case 'live-context':
         content = <LiveContextPanel />;
         break;
+      case 'color-complex':
+        content = <ColorComplexPanel />;
+        break;
       case 'hud-controls':
         content = <HudControlsPanel />;
         break;
@@ -356,6 +361,9 @@ export function WorkbenchShell() {
         break;
       case 'board-mirror':
         content = <BoardMirrorPanel tabId={node.getId()} />;
+        break;
+      case 'eval-disagreement':
+        content = <DisagreementEvalPanel />;
         break;
       case 'eval-uci':
         content = <UciEvalPanel />;

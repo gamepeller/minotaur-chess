@@ -5,8 +5,14 @@ import {
   useState,
 } from 'react';
 import { MinotaurBoardSurface } from '../components/MinotaurBoardSurface';
-import { OnePlyEvalBarView, UciEvalBarView } from '../panels/EvalBarWidgets';
+import {
+  DisagreementEvalBarView,
+  OnePlyEvalBarView,
+  UciEvalBarView,
+} from '../panels/EvalBarWidgets';
 import { useWorkbenchStore } from '../state/WorkbenchStoreProvider';
+import { ColorComplexGaugeWidget } from '../widgets/ColorComplexGaugeWidget';
+import { MacroRtsBarWidget } from '../widgets/MacroRtsBarWidget';
 import {
   clampSovereignBoardPx,
   DEFAULT_SOVEREIGN_BOARD_PX,
@@ -33,11 +39,10 @@ function ResizeCornerIcon() {
 }
 
 /**
- * Layer 0 — Sovereign Global Board Stage.
- * Lives permanently beneath FlexLayout at the user's exact `boardStage.sizePx`.
- * Never automatically grows or shrinks when panels open, close, move, or resize.
- * - `pinToCenter: true` (default): pinned dead-center in the workspace stage.
- * - `pinToCenter: false`: glides to the center of the open `board-spacer` rect at fixed size.
+ * Layer 0 — Sovereign Global Board Stage with 4 optional board-locked rails (`top`, `bottom`,
+ * `left`, `right`) aligned tightly to the user's exact `boardStage.sizePx × sizePx` board.
+ * - Never auto-grows or auto-shrinks when panels open, close, move, or resize.
+ * - Toggling any of the 4 board-frame rails preserves the board's exact pixel size.
  */
 export function SovereignBoardLayer() {
   const boardStage = useWorkbenchStore((s) => s.boardStage);
@@ -56,8 +61,19 @@ export function SovereignBoardLayer() {
   } | null>(null);
 
   const sizePx = boardStage.sizePx;
-  const showUciStrip = boardStage.showUciBar && showEngineHints;
-  const showOnePlyStrip = boardStage.showOnePlyBar;
+  const evalBarMode = boardStage.evalBarMode;
+  const showDisagreementStrip =
+    (evalBarMode === 'disagreement' || evalBarMode === 'both') &&
+    (boardStage.showUciBar || boardStage.showOnePlyBar);
+  const showSplitUciStrip =
+    (evalBarMode === 'split' || evalBarMode === 'both') && boardStage.showUciBar && showEngineHints;
+  const showSplitOnePlyStrip =
+    (evalBarMode === 'split' || evalBarMode === 'both') && boardStage.showOnePlyBar;
+
+  const hasLeftRail = showDisagreementStrip || showSplitUciStrip;
+  const hasRightRail = showSplitOnePlyStrip;
+  const hasTopRail = boardStage.showMacroBar;
+  const hasBottomRail = boardStage.showColorComplexStrip;
 
   const handleResizePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -127,10 +143,44 @@ export function SovereignBoardLayer() {
         className="absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-150 ease-out motion-reduce:transition-none"
         style={anchorStyle}
       >
-        <div className="flex items-stretch justify-center gap-2" style={{ height: sizePx }}>
-          {showUciStrip && <UciEvalBarView widthClassName="w-8" />}
+        {/* 4-Rail Board Frame Grid: Top/Bottom matched to exact board width, Left/Right to exact board height */}
+        <div
+          className="grid items-stretch justify-items-stretch"
+          style={{
+            gridTemplateColumns: `auto ${sizePx}px auto`,
+            gridTemplateRows: `auto ${sizePx}px auto`,
+          }}
+        >
+          {/* Top Board-Frame Rail (Macro RTS Bar) */}
+          {hasTopRail && (
+            <div
+              data-board-rail="top"
+              className="col-start-2 row-start-1 mb-1.5 min-w-0"
+              style={{ width: sizePx }}
+            >
+              <MacroRtsBarWidget variant="board-rail" orientation="horizontal" />
+            </div>
+          )}
 
-          <div className="relative shrink-0" style={{ width: sizePx, height: sizePx }}>
+          {/* Left Board-Frame Rail (Disagreement and/or Split UCI Eval Bar) */}
+          {hasLeftRail && (
+            <div
+              data-board-rail="left"
+              className="col-start-1 row-start-2 mr-2 flex items-stretch gap-1.5"
+              style={{ height: sizePx }}
+            >
+              {showDisagreementStrip && <DisagreementEvalBarView widthClassName="w-10" />}
+              {showSplitUciStrip && (
+                <UciEvalBarView widthClassName={evalBarMode === 'both' ? 'w-7' : 'w-8'} />
+              )}
+            </div>
+          )}
+
+          {/* Center Sovereign Chessboard (exact user-set sizePx × sizePx) */}
+          <div
+            className="relative col-start-2 row-start-2 shrink-0"
+            style={{ width: sizePx, height: sizePx }}
+          >
             <MinotaurBoardSurface boardId="sovereign-main-board" />
 
             {/* Sovereign Board Resize Handle (explicit user-driven size only) */}
@@ -168,7 +218,27 @@ export function SovereignBoardLayer() {
             )}
           </div>
 
-          {showOnePlyStrip && <OnePlyEvalBarView widthClassName="w-9" />}
+          {/* Right Board-Frame Rail (Split 1-Ply Eval Bar) */}
+          {hasRightRail && (
+            <div
+              data-board-rail="right"
+              className="col-start-3 row-start-2 ml-2 flex items-stretch gap-1.5"
+              style={{ height: sizePx }}
+            >
+              <OnePlyEvalBarView widthClassName={evalBarMode === 'both' ? 'w-8' : 'w-9'} />
+            </div>
+          )}
+
+          {/* Bottom Board-Frame Rail (Optional Color Complex Strip) */}
+          {hasBottomRail && (
+            <div
+              data-board-rail="bottom"
+              className="col-start-2 row-start-3 mt-1.5 min-w-0"
+              style={{ width: sizePx }}
+            >
+              <ColorComplexGaugeWidget variant="board-rail" orientation="horizontal" />
+            </div>
+          )}
         </div>
 
         {moveError && (

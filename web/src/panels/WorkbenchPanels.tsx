@@ -12,8 +12,9 @@ import { fetchRandomPosition, RANDOM_POSITION_SOURCES } from '../game/randomFenC
 import { UciEngineNotice } from '../game/UciEngineNotice';
 import { TELEMETRY_PRESET_POSITIONS } from '../minotaur/presetPositions';
 import { useWorkbenchStore, useWorkbenchStoreApi } from '../state/WorkbenchStoreProvider';
+import { ColorComplexGaugeWidget } from '../widgets/ColorComplexGaugeWidget';
 import { useWorkspaceActions } from '../workspace/WorkspaceActionsContext';
-import { OnePlyEvalBarView, UciEvalBarView } from './EvalBarWidgets';
+import { DisagreementEvalBarView, OnePlyEvalBarView, UciEvalBarView } from './EvalBarWidgets';
 
 /**
  * Synced dockable Board Mirror panel for presets that obscure the global Sovereign Board
@@ -77,6 +78,63 @@ export function BoardMirrorPanel({ tabId }: { tabId?: string }) {
           />
         </div>
       </div>
+    </PanelShell>
+  );
+}
+
+export function DisagreementEvalPanel() {
+  const evalBarMode = useWorkbenchStore((s) => s.boardStage.evalBarMode);
+  const setEvalBarMode = useWorkbenchStore((s) => s.setEvalBarMode);
+
+  return (
+    <PanelShell
+      ariaLabel="Combined UCI vs 1-Ply Disagreement Eval Bar"
+      tight
+      header={
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="font-mono text-emerald-300">Δ UCI vs 1-Ply</span>
+          <button
+            type="button"
+            onClick={() =>
+              setEvalBarMode(evalBarMode === 'disagreement' ? 'split' : 'disagreement')
+            }
+            title="Switch board frame between combined Disagreement bar and split UCI/1P bars"
+            className="rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] text-neutral-300 hover:border-neutral-700"
+          >
+            Board: {evalBarMode}
+          </button>
+        </div>
+      }
+    >
+      <div className="flex h-full min-h-[180px] items-stretch justify-center py-1">
+        <DisagreementEvalBarView widthClassName="w-11" />
+      </div>
+    </PanelShell>
+  );
+}
+
+export function ColorComplexPanel() {
+  const showStrip = useWorkbenchStore((s) => s.boardStage.showColorComplexStrip);
+  const setShowStrip = useWorkbenchStore((s) => s.setShowColorComplexStrip);
+
+  return (
+    <PanelShell
+      ariaLabel="Color Complex and Bishop Quality"
+      header={
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="font-mono text-sky-300">Light / Dark Complex</span>
+          <button
+            type="button"
+            onClick={() => setShowStrip(!showStrip)}
+            title="Toggle bottom board-frame Color Complex strip"
+            className="rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] text-neutral-300 hover:border-neutral-700"
+          >
+            Board Rail: {showStrip ? 'On' : 'Off'}
+          </button>
+        </div>
+      }
+    >
+      <ColorComplexGaugeWidget variant="panel" />
     </PanelShell>
   );
 }

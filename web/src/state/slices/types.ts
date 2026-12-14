@@ -16,6 +16,7 @@ import type { HudPresetId } from '../../hud-engine/presets';
 import type { HudPipelineConfig, TechniqueGroupId } from '../../hud-engine/techniques';
 import type { InteractionEvent, InteractionState } from '../../minotaur/interactionFsm';
 import type {
+  BoardEvalBarMode,
   BoardStageSettings,
   WorkspacePresetId,
   WorkspaceSnapshot,
@@ -108,6 +109,8 @@ export interface HudSlice {
   hudConfig: HudPipelineConfig;
   /** Optional 64-square spotlight mask pushed by hovering peripheral widgets (Center, Color Complex). */
   highlightMask: Float32Array | null;
+  /** Preset remembered before switching into Active-Recall mode so toggling back restores it. */
+  preRecallPresetId: HudPresetId | null;
 
   dispatchInteraction: (event: InteractionEvent) => void;
   flipOrientation: () => void;
@@ -118,6 +121,7 @@ export interface HudSlice {
   setHighlightMask: (mask: Float32Array | null) => void;
   setHudMasterEnabled: (enabled: boolean) => void;
   applyHudPreset: (presetId: HudPresetId) => void;
+  toggleActiveRecallMode: () => void;
   toggleTechniqueById: (techniqueId: string) => void;
   setTechniqueGroupEnabledById: (groupId: TechniqueGroupId, enabled: boolean) => void;
   setTechniqueParam: (techniqueId: string, paramName: string, value: ParamValue) => void;
@@ -136,8 +140,11 @@ export interface WorkspaceSlice {
 
   setBoardSizePx: (sizePx: number) => void;
   setPinToCenter: (pin: boolean) => void;
+  setEvalBarMode: (mode: BoardEvalBarMode) => void;
   setShowUciBar: (show: boolean) => void;
   setShowOnePlyBar: (show: boolean) => void;
+  setShowMacroBar: (show: boolean) => void;
+  setShowColorComplexStrip: (show: boolean) => void;
   setSpacerRect: (rect: SpacerRect | null) => void;
   commitFlexLayoutJson: (json: IJsonModel, validTabIds?: ReadonlySet<string>) => void;
   applyWorkspacePreset: (presetId: WorkspacePresetId) => void;

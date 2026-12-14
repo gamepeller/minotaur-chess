@@ -53,6 +53,17 @@ export function createWorkspaceSlice(
       });
     },
 
+    setEvalBarMode: (evalBarMode) => {
+      set((state) => {
+        const nextState = {
+          ...state,
+          boardStage: { ...state.boardStage, evalBarMode },
+        };
+        persistWorkspaceFrom(nextState);
+        return { boardStage: nextState.boardStage };
+      });
+    },
+
     setShowUciBar: (showUciBar) => {
       set((state) => {
         const nextState = {
@@ -69,6 +80,28 @@ export function createWorkspaceSlice(
         const nextState = {
           ...state,
           boardStage: { ...state.boardStage, showOnePlyBar },
+        };
+        persistWorkspaceFrom(nextState);
+        return { boardStage: nextState.boardStage };
+      });
+    },
+
+    setShowMacroBar: (showMacroBar) => {
+      set((state) => {
+        const nextState = {
+          ...state,
+          boardStage: { ...state.boardStage, showMacroBar },
+        };
+        persistWorkspaceFrom(nextState);
+        return { boardStage: nextState.boardStage };
+      });
+    },
+
+    setShowColorComplexStrip: (showColorComplexStrip) => {
+      set((state) => {
+        const nextState = {
+          ...state,
+          boardStage: { ...state.boardStage, showColorComplexStrip },
         };
         persistWorkspaceFrom(nextState);
         return { boardStage: nextState.boardStage };

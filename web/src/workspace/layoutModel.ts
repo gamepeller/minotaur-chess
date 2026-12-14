@@ -29,16 +29,23 @@ export const DEFAULT_SOVEREIGN_BOARD_PX = 560;
 export const SOVEREIGN_BOARD_STEP_PX = 24;
 
 export type WorkspacePresetId = 'workbench' | 'full-telemetry' | 'zen-play' | 'covered-mirror';
+export type BoardEvalBarMode = 'disagreement' | 'split' | 'both';
 
 export interface BoardStageSettings {
   /** Explicit sovereign square board size in CSS px — never auto-grown or auto-shrunk by panels. */
   sizePx: number;
   /** True: pinned dead-center of viewport. False: glides to center of open board-spacer rect. */
   pinToCenter: boolean;
-  /** Toggle built-in board-locked UCI Eval Bar strip (left of board). */
+  /** Eval bar framing mode on left/right rails: combined Disagreement bar, classic split, or both. */
+  evalBarMode: BoardEvalBarMode;
+  /** Toggle built-in board-locked UCI / Disagreement Eval Bar strip. */
   showUciBar: boolean;
-  /** Toggle built-in board-locked 1-Ply Eval Bar strip (right of board). */
+  /** Toggle built-in board-locked 1-Ply Eval Bar strip. */
   showOnePlyBar: boolean;
+  /** Toggle built-in top board-frame rail hosting the Macro RTS instrument strip. */
+  showMacroBar: boolean;
+  /** Toggle built-in bottom board-frame rail hosting the Color Complex strip. */
+  showColorComplexStrip: boolean;
 }
 
 export interface WorkspaceSnapshot {
@@ -59,8 +66,11 @@ export interface WorkspacePresetSpec {
 export const DEFAULT_BOARD_STAGE_SETTINGS: BoardStageSettings = {
   sizePx: DEFAULT_SOVEREIGN_BOARD_PX,
   pinToCenter: true,
+  evalBarMode: 'disagreement',
   showUciBar: true,
   showOnePlyBar: true,
+  showMacroBar: true,
+  showColorComplexStrip: false,
 };
 
 export function clampSovereignBoardPx(value: number): number {
@@ -311,7 +321,12 @@ export function buildZenPlayPreset(): WorkspaceSnapshot {
     presetId: 'zen-play',
     flexLayout: normalizeFlexLayoutJson(flexLayout),
     widgets: createDefaultOverlayLayout(['board-controls', 'board-stage-tools', 'hud-quick']),
-    board: { ...DEFAULT_BOARD_STAGE_SETTINGS, sizePx: 620 },
+    board: {
+      ...DEFAULT_BOARD_STAGE_SETTINGS,
+      sizePx: 620,
+      showMacroBar: false,
+      showColorComplexStrip: false,
+    },
   };
 }
 
@@ -727,6 +742,10 @@ export function openOrFocusPanelInModel(
   return added instanceof TabNode ? added : null;
 }
 
+function isValidBoardEvalBarMode(value: unknown): value is BoardEvalBarMode {
+  return value === 'disagreement' || value === 'split' || value === 'both';
+}
+
 export function sanitizeBoardStageSettings(raw: unknown): BoardStageSettings {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_BOARD_STAGE_SETTINGS };
@@ -737,8 +756,19 @@ export function sanitizeBoardStageSettings(raw: unknown): BoardStageSettings {
       typeof obj.sizePx === 'number' ? obj.sizePx : DEFAULT_SOVEREIGN_BOARD_PX,
     ),
     pinToCenter: typeof obj.pinToCenter === 'boolean' ? obj.pinToCenter : true,
+    evalBarMode: isValidBoardEvalBarMode(obj.evalBarMode)
+      ? obj.evalBarMode
+      : DEFAULT_BOARD_STAGE_SETTINGS.evalBarMode,
     showUciBar: typeof obj.showUciBar === 'boolean' ? obj.showUciBar : true,
     showOnePlyBar: typeof obj.showOnePlyBar === 'boolean' ? obj.showOnePlyBar : true,
+    showMacroBar:
+      typeof obj.showMacroBar === 'boolean'
+        ? obj.showMacroBar
+        : DEFAULT_BOARD_STAGE_SETTINGS.showMacroBar,
+    showColorComplexStrip:
+      typeof obj.showColorComplexStrip === 'boolean'
+        ? obj.showColorComplexStrip
+        : DEFAULT_BOARD_STAGE_SETTINGS.showColorComplexStrip,
   };
 }
 

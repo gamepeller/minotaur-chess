@@ -343,6 +343,7 @@ export function HudControlsPanel() {
   const soloTarget = useWorkbenchStore((s) => getActiveSoloTarget(s.interaction));
   const setHudMasterEnabled = useWorkbenchStore((s) => s.setHudMasterEnabled);
   const applyHudPreset = useWorkbenchStore((s) => s.applyHudPreset);
+  const toggleActiveRecallMode = useWorkbenchStore((s) => s.toggleActiveRecallMode);
   const toggleTechniqueById = useWorkbenchStore((s) => s.toggleTechniqueById);
   const setTechniqueGroupEnabledById = useWorkbenchStore((s) => s.setTechniqueGroupEnabledById);
   const setTechniqueParam = useWorkbenchStore((s) => s.setTechniqueParam);
@@ -375,9 +376,13 @@ export function HudControlsPanel() {
               tone="sky"
               onClick={() => setHudMasterEnabled(!hudConfig.enabled)}
             />
-            <span className="font-mono text-[10px] uppercase text-neutral-500">
-              {hudConfig.activePresetId}
-            </span>
+            <HudChip
+              label="Active Recall"
+              active={hudConfig.activePresetId === 'active-recall'}
+              tone="amber"
+              title="Toggle Active-Recall Mode (hides resting overlays; hold Tab/C/P/L/E to peek)"
+              onClick={toggleActiveRecallMode}
+            />
           </div>
           <div className="flex items-center gap-1.5">
             {soloTarget && (

@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { instantiateTelemetryWasm, type PositionTelemetry } from '@minotaur-chess/telemetry';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { STENCIL_LIGHT_SQUARES } from '../hud-engine/spotlightMasks';
+import { getActiveSoloTarget } from '../minotaur/interactionFsm';
 import { HudControlsPanel, VisualKeyPanel } from '../panels/HudPanels';
 import {
   LiveContextPanel,
@@ -13,6 +15,8 @@ import {
 } from '../panels/TelemetryPanels';
 import {
   BoardMirrorPanel,
+  ColorComplexPanel,
+  DisagreementEvalPanel,
   EngineSettingsPanel,
   MaiaPanel,
   OnePlyEvalPanel,
@@ -45,12 +49,32 @@ function resolveWasmPath(): string {
   throw new Error(`Missing minotaur_telemetry.wasm from ${process.cwd()}.`);
 }
 
+function loadLichessCorpusSlot(slotName: string): string {
+  for (const rel of [
+    '../telemetry/fixtures/lichess_corpus.json',
+    'telemetry/fixtures/lichess_corpus.json',
+    'fixtures/lichess_corpus.json',
+  ]) {
+    const abs = resolve(process.cwd(), rel);
+    if (existsSync(abs)) {
+      const parsed = JSON.parse(readFileSync(abs, 'utf-8')) as {
+        slots: Record<string, string>;
+        positions: Array<{ fen: string }>;
+      };
+      return parsed.slots[slotName] ?? parsed.positions[0].fen;
+    }
+  }
+  throw new Error(`Missing telemetry/fixtures/lichess_corpus.json from ${process.cwd()}.`);
+}
+
 describe('workbench DOM mount & cross-panel wiring', () => {
   let startposTelemetry: PositionTelemetry;
+  let complexTelemetry: PositionTelemetry;
 
   beforeAll(async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
     startposTelemetry = wasm.analyzeFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    complexTelemetry = wasm.analyzeFen(loadLichessCorpusSlot('bad_bishop_french'));
   });
 
   afterEach(() => {
@@ -66,9 +90,11 @@ describe('workbench DOM mount & cross-panel wiring', () => {
       <SquareReceiptPanel key="square-receipt" tabId="tab-1" />,
       <MovePreviewPanel key="move-preview" />,
       <LiveContextPanel key="live-context" />,
+      <ColorComplexPanel key="color-complex" />,
       <HudControlsPanel key="hud-controls" />,
       <VisualKeyPanel key="visual-key" />,
       <BoardMirrorPanel key="board-mirror" tabId="mirror-1" />,
+      <DisagreementEvalPanel key="eval-disagreement" />,
       <UciEvalPanel key="eval-uci" />,
       <OnePlyEvalPanel key="eval-1ply" />,
       <PositionPanel key="position" />,
@@ -372,5 +398,117 @@ describe('workbench DOM mount & cross-panel wiring', () => {
       store.getState().dispatchInteraction({ type: 'MAIA_HOVER', move: null });
     });
     expect(container.textContent).not.toContain('51.4%');
+  });
+
+  it('wires 4-rail SovereignBoardLayer, Disagreement Eval Bar, Macro RTS hover spotlights, Color Complex hover-to-solo, and Active-Recall toggle', () => {
+    const store = createWorkbenchStore({ persist: false });
+    store.getState().setTelemetry(startposTelemetry);
+    store.getState().setUciChannel({ status: 'ready', label: 'Test UCI', error: null, version: 1 });
+    store.getState().setUciEval({
+      scoreCp: startposTelemetry.summary.total_1ply_cp + 220,
+      scoreMate: null,
+      terminalOutcome: null,
+      depth: 18,
+      bestMove: 'e2e4',
+      isSearching: false,
+    });
+    store.getState().setBoardSizePx(600);
+
+    const { container } = render(
+      <WorkbenchStoreProvider store={store}>
+        <OverlayDragProvider>
+          <TopDockRail />
+          <SovereignBoardLayer />
+        </OverlayDragProvider>
+      </WorkbenchStoreProvider>,
+    );
+
+    // Default mode: top Macro RTS rail + left Disagreement Eval Bar rail (hatched gap + Δ callout)
+    expect(container.querySelector('[data-board-rail="top"]')).toBeTruthy();
+    expect(container.querySelector('[data-board-rail="left"]')).toBeTruthy();
+    expect(container.querySelector('[data-board-rail="right"]')).toBeNull();
+    expect(container.querySelector('[data-board-rail="bottom"]')).toBeNull();
+    const disagreementBar = screen.getByTestId('disagreement-eval-bar');
+    expect(disagreementBar.querySelector('[data-axis-span="disagreement-gap"]')).toBeTruthy();
+    expect(disagreementBar.textContent).toContain('Δ+2.2');
+
+    // Hovering a 2×2 Center Diamond cell (d4) in MacroRtsBarWidget pushes single-square highlightMask
+    const d4Cell = container.querySelector('[data-mini-grid-cell="d4"]') as HTMLElement;
+    expect(d4Cell).toBeTruthy();
+    fireEvent.mouseEnter(d4Cell);
+    expect(store.getState().highlightMask).not.toBeNull();
+    expect(store.getState().highlightMask?.[3 * 8 + 3]).toBe(1);
+    fireEvent.mouseLeave(d4Cell);
+    expect(store.getState().highlightMask).toBeNull();
+
+    // Hovering Light complex cell in MacroRtsBarWidget pushes STENCIL_LIGHT_SQUARES mask
+    const lightCell = container.querySelector(
+      '[data-mini-grid-cell="light-complex"]',
+    ) as HTMLElement;
+    expect(lightCell).toBeTruthy();
+    fireEvent.mouseEnter(lightCell);
+    expect(store.getState().highlightMask).toBe(STENCIL_LIGHT_SQUARES);
+    fireEvent.mouseLeave(lightCell);
+    expect(store.getState().highlightMask).toBeNull();
+
+    // Switching evalBarMode -> 'split' & enabling bottom Color Complex rail preserves exact 600px board size
+    act(() => {
+      store.getState().setEvalBarMode('split');
+      store.getState().setShowColorComplexStrip(true);
+    });
+    expect(container.querySelector('[data-board-rail="right"]')).toBeTruthy();
+    expect(container.querySelector('[data-board-rail="bottom"]')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('slider', { name: 'Resize sovereign chessboard' })
+        .getAttribute('aria-valuenow'),
+    ).toBe('600');
+
+    // Hovering the bottom Color Complex gauge tile triggers SOLO_START for complex.colorComplex
+    const lightGauge = container.querySelector(
+      '[data-mini-grid-cell="light-gauge"]',
+    ) as HTMLElement;
+    expect(lightGauge).toBeTruthy();
+    fireEvent.mouseEnter(lightGauge);
+    expect(getActiveSoloTarget(store.getState().interaction)).toBe('complex.colorComplex');
+    fireEvent.mouseLeave(lightGauge);
+    expect(getActiveSoloTarget(store.getState().interaction)).toBeNull();
+
+    // Active-Recall 1-click quick toggle switches from Tactics -> Active Recall -> back to Tactics!
+    act(() => {
+      store.getState().applyHudPreset('tactics');
+    });
+    expect(store.getState().hudConfig.activePresetId).toBe('tactics');
+    const recallBtn = screen.getByRole('button', { name: /Recall/ });
+    fireEvent.click(recallBtn);
+    expect(store.getState().hudConfig.activePresetId).toBe('active-recall');
+    fireEvent.click(recallBtn);
+    expect(store.getState().hudConfig.activePresetId).toBe('tactics');
+  });
+
+  it('renders MacroRtsBarWidget and ColorComplexPanel with real Lichess middlegame bishop & complex metrics', () => {
+    const store = createWorkbenchStore({ persist: false });
+    store.getState().loadFenPosition(complexTelemetry.fen, 'custom', null);
+    store.getState().setTelemetry(complexTelemetry, complexTelemetry.fen);
+
+    const { container } = render(
+      <WorkbenchStoreProvider store={store}>
+        <OverlayDragProvider>
+          <SovereignBoardLayer />
+          <ColorComplexPanel />
+        </OverlayDragProvider>
+      </WorkbenchStoreProvider>,
+    );
+
+    const macroBar = screen.getByTestId('macro-rts-bar');
+    expect(macroBar.textContent).toContain('CTR');
+    expect(macroBar.textContent).toContain('SPC');
+    expect(macroBar.textContent).toContain('MOB');
+    expect(macroBar.textContent).toContain('CC');
+
+    const complexGauge = screen.getByTestId('color-complex-gauge');
+    expect(complexGauge.textContent).toContain('Bishops');
+    expect(container.querySelector('[data-mini-grid-cell="light-gauge"]')).toBeTruthy();
+    expect(container.querySelector('[data-mini-grid-cell="dark-gauge"]')).toBeTruthy();
   });
 });
