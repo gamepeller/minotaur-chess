@@ -68,8 +68,6 @@ flowchart LR
 
 Prerequisites for full local builds (including C++20 → WASM): `git`, `just`, `node`, `pnpm`, `uv`, `cmake`, `ninja`, and `emsdk`. Run `just doctor` to compare local versions against [toolchains.json](toolchains.json).
 
-> **Shell note:** `justfile` recipes currently use Windows PowerShell syntax (cross-platform Linux/macOS recipes are queued in [docs/backlog.md](docs/backlog.md)). On Linux/macOS, run the underlying `pnpm`, `uv`, and `emcmake` commands directly (see [.github/workflows/ci.yml](.github/workflows/ci.yml)).
-
 ```sh
 # 1. Install JS workspace packages and Python binding dependencies
 just setup

@@ -86,10 +86,12 @@ jobs:
 
           SHARED_EXACT = {
               "toolchains.json",
+              "justfile",
               "package.json",
               "pnpm-lock.yaml",
               "pnpm-workspace.yaml",
               "tsconfig.base.json",
+              "tools/build_wasm.py",
               "tools/check_licenses.py",
               "tools/check_toolchains.py",
               ".github/workflows/ci.yml",
@@ -122,15 +124,18 @@ jobs:
           import json, os
           tc = json.loads(open("toolchains.json", encoding="utf-8").read())
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              for key in ("emscripten", "node", "pnpm", "python", "uv"):
+              for key in ("emscripten", "node", "pnpm", "python", "uv", "just"):
                   fh.write(f"{key}={tc[key]}\n")
           PY
 
+      - name: Setup just (pinned)
+        uses: extractions/setup-just@v4
+        with:
+          just-version: ${{ steps.tc.outputs.just }}
+
       - name: Run permissive license & toolchain-sync guardrails
         shell: bash
-        run: |
-          python3 tools/check_licenses.py
-          python3 tools/check_toolchains.py
+        run: just check-licenses check-toolchains
 
       - name: Setup Emscripten (pinned) & Ninja
         if: steps.changes.outputs.run_engine == 'true'
@@ -142,20 +147,8 @@ jobs:
 
       - name: Build standalone minotaur_telemetry.wasm & log size
         if: steps.changes.outputs.run_engine == 'true'
-        working-directory: telemetry/engine
         shell: bash
-        run: |
-          emcmake cmake --preset wasm
-          cmake --build --preset wasm
-          mkdir -p ../ts/dist ../../web/public/wasm
-          cp build-wasm/minotaur_telemetry.wasm ../ts/dist/minotaur_telemetry.wasm
-          cp build-wasm/minotaur_telemetry.wasm ../../web/public/wasm/minotaur_telemetry.wasm
-          SIZE=$(stat -c%s build-wasm/minotaur_telemetry.wasm)
-          KB=$(python3 -c "print(round($SIZE / 1024, 1))")
-          echo "WASM bundle size: ${SIZE} bytes (${KB} KB)"
-          if [[ "$SIZE" -gt 2097152 ]]; then
-            echo "::warning::WASM bundle size (${KB} KB) exceeds 2 MB soft threshold"
-          fi
+        run: just build-wasm
 
       - if: steps.changes.outputs.run_js == 'true' || steps.changes.outputs.run_sandbox == 'true'
         uses: pnpm/action-setup@v4
@@ -173,21 +166,13 @@ jobs:
         shell: bash
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec biome check .
-          pnpm -r typecheck
-          pnpm -r test
+          just test-js
           pnpm -r build
 
       - name: Export and verify standalone sandbox bundle
         if: steps.changes.outputs.run_sandbox == 'true'
         shell: bash
-        run: |
-          python3 tools/export_sandbox.py --out build/sandbox
-          cd build/sandbox
-          npm install --no-audit --no-fund
-          npm run typecheck
-          npm test
-          npm run build
+        run: just test-sandbox
 
       - if: steps.changes.outputs.run_python == 'true'
         uses: astral-sh/setup-uv@v5
@@ -197,9 +182,7 @@ jobs:
 
       - name: Lint and run Python wasmtime binding tests
         if: steps.changes.outputs.run_python == 'true'
-        working-directory: telemetry/python
         shell: bash
         run: |
-          uv sync --dev --frozen
-          uv run ruff check .
-          uv run pytest
+          uv sync --directory telemetry/python --dev --frozen
+          just test-py

@@ -13,6 +13,7 @@ on:
       - 'telemetry/fixtures/**'
       - 'docs/**'
       - 'toolchains.json'
+      - 'tools/build_wasm.py'
       - 'tools/export_sandbox.py'
       - 'tools/sandbox_templates/**'
       - '.github/workflows/sync-to-sandbox.yml'
@@ -82,16 +83,8 @@ jobs:
 
       - name: Build standalone minotaur_telemetry.wasm
         if: steps.cfg.outputs.configured == 'true'
-        working-directory: telemetry/engine
         shell: bash
-        run: |
-          emcmake cmake --preset wasm
-          cmake --build --preset wasm
-          mkdir -p ../ts/dist ../../web/public/wasm
-          cp build-wasm/minotaur_telemetry.wasm ../ts/dist/minotaur_telemetry.wasm
-          cp build-wasm/minotaur_telemetry.wasm ../../web/public/wasm/minotaur_telemetry.wasm
-          SIZE=$(stat -c%s build-wasm/minotaur_telemetry.wasm)
-          echo "WASM bundle size: ${SIZE} bytes"
+        run: python3 tools/build_wasm.py
 
       - name: Export standalone sandbox tree
         if: steps.cfg.outputs.configured == 'true'

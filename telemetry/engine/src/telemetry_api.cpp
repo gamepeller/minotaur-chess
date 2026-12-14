@@ -35,10 +35,36 @@ inline const char* sq_str(int8_t sq) noexcept {
     return (sq >= 0 && sq < 64) ? kSquareNames[sq] : nullptr;
 }
 
+inline const char* piece_str(int8_t pt) noexcept {
+    return (pt >= 0 && pt < 6) ? kPieceLetters[pt] : nullptr;
+}
+
+inline const char* colored_piece_str(int8_t color, int8_t pt) noexcept {
+    return (color >= 0 && color < 2 && pt >= 0 && pt < 6) ? kColoredPieces[color][pt] : nullptr;
+}
+
+inline void add_sq_or_null(yyjson_mut_doc* doc, yyjson_mut_val* obj, const char* key, int8_t sq) noexcept {
+    if (const char* name = sq_str(sq)) {
+        yyjson_mut_obj_add_str(doc, obj, key, name);
+    } else {
+        yyjson_mut_obj_add_null(doc, obj, key);
+    }
+}
+
+inline void add_piece_or_null(yyjson_mut_doc* doc, yyjson_mut_val* obj, const char* key, int8_t pt) noexcept {
+    if (const char* name = piece_str(pt)) {
+        yyjson_mut_obj_add_str(doc, obj, key, name);
+    } else {
+        yyjson_mut_obj_add_null(doc, obj, key);
+    }
+}
+
 void add_sq_array(yyjson_mut_doc* doc, yyjson_mut_val* parent, const char* key, const std::vector<int8_t>& sqs) {
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, parent, key);
     for (int8_t s : sqs) {
-        yyjson_mut_arr_add_str(doc, arr, kSquareNames[s]);
+        if (const char* name = sq_str(s)) {
+            yyjson_mut_arr_add_str(doc, arr, name);
+        }
     }
 }
 
@@ -64,16 +90,8 @@ void add_term_object(
     if (include_side) {
         yyjson_mut_obj_add_str(doc, obj, "side", t.side == 0 ? "w" : "b");
     }
-    if (t.ref >= 0 && t.ref < 64) {
-        yyjson_mut_obj_add_str(doc, obj, "ref", kSquareNames[t.ref]);
-    } else {
-        yyjson_mut_obj_add_null(doc, obj, "ref");
-    }
-    if (t.ref2 >= 0 && t.ref2 < 64) {
-        yyjson_mut_obj_add_str(doc, obj, "ref2", kSquareNames[t.ref2]);
-    } else {
-        yyjson_mut_obj_add_null(doc, obj, "ref2");
-    }
+    add_sq_or_null(doc, obj, "ref", t.ref);
+    add_sq_or_null(doc, obj, "ref2", t.ref2);
     if (include_raw_mgeg) {
         yyjson_mut_obj_add_int(doc, obj, "mg_cp", t.mg_cp);
         yyjson_mut_obj_add_int(doc, obj, "eg_cp", t.eg_cp);
@@ -138,13 +156,13 @@ void serialize_side(
     }
 
     yyjson_mut_val* king = yyjson_mut_obj_add_obj(doc, s, "king");
-    yyjson_mut_obj_add_str(doc, king, "sq", kSquareNames[sr.king_sq]);
+    add_sq_or_null(doc, king, "sq", sr.king_sq);
     yyjson_mut_obj_add_int(doc, king, "danger_cp", sr.king_danger_cp);
 
     yyjson_mut_val* atk_arr = yyjson_mut_obj_add_arr(doc, king, "danger_attackers");
     for (const auto& a : sr.king_danger_attackers) {
         yyjson_mut_val* ao = yyjson_mut_arr_add_obj(doc, atk_arr);
-        yyjson_mut_obj_add_str(doc, ao, "attacker", kSquareNames[a.attacker]);
+        add_sq_or_null(doc, ao, "attacker", a.attacker);
         yyjson_mut_obj_add_int(doc, ao, "units", a.units);
         yyjson_mut_obj_add_int(doc, ao, "base_cp", a.base_cp);
     }
@@ -174,9 +192,12 @@ void add_pair_array(
 ) {
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, parent, key);
     for (const auto& p : pairs) {
+        const char* from = sq_str(p.from);
+        const char* to = sq_str(p.to);
+        if (!from || !to) continue;
         yyjson_mut_val* obj = yyjson_mut_arr_add_obj(doc, arr);
-        yyjson_mut_obj_add_str(doc, obj, "from", kSquareNames[p.from]);
-        yyjson_mut_obj_add_str(doc, obj, "to", kSquareNames[p.to]);
+        yyjson_mut_obj_add_str(doc, obj, "from", from);
+        yyjson_mut_obj_add_str(doc, obj, "to", to);
     }
 }
 
@@ -250,9 +271,9 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
     yyjson_mut_val* pieces_arr = yyjson_mut_obj_add_arr(doc, root, "pieces");
     for (const auto& p : rep.pieces) {
         yyjson_mut_val* po = yyjson_mut_arr_add_obj(doc, pieces_arr);
-        yyjson_mut_obj_add_str(doc, po, "sq", kSquareNames[p.sq]);
+        add_sq_or_null(doc, po, "sq", p.sq);
         yyjson_mut_obj_add_str(doc, po, "color", p.color == 0 ? "w" : "b");
-        yyjson_mut_obj_add_str(doc, po, "type", kPieceLetters[p.type]);
+        add_piece_or_null(doc, po, "type", p.type);
 
         yyjson_mut_val* val = yyjson_mut_obj_add_obj(doc, po, "value");
         yyjson_mut_obj_add_int(doc, val, "base_material_cp", p.base_material_cp);
@@ -266,8 +287,8 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
         if (p.pin.has_value()) {
             yyjson_mut_val* pin = yyjson_mut_obj_add_obj(doc, tac, "pin");
             yyjson_mut_obj_add_str(doc, pin, "kind", p.pin->is_abs ? "abs" : "rel");
-            yyjson_mut_obj_add_str(doc, pin, "pinner", kSquareNames[p.pin->pinner]);
-            yyjson_mut_obj_add_str(doc, pin, "target", kSquareNames[p.pin->target]);
+            add_sq_or_null(doc, pin, "pinner", p.pin->pinner);
+            add_sq_or_null(doc, pin, "target", p.pin->target);
         } else {
             yyjson_mut_obj_add_null(doc, tac, "pin");
         }
@@ -308,9 +329,9 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
     for (int sq = 0; sq < 64; ++sq) {
         const auto& s = rep.squares[sq];
         yyjson_mut_val* so = yyjson_mut_arr_add_obj(doc, squares_arr);
-        yyjson_mut_obj_add_str(doc, so, "sq", kSquareNames[sq]);
-        if (s.piece_color >= 0 && s.piece_type >= 0) {
-            yyjson_mut_obj_add_str(doc, so, "piece", kColoredPieces[s.piece_color][s.piece_type]);
+        add_sq_or_null(doc, so, "sq", static_cast<int8_t>(sq));
+        if (const char* cp = colored_piece_str(s.piece_color, s.piece_type)) {
+            yyjson_mut_obj_add_str(doc, so, "piece", cp);
         } else {
             yyjson_mut_obj_add_null(doc, so, "piece");
         }
@@ -326,10 +347,8 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
         yyjson_mut_obj_add_int(doc, so, "control", s.control);
 
         yyjson_mut_val* lva = yyjson_mut_obj_add_obj(doc, so, "lva");
-        if (s.lva_w >= 0) yyjson_mut_obj_add_str(doc, lva, "w", kPieceLetters[s.lva_w]);
-        else yyjson_mut_obj_add_null(doc, lva, "w");
-        if (s.lva_b >= 0) yyjson_mut_obj_add_str(doc, lva, "b", kPieceLetters[s.lva_b]);
-        else yyjson_mut_obj_add_null(doc, lva, "b");
+        add_piece_or_null(doc, lva, "w", s.lva_w);
+        add_piece_or_null(doc, lva, "b", s.lva_b);
 
         yyjson_mut_val* fl = yyjson_mut_obj_add_obj(doc, so, "flags");
         yyjson_mut_obj_add_bool(doc, fl, "pawn_attacked_by_w", s.flags.pawn_attacked_by_w);
@@ -362,18 +381,18 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
     for (const auto& mb : rep.tactics.masked_batteries) {
         yyjson_mut_val* mbo = yyjson_mut_arr_add_obj(doc, mb_arr);
         yyjson_mut_obj_add_str(doc, mbo, "side", mb.side == 0 ? "w" : "b");
-        yyjson_mut_obj_add_str(doc, mbo, "slider", kSquareNames[mb.slider]);
-        yyjson_mut_obj_add_str(doc, mbo, "blocker", kSquareNames[mb.blocker]);
-        yyjson_mut_obj_add_str(doc, mbo, "target", kSquareNames[mb.target]);
+        add_sq_or_null(doc, mbo, "slider", mb.slider);
+        add_sq_or_null(doc, mbo, "blocker", mb.blocker);
+        add_sq_or_null(doc, mbo, "target", mb.target);
         yyjson_mut_obj_add_bool(doc, mbo, "targets_king", mb.targets_king);
     }
     yyjson_mut_val* sk_arr = yyjson_mut_obj_add_arr(doc, tactics_obj, "skewers");
     for (const auto& sk : rep.tactics.skewers) {
         yyjson_mut_val* sko = yyjson_mut_arr_add_obj(doc, sk_arr);
         yyjson_mut_obj_add_str(doc, sko, "side", sk.side == 0 ? "w" : "b");
-        yyjson_mut_obj_add_str(doc, sko, "attacker", kSquareNames[sk.attacker]);
-        yyjson_mut_obj_add_str(doc, sko, "front", kSquareNames[sk.front]);
-        yyjson_mut_obj_add_str(doc, sko, "behind", kSquareNames[sk.behind]);
+        add_sq_or_null(doc, sko, "attacker", sk.attacker);
+        add_sq_or_null(doc, sko, "front", sk.front);
+        add_sq_or_null(doc, sko, "behind", sk.behind);
     }
 
     // endgame{passed_pawns, opposition}
@@ -382,14 +401,14 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
     for (const auto& pp : rep.endgame.passed_pawns) {
         yyjson_mut_val* ppo = yyjson_mut_arr_add_obj(doc, pp_arr);
         yyjson_mut_obj_add_str(doc, ppo, "side", pp.side == 0 ? "w" : "b");
-        yyjson_mut_obj_add_str(doc, ppo, "sq", kSquareNames[pp.sq]);
-        yyjson_mut_obj_add_str(doc, ppo, "promo_sq", kSquareNames[pp.promo_sq]);
+        add_sq_or_null(doc, ppo, "sq", pp.sq);
+        add_sq_or_null(doc, ppo, "promo_sq", pp.promo_sq);
         yyjson_mut_obj_add_int(doc, ppo, "steps_to_queen", pp.steps_to_queen);
         yyjson_mut_obj_add_bool(doc, ppo, "blocked", pp.blocked);
         yyjson_mut_obj_add_bool(doc, ppo, "promo_controlled_by_enemy", pp.promo_controlled_by_enemy);
         yyjson_mut_val* ros = yyjson_mut_obj_add_obj(doc, ppo, "rule_of_square");
-        yyjson_mut_obj_add_str(doc, ros, "from", kSquareNames[pp.rule_of_square.from]);
-        yyjson_mut_obj_add_str(doc, ros, "to", kSquareNames[pp.rule_of_square.to]);
+        add_sq_or_null(doc, ros, "from", pp.rule_of_square.from);
+        add_sq_or_null(doc, ros, "to", pp.rule_of_square.to);
         yyjson_mut_obj_add_bool(doc, ros, "enemy_king_in_square", pp.rule_of_square.enemy_king_in_square);
         add_sq_array(doc, ppo, "key_squares", pp.key_squares);
     }
@@ -401,11 +420,9 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
         yyjson_mut_val* mo = yyjson_mut_arr_add_obj(doc, moves_arr);
         yyjson_mut_obj_add_strcpy(doc, mo, "uci", m.uci.c_str());
         yyjson_mut_obj_add_strcpy(doc, mo, "san", m.san.c_str());
-        yyjson_mut_obj_add_str(doc, mo, "piece", kPieceLetters[m.piece]);
-        if (m.capture >= 0) yyjson_mut_obj_add_str(doc, mo, "capture", kPieceLetters[m.capture]);
-        else yyjson_mut_obj_add_null(doc, mo, "capture");
-        if (m.promotion >= 0) yyjson_mut_obj_add_str(doc, mo, "promotion", kPieceLetters[m.promotion]);
-        else yyjson_mut_obj_add_null(doc, mo, "promotion");
+        add_piece_or_null(doc, mo, "piece", m.piece);
+        add_piece_or_null(doc, mo, "capture", m.capture);
+        add_piece_or_null(doc, mo, "promotion", m.promotion);
         yyjson_mut_obj_add_bool(doc, mo, "check", m.check);
         yyjson_mut_obj_add_bool(doc, mo, "mate", m.mate);
         yyjson_mut_obj_add_bool(doc, mo, "stalemate", m.stalemate);
@@ -482,9 +499,9 @@ CHESS_TELEMETRY_API char* telemetry_preview_move(const char* fen, const char* uc
     yyjson_mut_val* uncov = yyjson_mut_obj_add_arr(doc, root, "uncovered_lines");
     for (const auto& u : rep.uncovered_lines) {
         yyjson_mut_val* uo = yyjson_mut_arr_add_obj(doc, uncov);
-        yyjson_mut_obj_add_str(doc, uo, "slider", kSquareNames[u.slider]);
-        yyjson_mut_obj_add_str(doc, uo, "to", kSquareNames[u.to]);
-        yyjson_mut_obj_add_str(doc, uo, "via", kSquareNames[u.via]);
+        add_sq_or_null(doc, uo, "slider", u.slider);
+        add_sq_or_null(doc, uo, "to", u.to);
+        add_sq_or_null(doc, uo, "via", u.via);
     }
 
     add_sq_array(doc, root, "newly_hanging", rep.newly_hanging);
