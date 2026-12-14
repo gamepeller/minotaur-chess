@@ -12,26 +12,26 @@ Modern turn-based tactics games (*Into the Breach*, *Fire Emblem*, *XCOM*, *Civi
 
 ```mermaid
 flowchart LR
-    TEL["telemetry/\nHeadless 0/1-Ply Core\nFEN -> JSON"]
+    TEL["telemetry/ (v0.4.0)\nHeadless 0/1-Ply Core\nFEN -> JSON"]
     ENG["External Engine / History (optional)\nPVs, deep evals, PGN"]
-    ARI["ariadne/\nAriadne's Thread\nJSON + optional PV -> Facts, Curves & Reports"]
-    WEB["web/\nMinotaur Web Workbench\nTranslates Minotaur + Engines -> HUD Props"]
-    HUD["hud/\nAgnostic React HUD Library\nGeneric Props -> Board, Shaders & Widgets"]
+    ARI["ariadne/\nAriadne's Thread\nJSON + optional PV -> 70 Facts, Synthesis & Reports"]
+    WEB["web/\nMinotaur Web Workbench\nBinds Telemetry + Ariadne + Engines -> HUD Buffers & IR"]
+    HUD["hud/ (0 Runtime Deps)\nZero-Semantic React HUD Library\nNative Board, 2-Stage Shader Pipeline & Peripheral Kit"]
 
     TEL -. "JSON contract" .-> ARI
-    ENG -. "PVs / deep evals" .-> ARI
+    ENG -. "PVs / deep evals (optional)" .-> ARI
     TEL --> WEB
     ENG --> WEB
     ARI --> WEB
-    WEB -- "Generic visual props" --> HUD
+    WEB -- "Typed Buffers, Pipeline IR & Widget Props" --> HUD
 ```
 
 | Directory | Package | Role |
 | :--- | :--- | :--- |
-| [telemetry/](telemetry/README.md) | `@minotaur-chess/telemetry` (TS) · `minotaur-telemetry` (Python) | **Completely headless 0/1-ply telemetry core.** Consumes a FEN (and optional candidate UCI move / flags) and emits lossless structured JSON (`PositionTelemetry`, `MovePreview`): 39 pure Arasan v22.3.0 HCE terms, pin-aware SEE, 1-ply tactics, drag-preview diffs, and endgame draw scaling — compiled once to a ~238 KB standalone WASI/WASM module shared bit-for-bit across browser, Node, and Python (`wasmtime`). |
-| [ariadne/](ariadne/README.md) | `@minotaur-chess/ariadne` | **Headless semantic aggregation & synthesis library ("Ariadne's Thread").** Consumes telemetry JSON payloads alongside optional engine PVs or move histories (zero hard runtime dependency on WASM or React) to produce orientation-agnostic `ChessFact` streams, 55-entry catalog metadata, domain/horizon/role/salience projections, canonical combat tallies & zones, and *(Phase 2)* Unmaterialized Value Curves (`Deep Eval - 1-Ply HCE`), ply-to-ply diffs, multi-ply motif explanations, Opening/ECO + glossary lookups, and LLM fact reports. |
-| [hud/](hud/README.md) | `@minotaur-chess/hud` | **Data-model-agnostic React UI & shader primitive library.** Pluggable chessboard adapter (`react-chessboard` v5), two-channel SDF wash shader, multi-square island geometry, declarative square underlay/overlay channels, SVG sightlines, unified eval bar, interactive legend/toggle chrome, and board color picker — **zero imports** from `telemetry/`, `ariadne/`, `chess.js`, or `web/`. |
-| [web/](web/README.md) | `minotaur-web` *(app)* | **Standalone 100% browser-first workbench & Minotaur→HUD adapter.** Composes `telemetry`, `ariadne`, and `hud` with in-browser Web Worker UCI engines and `onnxruntime-web` (`Maia-2`) inference, translating canonical Minotaur semantics into orientation-aware `@minotaur-chess/hud` props — zero backend required. |
+| [telemetry/](telemetry/README.md) | `@minotaur-chess/telemetry` (TS) · `minotaur-telemetry` (Python) | **Completely headless 0/1-ply telemetry core (`v0.4.0`).** Consumes a FEN (and optional candidate UCI move / flags) and emits lossless structured JSON (`PositionTelemetry`, `MovePreview`): 39 pure Arasan v22.3.0 HCE terms, pin-aware SEE, 1-ply tactics, objective pawn/rook/color-complex/bishop/endgame geometry, masked batteries & skewers, drag-preview diffs, and endgame draw scaling — compiled once to a ~282 KB standalone WASI/WASM module shared bit-for-bit across browser, Node, and Python (`wasmtime`). |
+| [ariadne/](ariadne/README.md) | `@minotaur-chess/ariadne` | **Headless semantic aggregation & synthesis library ("Ariadne's Thread").** Consumes telemetry JSON payloads alongside optional engine PVs or move histories (zero hard runtime dependency on WASM or React) to produce orientation-agnostic `ChessFact` streams, 70-entry `FACT_CATALOG` metadata, domain/horizon/role/salience projections, piece/square summaries, color-complex & bishop quality profiles, macro metrics, endgame geometry, canonical combat tallies & zones, and *(Phase 2)* Unmaterialized Value Curves (`Deep Eval - 1-Ply HCE`), ply-to-ply diffs, multi-ply motif explanations, Opening/ECO + glossary lookups, and LLM fact reports. |
+| [hud/](hud/README.md) | `@minotaur-chess/hud` | **Zero-semantic, 0-runtime-dependency React chess renderer, shader pipeline & peripheral kit.** Native Pointer-Event `ChessBoardStage` with bundled permissive **Chessnut** (Apache-2.0) & **Spatial** (MIT) SVG piece sets, Two-Stage Fixed-Function Chess Shader Pipeline behind `FieldRasterBackend`, Per-Pass Final Compositor (`Z0`–`Z5`), and plain peripheral primitives (`AxisTrack`, `PipTrack`, `MiniGrid`, `HudChip`, `LegendRow`, `PassSwatch`, `PiecePicker`, `BoardColorPicker`) — **zero imports** from `telemetry/`, `ariadne/`, `web/`, or `onnxruntime-web`. |
+| [web/](web/README.md) | `minotaur-web` *(app)* | **Standalone 100% browser-first workbench & semantic-to-visual binder.** Composes `telemetry`, `ariadne`, and `hud` with in-browser Web Worker UCI engines and `onnxruntime-web` (`Maia-2`) inference, binding canonical Minotaur semantics into `hud/` buffers, 21 Fluent TS shader techniques, 8 presets, live **Shader Lab**, **Disagreement Eval Bar**, and a 4-rail Sovereign Board + FlexLayout workbench — zero backend required. |
 
 ---
 
@@ -80,7 +80,7 @@ just doctor
 # 3. Compile standalone minotaur_telemetry.wasm, build TS libraries, and build web/dist/
 just build-all
 
-# 4. Run full verification (licenses, toolchains, typecheck, Vitest + WASM/Ajv, Ruff, pytest wasmtime)
+# 4. Run full verification (licenses, toolchains, Biome, typecheck, Vitest + WASM/Ajv, Ruff, pytest wasmtime)
 just test
 
 # 5. Start local Vite dev server with HMR (http://localhost:5173)

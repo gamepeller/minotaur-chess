@@ -225,7 +225,7 @@ npm run build
   - Edit `PR_NOTES.md` (removing the `<!-- sandbox-pr-notes-template -->` marker) before pushing.
   - Edits in `src/**` (except `src/engines/sandboxDefaults.json`) and `index.html` map to `web/`, and edits in `packages/hud/src/**` map to `hud/src/`.
 - **Read-only / monorepo-owned paths** (stripped automatically on upstream PRs):
-  - `packages/telemetry/**`, `packages/ariadne/**`, `contracts/**`, `public/wasm/**`, `docs/**`
+  - `packages/telemetry/**`, `packages/ariadne/**`, `contracts/**`, `fixtures/**`, `public/wasm/**`, `docs/**`
   - `issues/**`, `PR_NOTES.md`, `AGENTS.md`, `README.md`, `package.json`, `tsconfig.json`, `vite.config.ts`, `src/engines/sandboxDefaults.json`, `.env`, `.gitignore`, `.github/**`, `.mirror-manifest.json`, `package-lock.json`
 """
 

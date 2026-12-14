@@ -14,11 +14,15 @@ Curated technical references actively used or directly relevant to Minotaur Ches
 - **`Ajv` (`Ajv2020`, MIT):** Draft 2020-12 JSON Schema validation in `telemetry/ts/src/telemetry.test.ts`.
 
 ### Frontend, Browser Engines & Artwork (`hud/`, `web/`)
-- **`Clariity/react-chessboard` v5 (MIT):** React 19 chessboard library bridging `@dnd-kit` drag-over events into `onMouseOverSquare`/`onMouseOutSquare`, with per-square `squareRenderer` and per-piece `pieces` hooks.
-- **`chess.js` (BSD-2):** Pure JS/TS chess state, move validation, SAN/UCI conversion, and PGN parsing.
+- **`@minotaur-chess/hud` native board & shader pipeline (0 runtime deps):** Custom Pointer-Event `ChessBoardStage` and Two-Stage Fixed-Function Chess Shader Pipeline (replaced `react-chessboard` v5 in [ADR-0005](adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)).
+- **`flexlayout-react` (MIT), `zustand` (MIT), `@base-ui/react` (MIT), `lucide-react` (ISC):** Dockable workbench shell, sliced client state, unstyled portal popovers, and UI icons in `web/`.
+- **`chess.js` (BSD-2):** Pure JS/TS chess state, move validation, SAN/UCI conversion, PGN parsing, and independent test oracle.
 - **`onnxruntime-web` (MIT):** In-browser WASM/WebGPU inference runtime for `Maia-2`.
 - **`Maia-2` (`CSSLab/maia2`, MIT):** ~89 MB ResNet+Transformer human-move policy model conditioned on `[elo_self, elo_oppo]` using FEN-only inputs. *(Pre-configured in `web/` via `renatospc/maia2-rapid` MIT ONNX on Hugging Face; loaded on demand.)*
-- **Permissive Piece SVG Sets:** **Chessnut** (**Apache-2.0**) and **Fantasy / Spatial** (**MIT**). *(Avoid CC BY-SA Wikimedia Cburnett SVGs.)*
+- **Bundled Permissive Piece SVG Sets (`hud/src/board/pieceSets/`):**
+  - **Chessnut** (`LexLuengas/chessnut-pieces`, Copyright 2015 Alexis Luengas, **Apache License 2.0**) — bundled in `hud/src/board/pieceSets/chessnut.ts` (XML/Illustrator prologs stripped; geometry preserved verbatim).
+  - **Spatial** (`maurimo/chess-art` `spatial/`, Copyright Maurizio Monge, **MIT License**) — bundled in `hud/src/board/pieceSets/spatial.ts` (Inkscape editor metadata & drop-shadow filter stripped; parameterized with official upstream light/dark palette defaults).
+  - *(Never bundle CC BY-SA Wikimedia Cburnett SVGs.)*
 
 ---
 
@@ -43,6 +47,7 @@ Curated technical references actively used or directly relevant to Minotaur Ches
 - **`lichess-org/chess-openings` (GitHub / HF `Lichess/chess-openings`, CC0):** **3,704** entries (~3,500+ unique named variations across ~484–500 `ECO` codes `A00`–`E99`) with `pgn`, `uci`, and transposition-ready `epd` strings. Target dataset for `ariadne/`'s `O(1)` opening/ECO lookup.
 - **Lichess Open Puzzle Database (`database.lichess.org/#puzzles`, `lichess_db_puzzle.csv.zst`, CC0):** 6.19M+ puzzles tagged with **73 `Themes`** (57 pure chess motifs/phases/mates + 16 goal/length/origin meta-tags). Target offline verification oracle for testing `ariadne/`'s multi-ply motif recognition and explanations.
 - **Lichess Evaluations Database (`database.lichess.org/#evals`, CC0):** 417M+ Stockfish Multi-PV evaluated positions (`cp`/`mate`, `depth`, UCI PVs) useful for offline PV-Sweep benchmarking.
+- **Lichess Open Puzzle & Eval Test Corpus (`telemetry/fixtures/lichess_corpus.json`, CC0-1.0):** 94 real games / 27 curated tactical, structural, color-complex, and endgame slots harvested via `tools/fetch_test_corpus.py` from the CC0 Lichess puzzle and evaluation databases, shared across TS, Python, Ariadne, and `web/` presets.
 - **Syzygy 3–7 Piece Endgame Tablebases (Public Domain files | Public API `https://tablebase.lichess.ovh/standard?fen=...` | `Fathom` C prober MIT):** Optional exact WDL/DTZ reference for `<= 7`-piece endgames.
 
 ---
@@ -63,10 +68,11 @@ All code in `telemetry/`, `ariadne/`, `hud/`, and `web/` must remain strictly pe
 
 | Resource | License | Allowed in Minotaur Distributed Code? |
 | :--- | :--- | :--- |
-| **`Disservin/chess-library`, `yyjson`, `Arasan`, `Caissa`, `Viridithas`, `Lynx`, `Maia-2`, `react-chessboard`, `onnxruntime-web`, `Ajv`, `Fathom`** | **MIT** | **Yes.** |
+| **`Disservin/chess-library`, `yyjson`, `Arasan`, `Caissa`, `Viridithas`, `Lynx`, `Maia-2`, `flexlayout-react`, `zustand`, `@base-ui/react`, `onnxruntime-web`, `Ajv`, `Fathom`** | **MIT** | **Yes.** |
+| **`lucide-react`** | **ISC** | **Yes.** |
 | **`chess.js`** | **BSD-2** | **Yes.** |
-| **`wasmtime`, `Euwe`, Chessnut SVGs** | **Apache-2.0** | **Yes.** |
-| **Fantasy / Spatial SVGs** | **MIT** | **Yes.** |
+| **`wasmtime`, `Euwe`, Chessnut SVGs (`LexLuengas/chessnut-pieces`)** | **Apache-2.0** | **Yes.** |
+| **Spatial SVGs (`maurimo/chess-art`)** | **MIT** | **Yes.** |
 | **Lichess DBs** (`chess-openings`, `puzzle`, `eval`) | **CC0** (Public Domain) | **Yes**, unrestricted. |
 | **Syzygy Tablebase Data** (files / public API) | Public Domain data | **Yes** (use MIT `Fathom` for local probing — not GPL `python-chess`/`shakmaty-syzygy`). |
 | **Chess Programming Wiki (CPW) / Wikibooks / Wikimedia Cburnett SVGs** | **CC BY-SA 3.0 / 4.0** | **No** (ShareAlike contagion — never copy CPW code verbatim or bundle Cburnett SVGs). |

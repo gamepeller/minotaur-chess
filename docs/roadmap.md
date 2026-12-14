@@ -6,19 +6,19 @@ Product philosophy and tool boundaries live in [architecture.md](architecture.md
 
 ## Current Baseline
 
-- **`telemetry/` (`v0.3.0`, package & schema in lockstep):** Standalone `minotaur_telemetry.wasm` (`238.4 KB`), isolated faithful Arasan v22.3.0 HCE (39 pure terms, 107/113 params), pin-aware SEE, 1-ply tactics, drag-preview diffs, stronger-side-aware `endgame_draw_scale` + `endgame_draw_reason`, JSON Schemas, and verified Vitest + Python `wasmtime` suites.
-- **`ariadne/` (`v0.1.0` — Phase 1.0 complete):** Headless, orientation-agnostic single-position semantic aggregation (`ChessFact` stream, 55-entry `FACT_CATALOG`, 4 lossless projections, canonical `w`/`b` combat tallies & strategic zones), ready for Phase 2 multi-ply synthesis.
-- **`hud/` (`@minotaur-chess/hud`) & `web/` (`minotaur-web` — Phase 1.1 complete):** Data-model-agnostic React board/shader/widget primitives (`hud/`, decoupled 3-layer `<MemoizedChessboard>` + direct `<SdfWashCanvas>`, zero imports from `telemetry/`, `ariadne/`, or `chess.js`) composed by `web/`'s 2-layer Sovereign Board + `flexlayout-react` dockable workbench, per-host Overlay Widget system, 13 granular pinnable panels, declarative HUD Layer Registry, Interaction FSM, selector-based `zustand` store, root-mounted headless WASM/UCI (`Caissa 2.0` MIT)/`Maia-2` controllers, and verified flattened sandbox export (`just test-sandbox`).
+- **`telemetry/` (`v0.4.0`, package & schema in lockstep):** Standalone `minotaur_telemetry.wasm` (`~282 KB`), isolated faithful Arasan v22.3.0 HCE (39 pure terms, 107/113 params), pin-aware SEE, 1-ply tactics, drag-preview diffs, stronger-side-aware `endgame_draw_scale` + `endgame_draw_reason`, plus `v0.4.0` objective geometry & Category A ray tactics (`pawns.{fixed,candidate_passed}`, `rooks_connected`, raw `color_complex` & `bishop_context`, `tactics.{masked_batteries,skewers}`, `endgame.{passed_pawns,opposition}` including `direct`/`diagonal`/`distant`), Draft 2020-12 JSON Schemas, real CC0 Lichess test corpus (`telemetry/fixtures/lichess_corpus.json`, 94 games / 27 slots) + independent `chess.js` oracle, and verified Vitest + Python `wasmtime` parity.
+- **`ariadne/` (`v0.1.0` — Phase 1.0 + 1.2/1.3 synthesis complete):** Headless, orientation-agnostic single-position semantic aggregation & synthesis (`ChessFact` stream, **70-entry `FACT_CATALOG`**, 4 lossless projections, `summaries.ts`, `colorComplex.ts`, `macroMetrics.ts`, `endgameGeometry.ts`, `computeKnightHopGrid`, canonical `w`/`b` combat tallies & strategic zones — mirror-verified across all 94 Lichess positions), ready for Phase 2 multi-ply synthesis.
+- **`hud/` (`@minotaur-chess/hud`, 0 runtime deps) & `web/` (`minotaur-web` — Phases 1.1–1.3 complete):** Native Pointer-Event `ChessBoardStage` (retired `react-chessboard`), bundled permissive **Chessnut** (Apache-2.0) & **Spatial** (MIT) piece sets, Two-Stage Fixed-Function Chess Shader Pipeline behind `FieldRasterBackend`, Per-Pass Final Compositor (`Z0`–`Z5`), and zero-semantic peripheral primitives (`AxisTrack`, `PipTrack`, `MiniGrid`, `HudChip`, `LegendRow`, `PassSwatch`, `PiecePicker`, `BoardColorPicker`) composed by `web/src/hud-engine/` (21 techniques, 8 presets, live **Shader Lab**, **Visual Key**, **Disagreement Eval Bar**, Hold-to-Peek, Promotion Picker, Active Recall), 4-rail Sovereign Board + `flexlayout-react` dockable workbench (12 panels + 9 overlay widgets), 5-slice FEN-gated `zustand` store, root-mounted headless WASM/UCI (`Caissa 2.0` MIT)/`Maia-2` controllers, and verified flattened sandbox export (`just test-sandbox`).
 
 ---
 
 ## Build Order
 
 ```text
-Phase 1.0–1.1 (Complete): Data Model Map + Ariadne Bootstrap + Agnostic hud/ + Sovereign-Board Workbench
-   └─▶ Phase 1.2–1.4 (Next): Piece Sets, Click-to-Move/Peek, Macro HUD Widgets & Move Tree (hud/ + web/)
+Phase 1.0–1.3 (Complete): Data Model Map + Ariadne (70 facts) + telemetry v0.4.0 + Native Board & Fixed-Function HUD + 4-Rail Workbench
+   └─▶ Phase 1.4 (Next): Visual Calibration & Ergonomics, v0.4.0 Inspector Wiring, Move Tree & Live Play (hud/ + web/)
           └─▶ Phase 2: Full Ariadne Multi-Ply Synthesis (PV-Sweep, Motifs, ECO, LLM Reports)
-                 └─▶ Phase 3: Finalize Telemetry (0/1-ply blind spots & geometric motifs)
+                 └─▶ Phase 3: Finalize Telemetry (remaining 0/1-ply motif tags & checkmate patterns)
                         └─▶ Phase 4: Freeze Schema 1.0.0 & Public OSS Launch
 ```
 
@@ -44,24 +44,26 @@ Completed in [ADR-0004](adr/0004-sovereign-board-flexlayout-workbench.md):
 - [x] **2-Layer Sovereign Board + High-Density `flexlayout-react` Shell & Overlay Widgets (`web/src/workspace/`):** Layer 0 renders the sovereign Board at exact user-set `sizePx` (never auto-grows/shrinks from panels, `Pin to Center` toggle, built-in + standalone dockable Eval Bars); Layer 1 hosts `flexlayout-react` with an indestructible transparent click-through `board-spacer` (allowing panels to be placed freely *over* the board + synced `Board Mirror`); a dedicated Overlay Widget system (`overlayWidgets.ts`, `OverlayWidgetSystem.tsx`) lets lightweight toolbars (`board-controls`, `board-stage-tools`, `hud-quick`, `engine-status`) with micro grip handles dock on the 34px Top Rail, dock **inside and on top of** any panel or the board viewport edge (horizontal or auto-vertical), or free-float with collapsible icon pills, container-query flexible panel margins, and WYSIWYG `Copy / Import Layout JSON`.
 - [x] **Granular Pinnable Panels, Board Drag Performance & Headless Engine Controllers:** Replaced monolithic `GameView.tsx` and `MinotaurInspectorPanel.tsx` with a selector-based `zustand` store (`web/src/state/`), root-mounted `EngineRuntimeProvider`, and 13 focused panels (`position-summary`, multi-instance sticky/pinnable `square-receipt`, `move-preview`, `live-context`, `hud-controls`, `visual-key`, `board-mirror`, `eval-uci`, `eval-1ply`, `position`, `uci-engine`, `maia`, `engine-settings`); eliminated board drag/drop stutter via `allowDragOffBoard: true`, 3-layer `<MemoizedChessboard>` decoupling, and direct `<SdfWashCanvas>` rendering — verified by Node + `happy-dom` tests, `Biome`, live Chromium checks, and `just test-sandbox`.
 
-### 1.2 Core Board UX & Permissive Piece Artwork (`hud/`)
-- [ ] Bundle permissive piece SVG sets (**Chessnut** Apache-2.0 and **Fantasy / Spatial** MIT) with a clean piece-set switcher via `react-chessboard`'s `pieces` stage.
-- [ ] Implement click-to-move and promotion picker popover inside the new interaction layer (alongside existing board flip).
-- [ ] Implement hold-to-peek hotkeys (e.g., hold `Tab` / `Shift` to solo Territory Control, Loose Pieces, or Pawn Skeleton without cluttering the resting board).
+### 1.2 ✅ Completed — Native Board, Fixed-Function Shader Pipeline & Core UX (`telemetry/` `v0.4.0` + `ariadne/` + `hud/` + `web/`)
+Completed in [ADR-0005](adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md):
 
-### 1.3 High-Power Modular HUD Widgets (`hud/`)
-- [ ] **Macro RTS Top-Bar:** Center Control Diamond (`d4/e4/d5/e5`), Development Meter (deployed minors + castling status), and Space & Safe-Mobility Squeeze Counter.
-- [ ] **Pawn Skeleton Isolation (`isolatePawnSkeleton`):** Dim minor/major pieces (~80% transparent) to expose pawn structure, chains, holes, and breaks.
-- [ ] **Ghost Plan Overlay:** Render translucent ghost pieces and multi-step path arrows on future target squares (reused by Ariadne PV playback in Phase 2).
-- [ ] **Endgame Geometry Overlays:** Rule of the Square box on hovered passed pawns; opposition and key-square markers.
-- [ ] **Active-Recall Mask Mode *(optional preset)*:** Inspect bare board → mark weak squares/threats → reveal lossless HUD mask to self-check board vision.
+- [x] **Retire `react-chessboard` & Bundle Permissive Piece Sets (`hud/src/board/`):** Built 0-runtime-dependency native Pointer-Event `ChessBoardStage` (144 Hz drag, live-preview right-click marks/arrows, chorded right-click drag cancel, double-`rAF` FLIP animations, native `Z3_PIECE`) with verified **Chessnut** (Apache-2.0) and **Spatial** (MIT) SVG sets and a live piece-set switcher.
+- [x] **Two-Stage Fixed-Function Chess Shader Pipeline & Per-Pass Compositor (`hud/src/pipeline/`, `web/src/hud-engine/`):** Replaced `SquareVisualLayer`/`sdfWash`/`HudOverlay`/`hudAdapter`/`layerRegistry` with `GridExpr → Lift (diffuse/edt/sdf/nearest) → SubpixelExpr`, `FieldRasterBackend` seam, frequency-partitioned pass caching, Per-Pass Final Compositor (`Z0`–`Z5`), 21 Fluent TS shader techniques across 6 groups, 8 presets, live **Shader Lab**, and `<PassSwatch>`-backed **Visual Key**.
+- [x] **Click-to-Move, Interactive Promotion Picker & Hold-to-Peek Hotkeys:** Wired click-to-move, `@base-ui/react` `<PiecePicker>` promotion popover (eliminating hardcoded `'q'` promotions), Hold-to-Peek hotkeys (`Tab`, `C`, `P`, `L`, `E`), and `reducedMotion` animation gating.
 
-### 1.4 Full Browser Workbench & Permissive Default Engines (`web/`)
-- [ ] **HUD Visual Calibration & Ergonomics Pass:** Dedicated visual polish pass tuning default alpha ramps, stroke widths, contrast ratios across all curated palettes, token sizing, and `Lab` / `Quiet Play` / `Active Recall` preset ergonomics after the foundational shader pipeline & peripheral kit land.
-- [ ] **Inspector Panel Wiring for `v0.4.0` Terms & Expanded Ariadne Facts:** Surface all `v0.4.0` telemetry fields (fixed/candidate pawns, connected rooks, masked batteries, skewers, color complexes, bishop context, endgame passed-pawn clocks/Rule of the Square/opposition) and the 15 new `FACT_CATALOG` entries inside `PositionSummaryPanel`, `SquareReceiptPanel`, and `LiveContextPanel`.
+### 1.3 ✅ Completed — Peripheral React Kit, Disagreement Eval Bar, 4-Rail Board Frame & Advanced HUD Modes (`telemetry/` `v0.4.0` + `ariadne/` + `hud/` + `web/`)
+Completed in [ADR-0005](adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md):
+
+- [x] **Zero-Semantic Peripheral Kit & Combined Disagreement Eval Bar (`hud/src/widgets/`, `web/`):** Shipped `<AxisTrack>`, `<PipTrack>`, `<MiniGrid>`, `<HudChip>`, `<LegendRow>`, `<PassSwatch>`, `<PiecePicker>`, and `<BoardColorPicker>` in `hud/` (relocating chess `evalMath.ts` + `EvalBar.tsx` into `web/`); built FEN-gated `DisagreementEvalBarView` (`evalBarMode: 'disagreement' | 'split' | 'both'`, Phase 1 hatched horizon-divergence interval + `UCI`/`1P`/drag ticks + `Δ` callout; Phase 2 PV-Sweep compensation slices hook ready), 4-rail `SovereignBoardLayer`, and lightweight overlay eval widgets (`eval-disagreement`, `eval-uci`, `eval-1ply`).
+- [x] **Macro RTS Top-Bar & Color Complex Gauge (`MacroRtsBarWidget`, `ColorComplexGaugeWidget`):** `2×2` Center Control Diamond (`d4/e4/d5/e5`), Development + Castling + `rooks_connected`, Space & Safe-Mobility balance, Mutual Tactical Tension alert, and `1×2` Light/Dark Color Complex dominance + Good/Bad Bishop breakdown with hover-to-solo board spotlights.
+- [x] **Pawn Skeleton Isolation (`structure.pawnSkeleton`), Ghost Pieces (`Z3_PIECE`), Endgame Geometry Overlays & Active-Recall Mode:** Dim non-pawns to expose chains/weak pawns; render native `Z3_PIECE` drag destination ghosts (reused by Phase 2 PV playback); surface Rule of the Square boxes, promotion-clock pills, opposition, and pawn-endgame key squares; ship 1-click **Active-Recall** quick toggle preserving custom Shader Lab configurations.
+
+### 1.4 Full Browser Workbench & Permissive Default Engines (`hud/` + `web/`)
+- [ ] **HUD Visual Calibration & Ergonomics Pass:** Dedicated multi-session live Chromium polish pass tuning default alpha ramps, stroke widths, contrast ratios across all curated palettes, token sizing, `Disagreement Eval Bar` end-label/tick polish, `SovereignBoardLayer` rail centering/viewport clamp, `liftDiffuse` normalized diagonal convolution, and `Lab` / `Quiet Play` / `Active Recall` preset ergonomics.
+- [ ] **Inspector Panel Wiring for `v0.4.0` Terms & Expanded Ariadne Facts (70-entry `FACT_CATALOG`):** Surface all `v0.4.0` telemetry fields (fixed/candidate pawns, connected rooks, masked batteries, skewers, color complexes, bishop context, endgame passed-pawn clocks/Rule of the Square/opposition) and all 15 new `FACT_CATALOG` entries inside `PositionSummaryPanel`, `SquareReceiptPanel`, and `LiveContextPanel`.
 - [ ] **PGN / FEN / Move-Tree Navigation & Ply Scrubber:** Load FEN or PGN, step through full move history and variations, and scrub plies with live **Ply-Scrubbing X-Ray** watching holes, pins, and tethers bloom/snap in real time.
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
-- [ ] **HUD Layer Studio Polish:** Extend the Phase 1.1 `HUD Controls` and `Visual Key` panels with Phase 1.2 piece-set selection and configurable hold-to-peek hotkey bindings.
+- [ ] **Shader Lab & Hotkey Ergonomics:** Add configurable Hold-to-Peek hotkey bindings alongside Shader Lab's existing piece-set selection, IR parameter controls, and JSON preset import/export.
 - [ ] **Unified Permissive Engine Defaults (`Arasan v26+` WASI Pipeline + `Maia-2`, Both MIT):** Keep custom UCI/Maia URLs runtime-configurable; `web/` and the sandbox mirror now ship with MIT `Caissa 2.0` (`caissa-2.0.wasm` via our MIT UCI-over-WASI adapter) + MIT `Maia-2` pre-configured out of the box, with a queued CI build & hosting pipeline for up-to-date single-file `Arasan v26+` WASI to consolidate the runtime engine stack.
 - [x] **Fresh Sandbox Linkage:** Connect `minotaur-chess` to a fresh `minotaur-sandbox` repository + fresh Google AI Studio project via the one-way sandbox mirror workflow.
 
@@ -94,14 +96,9 @@ Building on the single-position telemetry aggregation and term-definition founda
 
 Extend `telemetry/engine/` strictly with searchless 0/1-ply geometric facts validated by Phases 1–2 (see [research/telemetry-hce-blind-spots.md](research/telemetry-hce-blind-spots.md)):
 
-- [ ] **3.1 Proven 0/1-Ply Blind-Spot Extensions (Category A):**
-  - Masked slider batteries ("loaded guns" — latent discovered attacks at rest)
-  - Skewers & reverse-ray geometry (higher-value piece attacked in front of lower-value piece)
-  - Zero-flight king alarms (`king_flight_squares == 0`)
-  - Mutual tactical tension index (simultaneous severe negative SEE exposure on both sides)
-  - Relative passed-pawn promotion clocks (`Δ_promo`, unobstructed plies-to-queen)
-  - Trapped rim knights (edge-file knights with `safe_mobility == 0`)
-  - Candidate passed pawns, structural pawn levers, and pawn-chain base ("keystone") flags
+- [x] **3.1 Proven 0/1-Ply Blind-Spot Extensions (Category A — Landed in `v0.4.0`, [ADR-0005](adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)):**
+  - [x] Masked slider batteries (`tactics.masked_batteries`), skewers (`tactics.skewers`), fixed & candidate passed pawns (`pawns.{fixed,candidate_passed}`), connected rooks (`development.rooks_connected`), raw color complex & bishop context (`sides.{w,b}.color_complex`, `pieces[].bishop_context`), passed-pawn promotion clocks + Rule of the Square + key squares (`endgame.passed_pawns`), and direct/diagonal/distant king opposition (`endgame.opposition`); plus Ariadne semantic classification for zero-flight king alarms, mutual tactical tension, and trapped rim knights.
+  - [ ] Remaining structural refinements (optional before `1.0.0`): structural pawn levers and pawn-chain base ("keystone") flags.
 - [ ] **3.2 Complete 0/1-Ply Geometric Motif Primitives & Move Tags:**
   - Emit clean 0-ply static states (endgame classes, phase, terminal checkmate-pattern geometry like `backRankMate` / `smotheredMate` / `arabianMate` / `bodenMate` on checkmate FENs) and 1-ply action tags on `moves[]` / `MovePreview` (`fork`, `discoveredAttack`, `discoveredCheck`, `doubleCheck`, `promotion`, `underPromotion`, `enPassant`, `castling`).
 - [ ] **3.3 Maintain Strict Provenance & Parity:**

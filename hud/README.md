@@ -1,41 +1,44 @@
 # Minotaur HUD (`hud/` · `@minotaur-chess/hud`)
 
-**100% data-model-agnostic** React 19 chessboard, SVG overlay, SDF shader, and generic HUD widget library — usable with any chess engine or analysis schema.
+**Zero-semantic, 0-runtime-dependency** React 19 chess renderer, fixed-function Two-Stage Chess Shader Pipeline, and peripheral UI primitive library — usable with any chess engine or analysis schema.
 
-`@minotaur-chess/hud` has **zero imports** (not even `import type`) from `@minotaur-chess/telemetry`, `@minotaur-chess/ariadne`, `chess.js`, `web/`, or `onnxruntime-web` (enforced by `hud/src/hudIsolation.test.ts`; see [ADR-0003](../docs/adr/0003-agnostic-hud-and-ariadne-aggregation.md)). Its sole runtime dependency is `react-chessboard`. Consuming apps like `web/` translate their chess domain outputs into `@minotaur-chess/hud`'s declarative visual props.
-
----
-
-## Current Modules
-
-- **Board, Geometry & Shaders:**
-  - `ChessBoardView` — Ref-stabilized, 3-layer decoupled wrapper around `react-chessboard` v5 (MIT) supporting multi-board `boardId`, `allowDragOffBoard: true` (avoiding per-pixel layout thrashing), direct `<SdfWashCanvas>` textures, sibling `<HudOverlay>` SVG, and per-square underlay/overlay slots without re-rendering `<MemoizedChessboard>` on hover/drag-preview/HUD changes.
-  - `SdfWashCanvas` — Direct `<canvas>` renderer (`ctx.putImageData`) for precomputed `SdfWashTexture` RGBA fields, avoiding synchronous PNG encoding and 64× base64 CSS slices.
-  - `HudOverlay` — Board-wide SVG arrows & solid/dashed lines (`HudOverlayLine[]`).
-  - `squareGeometry` — Algebraic ↔ visual grid coordinates, orientation-aware outer-perimeter multi-square island edge/concave masks (`computeIslandGeometry`), and SVG perimeter path generation (`buildIslandPerimeterPath`).
-  - `sdfWash` — Two-channel 64-square Signed-Distance-Field texture shader (`computeSdfWashRgba`, `buildSdfWashDataUrl`) over generic `SdfFieldSample[]` with configurable RGB palettes and channel filtering.
-  - `SquareVisualLayer` — Declarative `SquareUnderlay` (SDF wash slice, multi-square islands, soft inner glow, flat tints, 4-way `RadialRoundedRingMarks`, stackable `outlines[]`, hover frame) and `SquareOverlay` (`badges[]` with `SquareIconGlyph`, bottom segmented pip meter, center indicator dot, bottom pill).
-  - `squareHoverTracker` — Reconciles square hover enter/leave transitions reliably across drags.
-- **Generic Widgets & Utilities:**
-  - `EvalBar` + `evalMath` — Unified vertical evaluation bar supporting interactive unloaded/error CTA state, loading pulse, logistic White-relative fill, projected move preview marker line, centered delta badge, and opposite-end tag.
-  - `HudChrome` — Reusable `HudToggleChip`, `HudKeySwatch`, and keyboard-accessible `HudKeyRow` legend primitives.
-  - `BoardColorPicker` + `boardColors` — Curated board palettes, HSV color picker (including portal-friendly `BoardColorPickerPanel` and `BoardSwatchIcon`), contrast math, and `localStorage` persistence.
+`@minotaur-chess/hud` has **0 runtime dependencies** (`react` and `react-dom` peerDependencies only; `react-chessboard` was retired in [ADR-0005](../docs/adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)). It has **zero imports** (not even `import type`) from `@minotaur-chess/telemetry`, `@minotaur-chess/ariadne`, `web/`, `onnxruntime-web`, or `react-chessboard`, and **zero chess evaluation/scoring semantics** — enforced recursively across all subdirectories by `hud/src/hudIsolation.test.ts` ([ADR-0003](../docs/adr/0003-agnostic-hud-and-ariadne-aggregation.md), [ADR-0005](../docs/adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)). Consuming apps like `web/` bind their chess domain outputs into `@minotaur-chess/hud`'s generic buffers, Pipeline IR, and widget props.
 
 ---
 
-## Phase 1.2+ Composition Direction
+## Modules
 
-Following Phase 1.0 ([ADR-0003](../docs/adr/0003-agnostic-hud-and-ariadne-aggregation.md)) and Phase 1.1 ([ADR-0004](../docs/adr/0004-sovereign-board-flexlayout-workbench.md)), upcoming `hud/` milestones (see [docs/roadmap.md](../docs/roadmap.md)) focus on:
+### Native Board & Permissive Piece Sets (`hud/src/board/`)
+- **`ChessBoardStage.tsx`:** Native Pointer-Event 8×8 chessboard (`setPointerCapture`, `O(1)` hit-test, 144 Hz drag, click-to-move, live-preview right-click square highlights and arrows, chorded right-click drag cancel, double-`rAF` FLIP move animations, and native `Z3_PIECE` piece mods & ghost rendering).
+- **`fenPlacement.ts` & `boardGeometry.ts`:** Resilient ~15-line FEN field-0 parser (renders partial/kingless probe boards cleanly) and `a1..h8` ↔ `(file, rank)` / orientation / hit-test math.
+- **`boardColors.ts`:** Curated board palettes (`Classic Wood`, `Slate`, `Walnut`, `Emerald`, `Midnight`), contrast math, and parameterized `localStorage` persistence (`storageKey` defaults to `'hud:board-colors:v1'`).
+- **`pieceSets/` (`index.tsx`, `chessnut.ts`, `spatial.ts`):** Built-in extensible piece-set registry with two verified permissive SVG sets:
+  - **Chessnut** (`LexLuengas/chessnut-pieces`, Copyright 2015 Alexis Luengas, **Apache License 2.0**)
+  - **Spatial** (`maurimo/chess-art` `spatial/`, Copyright Maurizio Monge, **MIT License**)
 
-- Permissive piece SVG sets (**Chessnut** Apache-2.0, **Fantasy / Spatial** MIT) and click-to-move / promotion / hold-to-peek board UX
-- Generic macro bars, pawn-skeleton dimming, ghost-piece overlays, endgame boxes, and pure-prop chart primitives (ready for Phase 2 Ariadne PV-Sweep series).
+### Two-Stage Fixed-Function Chess Shader Pipeline (`hud/src/pipeline/`)
+- **`ir.ts` & `builder.ts`:** Serializable JSON Pipeline IR (`Uniforms`, `CellBuffers`, `EdgeBuffers`, `EntityBuffers`, `GridExpr`, `LiftOp`, `SubpixelExpr`, `MaterialSpec`, `PassSpec`, `TechniqueSpec`) + 1:1 Fluent TS Shader Builder.
+- **`stencils.ts`, `fieldOps.ts`, `fieldLifts.ts`:** Built-in `Mask64` geometry stencils (`LIGHT_SQUARES`, `DARK_SQUARES`, `CENTER_4`, `EXTENDED_CENTER`, `BOARD_RIM`, etc.), pure `Float32Array` 8×8/`N×N` ALU + morphological ops, and spatial lifts (`diffuse` isotropic/ortho/diag, exact `O(W·H)` 2-pass Felzenszwalb-Huttenlocher `edt`/`sdf`, `nearest`, `isoContour`).
+- **`rasterBackend.ts`:** Pluggable `FieldRasterBackend` seam (+ optional `time` uniform) with zero-dep `CpuCanvasRasterBackend` default (zero-GC scratch pools, W3C `multiply`/`screen` partial-alpha compositing, O(1) cached composite identity on hover; ready for an optional MIT PixiJS v8 WebGL/WebGPU backend).
+- **`passRunner.ts` & `compositor.ts`:** Frequency-partitioned pass caching (`position` / `hover` / `drag` / `time`) and Per-Pass Final Compositor resolving stacked rasters (`Z0_FIELD`), ortho/diag regions & SVG `<pattern>` hatches (`Z1_REGION`), auto-nested square frames (`Z2_FLOOR`), merged piece mods/ghosts (`Z3_PIECE`), 7-anchor token slots (`Z4_TOKEN`), and unified-halo vectors with automatic symmetric opposing arcs for parallel edges (`Z5_VECTOR`).
+- **`renderers/`:** `FieldCanvasLayer`, `RegionSvgLayer`, `FloorSvgLayer`, `TokenOverlayLayer`, and `VectorSvgLayer`.
+- **`styles/hudAnimations.css`:** GPU-composited SVG/CSS attention keyframes (`pulse`, `marching-ants`, `fade-in`) gated by `reducedMotion`.
+
+### Plain Zero-Semantic Peripheral Primitives (`hud/src/widgets/`)
+- **`AxisTrack`:** Generic 1D `[0..1]` track supporting stacked colored/hatched `spans[]`, `ticks[]`, `callouts[]`, vertical/horizontal orientation, `reverse`, and hover callbacks.
+- **`PipTrack`:** Generic segmented pip counter.
+- **`MiniGrid`:** Generic `R×C` interactive cell grid.
+- **`HudChip` & `LegendRow`:** Generic pill/toggle chips and keyboard-accessible legend rows.
+- **`PassSwatch`:** Executes any Pipeline `PassSpec` live against a synthetic 2×2 probe board.
+- **`PiecePicker`:** Generic piece chooser popover (e.g., pawn promotion).
+- **`BoardColorPicker`:** Curated palette selector + HSV color picker (`BoardColorPickerPanel`, `BoardSwatchIcon`).
 
 ---
 
-## Styling & `react-chessboard` Caveats
+## Styling & Consumption Notes
 
 - **Tailwind CSS v4:** Consuming apps using Tailwind v4 scan `@minotaur-chess/hud` source classes via `@source "../../hud/src";` (see [web/src/index.css](../web/src/index.css)).
-- **`react-chessboard` v5:** Always keep `react-chessboard` wrapped behind `ChessBoardView.tsx`, keep drag callbacks behind refs, preserve `reconcileSquareHover`, and reserve built-in `options.arrows` exclusively for player right-click arrows.
+- **Animation Keyframes:** Import `@minotaur-chess/hud/styles/hudAnimations.css` in your app entrypoint to enable pipeline attention animations (`reducedMotion`-aware).
 
 ---
 

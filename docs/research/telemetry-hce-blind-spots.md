@@ -1,9 +1,9 @@
 # Searchless Chess Evaluation and Perceptual Telemetry: Architectural Synthesis of Evaluation Blind Spots, Optimization Frameworks, and 1-Ply Geometric Heuristics
 
-> **Status: Phase 3 Reference Catalog (Evaluated Against Phases 1–2 Needs).**
-> This research document catalogs 0/1-ply HCE & SEE blind spots under a strict Category A/B/C scope framework. In Minotaur Chess, Category A items (masked slider batteries, skewers, zero-flight king alarms, mutual tactical tension, passed-pawn promotion clocks, trapped rim knights, candidate passers/levers) are queued for **Phase 3 (`telemetry/` finalization)** once Phases 1–2 (`hud/`, `web/`, `ariadne/`) confirm exact consumer shapes. Category B items remain back-pocket in [docs/backlog.md](../backlog.md), and Category C items remain strictly excluded from `telemetry/` (multi-ply synthesis belongs in `ariadne/`).
+> **Status: Promoted Reference Catalog (Category A + Color Complex Shipped in `v0.4.0`).**
+> This research document catalogs 0/1-ply HCE & SEE blind spots under a strict Category A/B/C scope framework. In [ADR-0005](../adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md), all seven **Category A** items (masked slider batteries, skewers, passed-pawn promotion clocks / Rule of the Square / key squares, candidate passed pawns, plus Ariadne classification for zero-flight king alarms, mutual tactical tension, and trapped rim knights) and **Category B #4** (Color Complex & Good/Bad Bishop alignment) were promoted into `telemetry/` `v0.4.0`, `@minotaur-chess/ariadne`, and `web/src/hud-engine/`'s opt-in shader techniques. Remaining Category B items (zugzwang, fortresses) stay back-pocket in [docs/backlog.md](../backlog.md), Category B #3 (Texel re-tuning) is superseded by the post-1.0 statistical scoring layer, and Category C items remain strictly excluded from `telemetry/` (multi-ply synthesis belongs in `ariadne/`).
 >
-> *Note on Section 6:* The C++20 snippets below are **illustrative sketches, not drop-in code** (for example, Blueprint 1 iterates over all pawns rather than filtered passed pawns and includes a placeholder `stm_offset` line). Rewrite cleanly against `telemetry/engine/src/` and `telemetry/contracts/` when promoted in Phase 3.
+> *Note on Section 5–6:* The legacy 4-bucket visual summary (`Padlocks`/`Swords`/`Shields`/`Tile Wash`) in Section 5 reflects an earlier HUD draft later generalized into Ariadne's `ChessFact` roles ([ADR-0003](../adr/0003-agnostic-hud-and-ariadne-aggregation.md)) and `@minotaur-chess/hud`'s fixed-function shader pipeline ([ADR-0005](../adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)). The C++20 snippets in Section 6 are illustrative sketches; production implementations live in `telemetry/engine/src/{tactics_1ply,telemetry_extensions}.cpp`.
 
 ---
 
@@ -170,7 +170,9 @@ The C++ WebAssembly engine (`telemetry/engine/`) emits unbundled, objective geom
 
 ### Detailed Categorization of Evaluated Heuristics
 
-#### Category A: High-Value 0/1-Ply Extensions (Phase 3 Queue)
+#### Category A: High-Value 0/1-Ply Extensions (Shipped in `v0.4.0` + `ariadne/`)
+
+*(All seven items below landed in `telemetry/` `v0.4.0` and `@minotaur-chess/ariadne` per [ADR-0005](../adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md); structural pawn levers & pawn-chain keystones remain optional Phase 3 refinements.)*
 
 ##### 1. Relative Passed Pawn Promotion Clocks
 * **The Blind Spot:** Static evaluation rewards passed pawns with independent bonuses, blind to which side promotes first in racing positions.
@@ -227,9 +229,9 @@ $$\Delta_{\text{promo}} = (\text{Ranks to Queen})_{\text{White}} - (\text{Ranks 
 * **Implementation Barrier:** `telemetry/engine/` maintains a clean, isolated port of upstream Arasan parameters to ensure strict provenance. Running offline gradient descent over quiet leaf corpora alters the parameter baseline, severing upstream verification parity.
 * **Current Direction:** Bypassed as an unnecessary intermediate step — see [docs/backlog.md](../backlog.md). Classical Arasan HCE remains verbatim as a bootstrapper and deterministic labeler, while the post-1.0 endgame moves directly to a pluggable statistical / ML concept-bottleneck scoring layer deriving unified centipawn weights across all verified telemetry terms.
 
-##### 4. Color Complex Dominance Networks
+##### 4. Color Complex Dominance Networks *(Promoted in `v0.4.0` + `ariadne/`)*
 * **The Problem:** When one side loses a bishop and fixes pawns on the opposite color, the vacant color complex becomes permanently weak.
-* **Implementation Barrier:** While individual hole squares are tracked, connecting them into a unified "color complex hole network" risks covering the board in ambient color wash, violating the quiet-by-default visual standard.
+* **Resolution ([ADR-0005](../adr/0005-telemetry-v04-fixed-function-hud-and-native-board.md)):** Objective raw per-complex geometry (`sides.{w,b}.color_complex.{light,dark}`) and per-bishop alignment (`pieces[].bishop_context`) now live in `telemetry/` `v0.4.0`, semantic 5-tier bishop quality and 4-diagonal weak-square connected components live in `ariadne/src/colorComplex.ts`, and visual overlays (`complex.colorComplex`, `complex.bishops`) ship as opt-in shader techniques/presets so quiet resting presets remain uncluttered.
 
 ---
 
