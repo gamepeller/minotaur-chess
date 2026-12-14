@@ -17,6 +17,7 @@ import {
   type ChessFact,
   type CombatTallyEntry,
   computeFactSalience,
+  computeKnightHopGrid,
   computeMacroMetrics,
   ENDGAME_DRAW_REASON_LABELS,
   extractAtomicFacts,
@@ -592,8 +593,9 @@ describe('@minotaur-chess/ariadne', () => {
     const batteryRoles = projectByRole(batteryFacts);
     for (const bf of batteryList) {
       expect(batteryRoles.outgoingThreats).toContain(bf);
-      expect(computeFactSalience(bf)).toBe('medium');
+      expect(computeFactSalience(bf)).toBe(bf.targetsKing ? 'high' : 'medium');
     }
+    expect(batteryList.some((bf) => bf.targetsKing === true)).toBe(true);
 
     const skewerRep = wasm.analyzeFen(getCorpusSlot(corpus, 'skewer').fen);
     const skewerFacts = extractFacts(skewerRep);
@@ -1149,6 +1151,11 @@ describe('@minotaur-chess/ariadne', () => {
     ).toBe('medium');
     expect(
       computeFactSalience(
+        baseFact({ id: 'masked_battery', source: 'tactics', cp: null, targetsKing: true }),
+      ),
+    ).toBe('high');
+    expect(
+      computeFactSalience(
         baseFact({ id: 'good_bishop', source: 'color_complex', cp: null, refs: ['light'] }),
       ),
     ).toBe('medium');
@@ -1165,6 +1172,47 @@ describe('@minotaur-chess/ariadne', () => {
     expect(
       computeFactSalience(baseFact({ id: 'candidate_passed_pawn', source: 'terrain', cp: null })),
     ).toBe('low');
+  });
+
+  it('guards against check-induced false bad-bishop / trapped-rim-knight / opening zero-flight alarms and computes knight-hop grids', async () => {
+    const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
+    const playUciLine = (ucis: readonly string[]): string => {
+      let fen: string = DEFAULT_STARTPOS_FEN;
+      for (const uci of ucis) {
+        const prev = wasm.previewMove(fen, uci);
+        if (!prev.legal || !prev.fen_after) {
+          throw new Error(`Illegal UCI move ${uci} from ${fen}`);
+        }
+        fen = prev.fen_after;
+      }
+      return fen;
+    };
+
+    // 1. Check-induced safe_move_count === 0 must not flip an active bishop to `bad`
+    const checkPos = corpus.positions.find((p) => p.id === 'lichess-puzzle-3C2v2-ply2');
+    expect(checkPos).toBeDefined();
+    const checkRep = wasm.analyzeFen(checkPos!.fen);
+    const checkCC = analyzeColorComplexes(checkRep);
+    const d5Bishop = checkCC.bishops.find((b) => b.sq === 'd5');
+    expect(d5Bishop).toBeDefined();
+    expect(d5Bishop?.quality).not.toBe('bad');
+
+    // 2. 1. e4 d5 2. Bb5+ must not flag Ng8 as trapped_rim_knight under check
+    const bb5CheckFen = playUciLine(['e2e4', 'd7d5', 'f1b5']);
+    const bb5Facts = extractFacts(wasm.analyzeFen(bb5CheckFen));
+    expect(bb5Facts.some((f) => f.id === 'trapped_rim_knight')).toBe(false);
+
+    // 3. 1. e4 c5 2. Bc4 Nc6 must not fire zero_flight_king in the opening
+    const openingFen = playUciLine(['e2e4', 'c7c5', 'f1c4', 'b8c6']);
+    const openingFacts = extractFacts(wasm.analyzeFen(openingFen));
+    expect(openingFacts.some((f) => f.id === 'zero_flight_king')).toBe(false);
+
+    // 4. Knight-hop BFS grid
+    const hops = computeKnightHopGrid('e4');
+    expect(hops[3 * 8 + 4]).toBe(0); // e4
+    expect(hops[5 * 8 + 5]).toBe(1); // f6
+    expect(hops[0]).toBe(3); // a1 (e4 -> d2 -> b3 -> a1)
+    expect(computeKnightHopGrid('z9')[0]).toBe(0);
   });
 
   it('maintains strict static isolation (zero runtime telemetry, React, or DOM coupling in source files)', () => {

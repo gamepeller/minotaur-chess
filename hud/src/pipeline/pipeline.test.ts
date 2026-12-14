@@ -5,6 +5,7 @@ import { liftDiffuse, liftSdf } from './fieldLifts';
 import { evalGridExpr, findConnectedComponents } from './fieldOps';
 import type { PipelineUniforms, SceneMemory, TechniqueSpec } from './ir';
 import { analyzePassDependencies, PipelineEngine } from './passRunner';
+import { CpuCanvasRasterBackend } from './rasterBackend';
 
 function makeBaseUniforms(overrides: Partial<PipelineUniforms> = {}): PipelineUniforms {
   return {
@@ -414,7 +415,106 @@ describe('fixed-function two-stage chess shader pipeline', () => {
     );
     expect(second.stats.rasterRecomputes).toBe(0);
     expect(second.stats.cacheHits).toBe(1);
+    expect(second.raster).toBe(first.raster);
     expect(second.edges).toHaveLength(1);
     expect(second.edges[0].to).toBe('c3');
+  });
+
+  it('honors pass.when in technique solo mode, matches via[] in incidentUniform, avoids explicit straight edges, and blends partial-alpha multiply cleanly', () => {
+    const cellOn = makeGrid({ d4: 1 });
+    const modeTech = technique({
+      id: 'solo.modes',
+      label: 'Modes',
+      group: 'tactics',
+      description: 'Mutually exclusive passes gated by param',
+      params: [param.bool('pulse', 'Pulse', true)],
+      passes: [
+        pass.floorSprite({
+          id: 'mode.pulse',
+          when: when.paramTruthy('pulse'),
+          where: grid.cell('m'),
+          material: { shape: 'frame', stroke: '#ef4444' },
+        }),
+        pass.floorSprite({
+          id: 'mode.static',
+          when: when.not(when.paramTruthy('pulse')),
+          where: grid.cell('m'),
+          material: { shape: 'frame', stroke: '#f59e0b' },
+        }),
+      ],
+    });
+
+    const pinTech = technique({
+      id: 'hover.pin',
+      label: 'Pin',
+      group: 'dynamic',
+      description: 'Pin ray with via[] waypoint',
+      passes: [
+        pass.edgePath({
+          id: 'pin.ray',
+          edgeBuffer: 'pins',
+          filter: { incidentUniform: 'hover.cell' },
+          material: { routing: 'straight', stroke: '#f59e0b', width: 8 },
+        }),
+        pass.edgePath({
+          id: 'atk.ray',
+          edgeBuffer: 'attacks',
+          material: { routing: 'auto', stroke: '#34d399', width: 8 },
+        }),
+      ],
+    });
+
+    const scene: SceneMemory = {
+      uniforms: makeBaseUniforms({ hoverCell: 'd5' }),
+      cells: { m: cellOn },
+      edges: {
+        pins: [{ from: 'b7', via: ['d5'], to: 'g2' }],
+        attacks: [{ from: 'b7', to: 'g2' }],
+      },
+      entities: {},
+    };
+
+    const engine = new PipelineEngine();
+
+    // Soloing technique ID respects pass.when (only mode.pulse runs)
+    const soloTech = engine.run([modeTech], scene, {
+      masterEnabled: true,
+      enabledTechniques: { 'solo.modes': true },
+      soloTarget: 'solo.modes',
+    });
+    expect(soloTech.floorSprites.map((s) => s.passId)).toEqual(['mode.pulse']);
+
+    // Toggling pulse=false while still soloing switches cleanly to mode.static
+    const soloToggled = engine.run([modeTech], scene, {
+      masterEnabled: true,
+      enabledTechniques: { 'solo.modes': true },
+      paramOverrides: { 'solo.modes': { pulse: false } },
+      soloTarget: 'solo.modes',
+    });
+    expect(soloToggled.floorSprites.map((s) => s.passId)).toEqual(['mode.static']);
+
+    // Hovering pinned square d5 (in e.via) matches incidentUniform; auto edge curves away from straight edge
+    const pinFrame = engine.run([pinTech], scene, {
+      masterEnabled: true,
+      enabledTechniques: { 'hover.pin': true },
+    });
+    expect(pinFrame.edges.some((e) => e.passId === 'pin.ray')).toBe(true);
+    const atkEdge = pinFrame.edges.find((e) => e.passId === 'atk.ray')!;
+    expect(atkEdge.resolvedRouting).toBe('arc');
+    expect(Math.abs(atkEdge.resolvedCurve)).toBeGreaterThan(0);
+
+    // W3C multiply over 1%-alpha green destination must stay near-red (not snap to black)
+    const backend = new CpuCanvasRasterBackend();
+    const dst = new Uint8ClampedArray([0, 255, 0, 3]);
+    const src = new Uint8ClampedArray([255, 0, 0, 255]);
+    const blended = backend.compositeRasters(
+      [
+        { passId: 'bg', width: 1, height: 1, rgba: dst, blend: 'alpha', stackAttenuation: 1 },
+        { passId: 'fg', width: 1, height: 1, rgba: src, blend: 'multiply', stackAttenuation: 1 },
+      ],
+      true,
+    )!;
+    expect(blended.rgba[0]).toBeGreaterThan(245);
+    expect(blended.rgba[3]).toBe(255);
   });
 });

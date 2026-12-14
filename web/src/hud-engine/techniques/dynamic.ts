@@ -301,7 +301,7 @@ export const DYNAMIC_TECHNIQUES: readonly TechniqueSpec[] = [
         material: {
           shape: 'pill',
           anchor: 's',
-          textFormat: 'signedCp',
+          textFormat: 'signedInt',
           bg: MINOTAUR_THEME.neutralBg,
           fg: MINOTAUR_THEME.neutralFg,
           colorBySign: {

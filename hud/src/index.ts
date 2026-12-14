@@ -23,8 +23,6 @@ export * from './pipeline/stencils';
 // Plain zero-semantic peripheral React primitives
 export * from './widgets/AxisTrack';
 export * from './widgets/BoardColorPicker';
-export * from './widgets/EvalBar';
-export * from './widgets/evalMath';
 export * from './widgets/HudChip';
 export * from './widgets/LegendRow';
 export * from './widgets/MiniGrid';

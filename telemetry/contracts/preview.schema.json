@@ -73,7 +73,7 @@
         "schema_version": { "type": "string", "const": "0.4.0" },
         "kind": { "type": "string", "const": "preview" },
         "fen_before": { "type": "string", "minLength": 1 },
-        "uci": { "type": "string", "minLength": 4 },
+        "uci": { "type": "string", "pattern": "^[a-h][1-8][a-h][1-8][nbrq]?$" },
         "fen_after": { "type": ["string", "null"] },
         "legal": { "type": "boolean" },
         "dest_see_cp": { "type": "integer" },

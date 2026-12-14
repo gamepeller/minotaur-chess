@@ -39,7 +39,7 @@ def default_wasm_candidates() -> list[Path]:
     pkg_dir = Path(__file__).resolve().parent
     candidates.append(pkg_dir / WASM_FILENAME)
 
-    # Monorepo layout: telemetry/python/src/minotaur_telemetry/engine.py -> parents[3] == telemetry/
+    # Monorepo layout: telemetry/python/src/minotaur_telemetry/engine.py -> parents[2] == telemetry/
     telemetry_dir = pkg_dir.parents[2]
     repo_root = telemetry_dir.parent
     candidates.extend(
@@ -100,7 +100,6 @@ class TelemetryEngine:
         self._fn_term_ids: wasmtime.Func | None = None
         self._fn_alloc: wasmtime.Func | None = None
         self._fn_analyze: wasmtime.Func | None = None
-        self._fn_analyze_fen: wasmtime.Func | None = None
         self._fn_preview_move: wasmtime.Func | None = None
         self._fn_free: wasmtime.Func | None = None
         candidates = (
@@ -139,7 +138,6 @@ class TelemetryEngine:
                 fn_term_ids = exports.get("telemetry_term_ids")
                 fn_alloc = exports.get("telemetry_alloc")
                 fn_analyze = exports.get("telemetry_analyze")
-                fn_analyze_fen = exports.get("telemetry_analyze_fen")
                 fn_preview_move = exports.get("telemetry_preview_move")
                 fn_free = exports.get("telemetry_free")
 
@@ -149,7 +147,6 @@ class TelemetryEngine:
                     and isinstance(fn_term_ids, wasmtime.Func)
                     and isinstance(fn_alloc, wasmtime.Func)
                     and isinstance(fn_analyze, wasmtime.Func)
-                    and isinstance(fn_analyze_fen, wasmtime.Func)
                     and isinstance(fn_preview_move, wasmtime.Func)
                     and isinstance(fn_free, wasmtime.Func)
                 ):
@@ -163,7 +160,6 @@ class TelemetryEngine:
                 self._fn_term_ids = fn_term_ids
                 self._fn_alloc = fn_alloc
                 self._fn_analyze = fn_analyze
-                self._fn_analyze_fen = fn_analyze_fen
                 self._fn_preview_move = fn_preview_move
                 self._fn_free = fn_free
                 self._wasm_path = candidate

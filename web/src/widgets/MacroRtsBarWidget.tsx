@@ -144,42 +144,50 @@ export const MacroRtsBarWidget = memo(function MacroRtsBarWidget({
     };
   });
 
-  // 1×2 Light / Dark Color Complex balance tiles
+  // 1×2 Light / Dark Color Complex balance tiles (signed from friendly perspective to match color)
   const lightDom = colorComplex.light.dominance;
   const darkDom = colorComplex.dark.dominance;
+  const lightFriendlyScore = lightDom.score * signMult;
+  const darkFriendlyScore = darkDom.score * signMult;
   const lightStyle = complexCellStyle(lightDom.side, lightDom.severity, friendlySide, true);
   const darkStyle = complexCellStyle(darkDom.side, darkDom.severity, friendlySide, false);
+
+  const toggleComplexSolo = () => {
+    const { interaction, dispatchInteraction } = storeApi.getState();
+    if (
+      interaction.mode.kind === 'soloPreview' &&
+      interaction.mode.targetId === 'complex.colorComplex'
+    ) {
+      dispatchInteraction({ type: 'SOLO_END' });
+    } else {
+      dispatchInteraction({ type: 'SOLO_START', targetId: 'complex.colorComplex' });
+    }
+  };
 
   const complexCells: MiniGridCell[] = [
     {
       id: 'light-complex',
       label: 'L',
-      sublabel: lightDom.score > 0 ? `+${lightDom.score}` : String(lightDom.score),
+      sublabel: lightFriendlyScore > 0 ? `+${lightFriendlyScore}` : String(lightFriendlyScore),
       bg: lightStyle.bg,
       fg: lightStyle.fg,
       border: lightStyle.border,
       tooltip: `Light squares: net ${colorComplex.light.controlNet >= 0 ? `+${colorComplex.light.controlNet}` : colorComplex.light.controlNet} · weak W:${colorComplex.light.weakSquares.w.length} B:${colorComplex.light.weakSquares.b.length}${lightDom.reasons.length ? ` · ${lightDom.reasons[0]}` : ''}`,
       onHoverStart: () => setHighlightMask(STENCIL_LIGHT_SQUARES),
       onHoverEnd: () => setHighlightMask(null),
-      onClick: () =>
-        storeApi
-          .getState()
-          .dispatchInteraction({ type: 'SOLO_START', targetId: 'complex.colorComplex' }),
+      onClick: toggleComplexSolo,
     },
     {
       id: 'dark-complex',
       label: 'D',
-      sublabel: darkDom.score > 0 ? `+${darkDom.score}` : String(darkDom.score),
+      sublabel: darkFriendlyScore > 0 ? `+${darkFriendlyScore}` : String(darkFriendlyScore),
       bg: darkStyle.bg,
       fg: darkStyle.fg,
       border: darkStyle.border,
       tooltip: `Dark squares: net ${colorComplex.dark.controlNet >= 0 ? `+${colorComplex.dark.controlNet}` : colorComplex.dark.controlNet} · weak W:${colorComplex.dark.weakSquares.w.length} B:${colorComplex.dark.weakSquares.b.length}${darkDom.reasons.length ? ` · ${darkDom.reasons[0]}` : ''}`,
       onHoverStart: () => setHighlightMask(STENCIL_DARK_SQUARES),
       onHoverEnd: () => setHighlightMask(null),
-      onClick: () =>
-        storeApi
-          .getState()
-          .dispatchInteraction({ type: 'SOLO_START', targetId: 'complex.colorComplex' }),
+      onClick: toggleComplexSolo,
     },
   ];
 
@@ -335,7 +343,9 @@ export const MacroRtsBarWidget = memo(function MacroRtsBarWidget({
             ariaLabel={`Space balance White ${macroMetrics.space.w} vs Black ${macroMetrics.space.b}`}
           />
           <span className="w-9 shrink-0 text-right font-mono text-[9px] tabular-nums text-neutral-300">
-            {macroMetrics.space.w}:{macroMetrics.space.b}
+            {boardOrientation === 'black'
+              ? `${macroMetrics.space.b}:${macroMetrics.space.w}`
+              : `${macroMetrics.space.w}:${macroMetrics.space.b}`}
           </span>
         </div>
 
@@ -356,7 +366,9 @@ export const MacroRtsBarWidget = memo(function MacroRtsBarWidget({
             ariaLabel={`Safe mobility White ${macroMetrics.safeMobility.w} vs Black ${macroMetrics.safeMobility.b}`}
           />
           <span className="w-9 shrink-0 text-right font-mono text-[9px] tabular-nums text-neutral-300">
-            {macroMetrics.safeMobility.w}:{macroMetrics.safeMobility.b}
+            {boardOrientation === 'black'
+              ? `${macroMetrics.safeMobility.b}:${macroMetrics.safeMobility.w}`
+              : `${macroMetrics.safeMobility.w}:${macroMetrics.safeMobility.b}`}
           </span>
         </div>
       </div>

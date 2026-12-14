@@ -105,6 +105,22 @@ function buildOrthoIslandBoundaryPath(
     if (!hasBottom && !hasLeft) {
       paths.push(`M ${xL + r} ${yB} Q ${xL} ${yB} ${xL} ${yB - r}`);
     }
+
+    // Concave inner corner bridges (close inset × inset notches on L/T-shaped islands)
+    if (inset > 0) {
+      if (hasTop && hasRight && !occupied.has(`${col + 1},${row - 1}`)) {
+        paths.push(`M ${xR} ${y0} L ${xR} ${yT} L ${x0 + 100} ${yT}`);
+      }
+      if (hasTop && hasLeft && !occupied.has(`${col - 1},${row - 1}`)) {
+        paths.push(`M ${xL} ${y0} L ${xL} ${yT} L ${x0} ${yT}`);
+      }
+      if (hasBottom && hasRight && !occupied.has(`${col + 1},${row + 1}`)) {
+        paths.push(`M ${xR} ${y0 + 100} L ${xR} ${yB} L ${x0 + 100} ${yB}`);
+      }
+      if (hasBottom && hasLeft && !occupied.has(`${col - 1},${row + 1}`)) {
+        paths.push(`M ${xL} ${y0 + 100} L ${xL} ${yB} L ${x0} ${yB}`);
+      }
+    }
   }
 
   return paths.join(' ');

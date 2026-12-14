@@ -301,7 +301,6 @@ export const TACTICS_TECHNIQUES: readonly TechniqueSpec[] = [
     params: [
       param.bool('showBatteries', 'Show Masked Batteries', true),
       param.bool('showSkewers', 'Show Skewers', true),
-      param.bool('animate', 'Marching-Ants Motion', true),
     ],
     passes: [
       pass.edgePath({

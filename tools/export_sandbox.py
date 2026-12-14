@@ -62,6 +62,9 @@ export default defineConfig({
       '@minotaur-chess/ariadne': fileURLToPath(
         new URL('./packages/ariadne/src/index.ts', import.meta.url),
       ),
+      '@minotaur-chess/hud/styles/hudAnimations.css': fileURLToPath(
+        new URL('./packages/hud/src/styles/hudAnimations.css', import.meta.url),
+      ),
       '@minotaur-chess/hud': fileURLToPath(
         new URL('./packages/hud/src/index.ts', import.meta.url),
       ),
@@ -325,8 +328,13 @@ def export_sandbox(
     css_path = out_dir / "src" / "index.css"
     if css_path.is_file():
         css_text = css_path.read_text(encoding="utf-8")
+        needle = '@import "tailwindcss";\n@source "../../hud/src";'
+        if needle not in css_text:
+            raise RuntimeError(
+                f"Expected Tailwind @source header in {css_path} for sandbox rewrite, got:\n{css_text[:200]}"
+            )
         css_text = css_text.replace(
-            '@import "tailwindcss";\n@source "../../hud/src";',
+            needle,
             '@import "tailwindcss" source("../src");\n@source "../index.html";\n@source "../packages/hud/src";',
         )
         css_path.write_text(css_text, encoding="utf-8")

@@ -1,57 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MaiaMovePrediction } from '../engines/engineTypes';
-import {
-  boardSizePctToPx,
-  clampBoardSizePct,
-  computeMaxBoardSizeForViewport,
-  computeMinBoardSizePct,
-  computeResizedBoardSizePct,
-  DEFAULT_BOARD_SIZE_PCT,
-  MIN_BOARD_SIZE_PX,
-  pickMaiaAutoReplyMove,
-  shouldTriggerMaiaAutoReply,
-} from './boardLayout';
+import { pickMaiaAutoReplyMove, shouldTriggerMaiaAutoReply } from './boardLayout';
 
-describe('boardLayout', () => {
-  it('scales max board size purely from viewport width and height with no arbitrary 760px cap', () => {
-    const at1440 = computeMaxBoardSizeForViewport(1440, 900, true);
-    const at1440NoSf = computeMaxBoardSizeForViewport(1440, 900, false);
-    expect(at1440).toBeGreaterThanOrEqual(600);
-    expect(at1440NoSf).toBeGreaterThan(at1440);
-
-    const at2560 = computeMaxBoardSizeForViewport(2560, 1440, true);
-    expect(at2560).toBeGreaterThan(1000);
-
-    const ultrawideShort = computeMaxBoardSizeForViewport(2560, 700, true);
-    expect(ultrawideShort).toBe(700 - 172);
-
-    const tiny = computeMaxBoardSizeForViewport(375, 600, true);
-    expect(tiny).toBe(MIN_BOARD_SIZE_PX);
-  });
-
-  it('clamps and converts screen-relative board percentages to pixels cleanly', () => {
-    const maxPx = 800;
-    expect(computeMinBoardSizePct(maxPx)).toBe(40);
-    expect(clampBoardSizePct(10, maxPx)).toBe(40);
-    expect(clampBoardSizePct(125, maxPx)).toBe(100);
-    expect(clampBoardSizePct(Number.NaN, maxPx)).toBe(DEFAULT_BOARD_SIZE_PCT);
-
-    expect(boardSizePctToPx(100, maxPx)).toBe(800);
-    expect(boardSizePctToPx(75, maxPx)).toBe(600);
-    expect(boardSizePctToPx(40, maxPx)).toBe(320);
-
-    expect(computeMinBoardSizePct(MIN_BOARD_SIZE_PX)).toBe(100);
-    expect(boardSizePctToPx(80, MIN_BOARD_SIZE_PX)).toBe(MIN_BOARD_SIZE_PX);
-  });
-
-  it('computes diagonal corner-drag resize deltas as clamped percentages', () => {
-    const maxPx = 800;
-    expect(computeResizedBoardSizePct(600, 80, 80, maxPx)).toBe(85);
-    expect(computeResizedBoardSizePct(600, -160, -160, maxPx)).toBe(55);
-    expect(computeResizedBoardSizePct(600, 600, 600, maxPx)).toBe(100);
-    expect(computeResizedBoardSizePct(600, -600, -600, maxPx)).toBe(40);
-  });
-
+describe('boardLayout Maia auto-reply guards', () => {
   it('gates Maia auto-reply strictly to fresh predictions matching the pending manual-move FEN', () => {
     const fenAfterUserMove = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
     const previousFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

@@ -207,6 +207,10 @@ export function mirrorOpposition(opp: OppositionKind): OppositionKind {
       return 'direct_b';
     case 'direct_b':
       return 'direct_w';
+    case 'diagonal_w':
+      return 'diagonal_b';
+    case 'diagonal_b':
+      return 'diagonal_w';
     case 'distant_w':
       return 'distant_b';
     case 'distant_b':
@@ -407,7 +411,9 @@ export function verifyAgainstIndependentOracle(
     ? 'checkmate'
     : chess.isStalemate()
       ? 'stalemate'
-      : 'ongoing';
+      : chess.isInsufficientMaterial()
+        ? 'insufficient'
+        : 'ongoing';
   expect(rep.status, `${label} status`).toBe(expectedStatus);
 
   const verboseMoves = chess.moves({ verbose: true });
@@ -498,6 +504,45 @@ export function verifyAgainstIndependentOracle(
     }
   }
 
+  // 4b. Flight squares (X-ray aware: remove king from grid before testing enemy attacks) & sane SEE
+  for (const color of ['w', 'b'] as const) {
+    const enemyColor = mirrorSide(color);
+    const king = pieces.find((p) => p.color === color && p.type === 'K')!;
+    const gridNoKing = grid.map((row) => [...row]);
+    gridNoKing[king.r][king.f] = null;
+    const piecesNoKing = pieces.filter((p) => !(p.color === color && p.type === 'K'));
+    const oppAttacksNoKing = computeDirectAttackersMap(piecesNoKing, gridNoKing)[enemyColor];
+    const expectedFlights: string[] = [];
+    for (const [df, dr] of ALL_DIRS) {
+      const f = king.f + df;
+      const r = king.r + dr;
+      if (!inBounds(f, r)) continue;
+      if (grid[r][f]?.color === color) continue;
+      const sq = coordsToSq(f, r);
+      if ((oppAttacksNoKing.get(sq)?.length ?? 0) === 0) {
+        expectedFlights.push(sq);
+      }
+    }
+    expectedFlights.sort();
+    expect(
+      [...rep.sides[color].king.flight_squares].sort(),
+      `${label} flight_squares (${color})`,
+    ).toEqual(expectedFlights);
+
+    const ownBishops = pieces.filter((p) => p.color === color && p.type === 'B');
+    const expectedBishopPair =
+      ownBishops.some((b) => isLightSq(b.f, b.r)) && ownBishops.some((b) => !isLightSq(b.f, b.r));
+    expect(rep.sides[color].bishop_pair, `${label} bishop_pair (${color})`).toBe(
+      expectedBishopPair,
+    );
+  }
+  for (const p of rep.pieces) {
+    expect(
+      p.tactics.best_capture_see_cp,
+      `${label} ${p.sq} best_capture_see_cp must never capture a king`,
+    ).toBeLessThan(10_000);
+  }
+
   // 5. Connected rooks (own pair on clear rank or file)
   for (const color of ['w', 'b'] as const) {
     const rooks = pieces.filter((p) => p.color === color && p.type === 'R');
@@ -553,41 +598,46 @@ export function verifyAgainstIndependentOracle(
     return true;
   };
 
+  const epSq = fen.split(' ')[3] ?? '-';
   for (const color of ['w', 'b'] as const) {
     const dir = color === 'w' ? 1 : -1;
     const enemyColor = mirrorSide(color);
     const ownPawns = pieces.filter((p) => p.color === color && p.type === 'P');
     const enemyPawns = pieces.filter((p) => p.color === enemyColor && p.type === 'P');
 
-    for (const p of ownPawns) {
-      // Fixed pawn: rammed by enemy pawn, blocked by own pawn (doubled), or blockaded by
-      // an enemy piece with no diagonal pawn capture available.
+    // Fixed pawns: strictly structural pawn-vs-pawn fixation scanned front-to-back per file.
+    // A pawn with an active diagonal capture (including legal en passant when STM) is not fixed.
+    const fixedSet = new Set<string>();
+    const ownPawnsFrontFirst = [...ownPawns].sort((a, b) => (b.r - a.r) * dir);
+    for (const p of ownPawnsFrontFirst) {
       const fr = p.r + dir;
-      if (inBounds(p.f, fr)) {
-        const front = grid[fr][p.f];
-        if (front !== null) {
-          const rammedByEnemyPawn = front.color === enemyColor && front.type === 'P';
-          const blockedByOwnPawn = front.color === color && front.type === 'P';
-          let hasDiagCapture = false;
-          for (const df of [-1, 1]) {
-            const cf = p.f + df;
-            if (inBounds(cf, fr) && grid[fr][cf]?.color === enemyColor) {
-              hasDiagCapture = true;
-            }
-          }
-          if (
-            rammedByEnemyPawn ||
-            blockedByOwnPawn ||
-            (front.color === enemyColor && !hasDiagCapture)
-          ) {
-            expectedFixed[color].push(p.sq);
-          }
+      if (!inBounds(p.f, fr)) continue;
+      const front = grid[fr][p.f];
+      if (front === null || front.type !== 'P') continue;
+
+      let hasDiagCapture = false;
+      for (const df of [-1, 1]) {
+        const cf = p.f + df;
+        if (!inBounds(cf, fr)) continue;
+        const targetSq = coordsToSq(cf, fr);
+        if (grid[fr][cf]?.color === enemyColor || (color === stm && epSq === targetSq)) {
+          hasDiagCapture = true;
         }
       }
+      if (hasDiagCapture) continue;
 
+      const rammedByEnemyPawn = front.color === enemyColor;
+      const blockedByFixedOwnPawn = front.color === color && fixedSet.has(front.sq);
+      if (rammedByEnemyPawn || blockedByFixedOwnPawn) {
+        fixedSet.add(p.sq);
+        expectedFixed[color].push(p.sq);
+      }
+    }
+
+    for (const p of ownPawns) {
       // Candidate passed pawn: frontmost own pawn on file, no enemy pawns ahead on same file,
-      // >= 1 enemy sentry on adjacent files ahead, and own adjacent-file helpers strictly behind
-      // the furthest enemy sentry >= enemy sentry count.
+      // >= 1 enemy sentry on adjacent files ahead, and for every sentry rank S,
+      // own adjacent-file helpers on ranks 2..(S - 2) >= cumulative enemy sentries on ranks <= S.
       const ownAheadSameFile = ownPawns.some((q) => q.f === p.f && (q.r - p.r) * dir > 0);
       const enemyAheadSameFile = enemyPawns.some((q) => q.f === p.f && (q.r - p.r) * dir > 0);
       if (!ownAheadSameFile && !enemyAheadSameFile) {
@@ -596,11 +646,14 @@ export function verifyAgainstIndependentOracle(
         );
         if (sentries.length > 0) {
           const relRank = (r: number) => (color === 'w' ? r + 1 : 8 - r);
-          const maxSentryRelR = Math.max(...sentries.map((q) => relRank(q.r)));
-          const helpers = ownPawns.filter(
-            (q) => Math.abs(q.f - p.f) === 1 && relRank(q.r) < maxSentryRelR,
-          );
-          if (helpers.length >= sentries.length) {
+          const sentryRanks = [...new Set(sentries.map((q) => relRank(q.r)))].sort((a, b) => a - b);
+          const adjOwn = ownPawns.filter((q) => Math.abs(q.f - p.f) === 1);
+          const qualifies = sentryRanks.every((sRank) => {
+            const sentriesUpToS = sentries.filter((q) => relRank(q.r) <= sRank).length;
+            const eligibleHelpers = adjOwn.filter((q) => relRank(q.r) <= sRank - 2).length;
+            return eligibleHelpers >= sentriesUpToS;
+          });
+          if (qualifies) {
             expectedCandidate[color].push(p.sq);
           }
         }
@@ -717,7 +770,82 @@ export function verifyAgainstIndependentOracle(
   }
 
   // 8. Masked slider batteries (slider -> friendly blocker that does not itself directly attack
-  //    target -> enemy K/Q/R or undefended N/B)
+  //    target AND has a legal move vacating the slider->target ray -> enemy K/Q/R or undefended N/B)
+  const legalDestsBySide: Record<SideColor, Map<string, Set<string>>> = {
+    w: new Map(),
+    b: new Map(),
+  };
+  const addLegalDest = (side: SideColor, fromSq: string, toSq: string) => {
+    const map = legalDestsBySide[side];
+    let set = map.get(fromSq);
+    if (!set) {
+      set = new Set();
+      map.set(fromSq, set);
+    }
+    set.add(toSq);
+  };
+  for (const m of verboseMoves) {
+    addLegalDest(stm, m.from, m.to);
+  }
+  if (!chess.inCheck()) {
+    const parts = fen.split(' ');
+    const nullMoveFen = [parts[0], opp, parts[2], '-', parts[4], parts[5]].join(' ');
+    for (const m of new Chess(nullMoveFen).moves({ verbose: true })) {
+      addLegalDest(opp, m.from, m.to);
+    }
+  } else {
+    // STM is in check, so ~STM's king is not in check; generate legal non-king-capture destinations.
+    const stmKing = pieces.find((p) => p.color === stm && p.type === 'K')!;
+    const oppKing = pieces.find((p) => p.color === opp && p.type === 'K')!;
+    const gridNoOppKing = grid.map((row) => [...row]);
+    gridNoOppKing[oppKing.r][oppKing.f] = null;
+    const stmAttacksNoOppKing = computeDirectAttackersMap(
+      pieces.filter((p) => p.sq !== oppKing.sq),
+      gridNoOppKing,
+    )[stm];
+    const isCollinear = (a: string, b: string, c: string): boolean => {
+      const [af, ar] = sqToCoords(a);
+      const [bf, br] = sqToCoords(b);
+      const [cf, cr] = sqToCoords(c);
+      return (bf - af) * (cr - ar) === (br - ar) * (cf - af);
+    };
+    for (const p of pieces) {
+      if (p.color !== opp) continue;
+      const pin = expectedAbsPins.get(p.sq);
+      const tryAdd = (tf: number, tr: number) => {
+        if (!inBounds(tf, tr)) return;
+        const tsq = coordsToSq(tf, tr);
+        if (tsq === stmKing.sq) return;
+        if (grid[tr][tf]?.color === opp) return;
+        if (pin && !isCollinear(oppKing.sq, p.sq, tsq)) return;
+        if (p.type === 'K' && (stmAttacksNoOppKing.get(tsq)?.length ?? 0) > 0) return;
+        addLegalDest(opp, p.sq, tsq);
+      };
+      if (p.type === 'P') {
+        const pdir = opp === 'w' ? 1 : -1;
+        const startR = opp === 'w' ? 1 : 6;
+        if (inBounds(p.f, p.r + pdir) && grid[p.r + pdir][p.f] === null) {
+          tryAdd(p.f, p.r + pdir);
+          if (p.r === startR && grid[p.r + 2 * pdir][p.f] === null) {
+            tryAdd(p.f, p.r + 2 * pdir);
+          }
+        }
+        for (const df of [-1, 1]) {
+          const cf = p.f + df;
+          const cr = p.r + pdir;
+          if (inBounds(cf, cr) && grid[cr][cf]?.color === stm) {
+            tryAdd(cf, cr);
+          }
+        }
+      } else {
+        for (const tsq of computePseudoAttacksFromPiece(p, grid)) {
+          const [tf, tr] = sqToCoords(tsq);
+          tryAdd(tf, tr);
+        }
+      }
+    }
+  }
+
   const expectedBatteries: MaskedBattery[] = [];
   for (const slider of pieces) {
     if (slider.type !== 'B' && slider.type !== 'R' && slider.type !== 'Q') continue;
@@ -726,12 +854,15 @@ export function verifyAgainstIndependentOracle(
       let f = slider.f + df;
       let r = slider.r + dr;
       let blocker: BoardPiece | null = null;
+      const betweenSqs = new Set<string>();
       while (inBounds(f, r)) {
+        const curSq = coordsToSq(f, r);
         const hit = grid[r][f];
         if (hit !== null) {
           if (blocker === null) {
             if (hit.color !== slider.color) break;
             blocker = hit;
+            betweenSqs.add(curSq);
           } else {
             if (hit.color !== slider.color) {
               const targetIsValuable =
@@ -741,7 +872,17 @@ export function verifyAgainstIndependentOracle(
                 ((hit.type === 'N' || hit.type === 'B') &&
                   (directAttackers[hit.color].get(hit.sq)?.length ?? 0) === 0);
               const blockerAttacksTarget = computePseudoAttacksFromPiece(blocker, grid).has(hit.sq);
-              if (targetIsValuable && !blockerAttacksTarget) {
+              const blockerMoves = legalDestsBySide[slider.color].get(blocker.sq);
+              let blockerCanVacate = false;
+              if (blockerMoves) {
+                for (const dest of blockerMoves) {
+                  if (!betweenSqs.has(dest) && dest !== hit.sq) {
+                    blockerCanVacate = true;
+                    break;
+                  }
+                }
+              }
+              if (targetIsValuable && !blockerAttacksTarget && blockerCanVacate) {
                 expectedBatteries.push({
                   side: slider.color,
                   slider: slider.sq,
@@ -753,6 +894,8 @@ export function verifyAgainstIndependentOracle(
             }
             break;
           }
+        } else {
+          betweenSqs.add(curSq);
         }
         f += df;
         r += dr;
@@ -765,11 +908,22 @@ export function verifyAgainstIndependentOracle(
     sortBatteries(expectedBatteries),
   );
 
-  // 9. Skewers (slider -> enemy front -> enemy behind, tier(front) > tier(behind), behind in N..Q)
+  // 9. Skewers (unpinned slider threatens enemy R/Q/K front with enemy N..Q directly behind:
+  //    front > behind, or equal tier when slider is strictly cheaper than front)
+  const exposureBySq = new Map(rep.pieces.map((p) => [p.sq, p.tactics.exposure_see_cp]));
+  const isCollinear3 = (a: string, b: string, c: string): boolean => {
+    const [af, ar] = sqToCoords(a);
+    const [bf, br] = sqToCoords(b);
+    const [cf, cr] = sqToCoords(c);
+    return (bf - af) * (cr - ar) === (br - ar) * (cf - af);
+  };
   const expectedSkewers: Skewer[] = [];
   for (const attacker of pieces) {
     if (attacker.type !== 'B' && attacker.type !== 'R' && attacker.type !== 'Q') continue;
     const dirs = attacker.type === 'R' ? ORTHO_DIRS : attacker.type === 'B' ? DIAG_DIRS : ALL_DIRS;
+    const attackerTier = SKEWER_TIER[attacker.type];
+    const attackerPin = expectedAbsPins.get(attacker.sq);
+    const attackerKing = pieces.find((p) => p.color === attacker.color && p.type === 'K')!;
     for (const [df, dr] of dirs) {
       let f = attacker.f + df;
       let r = attacker.r + dr;
@@ -779,12 +933,21 @@ export function verifyAgainstIndependentOracle(
         if (hit !== null) {
           if (front === null) {
             if (hit.color === attacker.color) break;
+            if (attackerPin && !isCollinear3(attackerKing.sq, attacker.sq, hit.sq)) break;
             front = hit;
           } else {
+            const frontTier = SKEWER_TIER[front.type];
+            const behindTier = SKEWER_TIER[hit.type];
+            const frontThreatened =
+              front.type === 'K' ||
+              attackerTier < frontTier ||
+              (exposureBySq.get(front.sq) ?? 0) > 0;
             if (
               hit.color === front.color &&
-              SKEWER_TIER[hit.type] >= 1 &&
-              SKEWER_TIER[front.type] > SKEWER_TIER[hit.type]
+              frontTier >= 2 &&
+              behindTier >= 1 &&
+              frontThreatened &&
+              (frontTier > behindTier || (frontTier === behindTier && attackerTier < frontTier))
             ) {
               expectedSkewers.push({
                 side: attacker.color,
@@ -814,11 +977,13 @@ export function verifyAgainstIndependentOracle(
   const bKing = pieces.find((p) => p.color === 'b' && p.type === 'K')!;
 
   let expectedOpp: OppositionKind = 'none';
-  if (isPureKp) {
+  if (isPureKp && expectedStatus === 'ongoing') {
     const df = Math.abs(wKing.f - bKing.f);
     const dr = Math.abs(wKing.r - bKing.r);
     if ((df === 0 && dr === 2) || (dr === 0 && df === 2)) {
       expectedOpp = stm === 'w' ? 'direct_b' : 'direct_w';
+    } else if (df === 2 && dr === 2) {
+      expectedOpp = stm === 'w' ? 'diagonal_b' : 'diagonal_w';
     } else if (df % 2 === 0 && dr % 2 === 0 && (df > 0 || dr > 0)) {
       expectedOpp = stm === 'w' ? 'distant_b' : 'distant_w';
     }
@@ -836,19 +1001,17 @@ export function verifyAgainstIndependentOracle(
       const promoSq = coordsToSq(p.f, promoRank);
       const startRank = isWhite ? 1 : 6;
       const blocked = grid[p.r + dir][p.f] !== null;
-      let stepsToQueen = isWhite ? 7 - p.r : p.r;
-      if (p.r === startRank && !blocked && grid[p.r + 2 * dir][p.f] === null) {
-        stepsToQueen = 5;
-      }
+      const canDoublePush = p.r === startRank && !blocked && grid[p.r + 2 * dir][p.f] === null;
+      let stepsToQueen = canDoublePush ? 5 : isWhite ? 7 - p.r : p.r;
       if (blocked) {
         stepsToQueen += 1;
       }
       const promoControlledByEnemy = (directAttackers[enemyColor].get(promoSq)?.length ?? 0) > 0;
 
-      // Rule of the Square (effective pawn rank accounts for 2nd/7th-rank double push and tempo)
-      const effRank = p.r === startRank ? p.r + dir : p.r;
+      // Rule of the Square (respects blocked 2nd-rank double push and in-check tempo loss)
+      const effRank = canDoublePush ? p.r + dir : p.r;
       const promoDist = Math.abs(promoRank - effRank);
-      const effectiveRadius = stm === p.color ? promoDist : promoDist + 1;
+      const effectiveRadius = stm === p.color && !chess.inCheck() ? promoDist : promoDist + 1;
       const kingDist = Math.max(Math.abs(enemyKing.f - p.f), Math.abs(enemyKing.r - promoRank));
       const enemyKingInSquare = kingDist <= effectiveRadius;
 

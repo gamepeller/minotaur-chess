@@ -97,7 +97,7 @@ jobs:
           shared = any(f in SHARED_EXACT or f.startswith("telemetry/contracts/") for f in changed)
           engine = any(f.startswith("telemetry/engine/") for f in changed)
           js = any(
-              f.startswith(("telemetry/ts/", "ariadne/", "hud/", "web/"))
+              f.startswith(("telemetry/ts/", "telemetry/fixtures/", "ariadne/", "hud/", "web/"))
               for f in changed
           )
           py = any(f.startswith("telemetry/python/") for f in changed)
@@ -168,11 +168,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Typecheck, test (WASM + Ajv), and build pnpm workspace
+      - name: Lint, typecheck, test (WASM + Ajv), and build pnpm workspace
         if: steps.changes.outputs.run_js == 'true'
         shell: bash
         run: |
           pnpm install --frozen-lockfile
+          pnpm exec biome check .
           pnpm -r typecheck
           pnpm -r test
           pnpm -r build

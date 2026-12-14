@@ -1,4 +1,8 @@
-import { summarizePieceSignals, summarizeSquareTerrain } from '@minotaur-chess/ariadne';
+import {
+  computeKnightHopGrid,
+  summarizePieceSignals,
+  summarizeSquareTerrain,
+} from '@minotaur-chess/ariadne';
 import {
   type BoardOrientation,
   type EdgeRecord,
@@ -12,46 +16,7 @@ import type { MovePreview, SideColor } from '@minotaur-chess/telemetry';
 import type { MaiaMovePrediction } from '../engines/engineTypes';
 import type { MinotaurBoardModel } from './boardModel';
 
-const KNIGHT_DELTAS: readonly (readonly [number, number])[] = [
-  [1, 2],
-  [2, 1],
-  [2, -1],
-  [1, -2],
-  [-1, -2],
-  [-2, -1],
-  [-2, 1],
-  [-1, 2],
-];
-
-/**
- * Exact 8×8 BFS minimum knight-hop distance table (`0` on start square, `1..6` elsewhere).
- */
-export function computeKnightHopGrid(startSq: string): Float32Array {
-  const dist = new Float32Array(64);
-  dist.fill(-1);
-  const startIdx = squareToIndex(startSq);
-  if (startIdx < 0) return new Float32Array(64);
-
-  dist[startIdx] = 0;
-  const queue: number[] = [startIdx];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    const f = cur & 7;
-    const r = cur >> 3;
-    const nextD = dist[cur] + 1;
-    for (const [df, dr] of KNIGHT_DELTAS) {
-      const nf = f + df;
-      const nr = r + dr;
-      if (nf < 0 || nf > 7 || nr < 0 || nr > 7) continue;
-      const nxt = (nr << 3) | nf;
-      if (dist[nxt] < 0) {
-        dist[nxt] = nextD;
-        queue.push(nxt);
-      }
-    }
-  }
-  return dist;
-}
+export { computeKnightHopGrid };
 
 function setSquare(buf: Float32Array, sq: string, value: number): void {
   const idx = squareToIndex(sq);
@@ -74,41 +39,25 @@ export function buildStaticPositionBuffers(
   boardModel: MinotaurBoardModel,
   orientation: BoardOrientation,
 ): StaticPositionBuffers {
-  const {
-    telemetry,
-    factIndex,
-    kingDangerZones,
-    passedPawnRunways,
-    colorComplex,
-    macroMetrics,
-    endgame,
-  } = boardModel;
+  const { telemetry, factIndex, kingDangerZones, passedPawnRunways, colorComplex, endgame } =
+    boardModel;
   const friendlySide: SideColor = orientation === 'white' ? 'w' : 'b';
   const signMult = orientation === 'white' ? 1 : -1;
 
-  // Allocate ~30 clean semantic CellBuffers
+  // Allocate active semantic CellBuffers consumed by technique passes
   const controlNet = new Float32Array(64);
-  const controlFriendly = new Float32Array(64);
-  const controlEnemy = new Float32Array(64);
   const spaceFriendly = new Float32Array(64);
   const spaceEnemy = new Float32Array(64);
   const outpostFriendly = new Float32Array(64);
   const outpostEnemy = new Float32Array(64);
-  const holeW = new Float32Array(64);
-  const holeB = new Float32Array(64);
   const holeAny = new Float32Array(64);
   const kingZoneActive = new Float32Array(64);
-  const kingZoneSevere = new Float32Array(64);
   const runwayFriendly = new Float32Array(64);
   const runwayEnemy = new Float32Array(64);
   const pawnWeak = new Float32Array(64);
-  const pawnFixed = new Float32Array(64);
   const pawnCandidatePassed = new Float32Array(64);
 
-  const complexWeakW = new Float32Array(64);
-  const complexWeakB = new Float32Array(64);
   const complexWeakAny = new Float32Array(64);
-  const bishopGood = new Float32Array(64);
   const bishopBad = new Float32Array(64);
   const bishopFixedPawns = new Float32Array(64);
 
@@ -139,10 +88,7 @@ export function buildStaticPositionBuffers(
     const idx = squareToIndex(sqData.sq);
     if (idx < 0) continue;
 
-    const net = sqData.control * signMult;
-    controlNet[idx] = net;
-    if (net > 0) controlFriendly[idx] = net;
-    else if (net < 0) controlEnemy[idx] = -net;
+    controlNet[idx] = sqData.control * signMult;
 
     const terrain = summarizeSquareTerrain(sqData);
     if (terrain.spaceFor[friendlySide]) spaceFriendly[idx] = 1;
@@ -156,12 +102,7 @@ export function buildStaticPositionBuffers(
       else outpostEnemy[idx] = 1;
     }
 
-    if (terrain.holeFor.w) {
-      holeW[idx] = 1;
-      holeAny[idx] = 1;
-    }
-    if (terrain.holeFor.b) {
-      holeB[idx] = 1;
+    if (terrain.holeFor.w || terrain.holeFor.b) {
       holeAny[idx] = 1;
     }
   }
@@ -172,7 +113,6 @@ export function buildStaticPositionBuffers(
     if (kz.active) {
       for (const sq of kz.squares) {
         setSquare(kingZoneActive, sq, 1);
-        if (kz.severity === 2) setSquare(kingZoneSevere, sq, 1);
       }
     }
     const targetRunway = side === friendlySide ? runwayFriendly : runwayEnemy;
@@ -184,18 +124,15 @@ export function buildStaticPositionBuffers(
     for (const sq of pawns.isolated) setSquare(pawnWeak, sq, 1);
     for (const sq of pawns.backward) setSquare(pawnWeak, sq, 1);
     for (const sq of pawns.doubled) setSquare(pawnWeak, sq, 1);
-    for (const sq of pawns.fixed) setSquare(pawnFixed, sq, 1);
     for (const sq of pawns.candidate_passed) setSquare(pawnCandidatePassed, sq, 1);
   }
 
   // 3. Color complex weaknesses & bishop quality
   for (const complex of [colorComplex.light, colorComplex.dark]) {
     for (const sq of complex.weakSquares.w) {
-      setSquare(complexWeakW, sq, 1);
       setSquare(complexWeakAny, sq, 1);
     }
     for (const sq of complex.weakSquares.b) {
-      setSquare(complexWeakB, sq, 1);
       setSquare(complexWeakAny, sq, 1);
     }
   }
@@ -203,9 +140,7 @@ export function buildStaticPositionBuffers(
   const bishopBySq = new Map(colorComplex.bishops.map((b) => [b.sq, b]));
 
   for (const bp of colorComplex.bishops) {
-    if (bp.quality === 'dominant' || bp.quality === 'good') {
-      setSquare(bishopGood, bp.sq, bp.quality === 'dominant' ? 2 : 1);
-    } else if (bp.quality === 'bad' || bp.quality === 'restricted') {
+    if (bp.quality === 'bad' || bp.quality === 'restricted') {
       setSquare(bishopBad, bp.sq, bp.quality === 'bad' ? 2 : 1);
       setSquare(bishopFixedPawns, bp.sq, bp.ownFixedPawnsOnColor.length);
     }
@@ -216,20 +151,9 @@ export function buildStaticPositionBuffers(
   const defenses: EdgeRecord[] = [];
   const xrays: EdgeRecord[] = [];
   const pins: EdgeRecord[] = [];
-  const soleDefenders: EdgeRecord[] = [];
   const entities: EntityRecord[] = [];
 
   const passedPawnSet = new Set(endgame.passedPawns.map((p) => p.sq));
-  const zeroFlightKingSquares = new Set(
-    boardModel.facts
-      .filter((f) => f.id === 'zero_flight_king' && f.subject.kind === 'piece')
-      .map((f) => (f.subject.kind === 'piece' ? f.subject.sq : '')),
-  );
-  const trappedRimKnightSquares = new Set(
-    boardModel.facts
-      .filter((f) => f.id === 'trapped_rim_knight' && f.subject.kind === 'piece')
-      .map((f) => (f.subject.kind === 'piece' ? f.subject.sq : '')),
-  );
 
   for (const piece of telemetry.pieces) {
     const pieceFacts = factIndex.byPiece[piece.sq] ?? [];
@@ -245,12 +169,12 @@ export function buildStaticPositionBuffers(
       if (sig.isExposed) pieceExposed[idx] = 1;
       if (sig.isBoosted) pieceBoosted[idx] = 1;
       if (sig.hasTacticalStrike) pieceStrike[idx] = 1;
-      if (zeroFlightKingSquares.has(piece.sq)) pieceZeroFlightKing[idx] = 1;
-      if (trappedRimKnightSquares.has(piece.sq)) pieceTrappedRimKnight[idx] = 1;
+      if (sig.isZeroFlightKing) pieceZeroFlightKing[idx] = 1;
+      if (sig.isTrappedRimKnight) pieceTrappedRimKnight[idx] = 1;
 
       pieceConstraints[idx] = sig.constraintCount;
       pieceThreats[idx] = sig.threatCount;
-      pieceAssets[idx] = piece.type === 'K' ? 0 : sig.assetCount;
+      pieceAssets[idx] = sig.assetCount;
 
       if (piece.type === 'K') {
         const kingData = telemetry.sides[piece.color].king;
@@ -298,9 +222,6 @@ export function buildStaticPositionBuffers(
         tags: [piece.tactics.pin.kind],
       });
     }
-    for (const depSq of piece.tactics.sole_defender_of) {
-      soleDefenders.push({ id: `sole:${piece.sq}:${depSq}`, from: piece.sq, to: depSq });
-    }
   }
 
   // Category A Ray Motifs (from telemetry v0.4.0!)
@@ -339,26 +260,17 @@ export function buildStaticPositionBuffers(
   return {
     cells: {
       'control.net': controlNet,
-      'control.friendly': controlFriendly,
-      'control.enemy': controlEnemy,
       'space.friendly': spaceFriendly,
       'space.enemy': spaceEnemy,
       'outpost.friendly': outpostFriendly,
       'outpost.enemy': outpostEnemy,
-      'hole.w': holeW,
-      'hole.b': holeB,
       'hole.any': holeAny,
       'kingZone.active': kingZoneActive,
-      'kingZone.severe': kingZoneSevere,
       'runway.friendly': runwayFriendly,
       'runway.enemy': runwayEnemy,
       'pawn.weak': pawnWeak,
-      'pawn.fixed': pawnFixed,
       'pawn.candidatePassed': pawnCandidatePassed,
-      'complex.weak.w': complexWeakW,
-      'complex.weak.b': complexWeakB,
       'complex.weak.any': complexWeakAny,
-      'bishop.good': bishopGood,
       'bishop.bad': bishopBad,
       'bishop.fixedPawns': bishopFixedPawns,
       'piece.mateIn1': pieceMateIn1,
@@ -387,20 +299,15 @@ export function buildStaticPositionBuffers(
       defenses,
       xrays,
       pins,
-      soleDefenders,
       maskedBatteries,
       skewers,
     },
     entities: {
       'board.pieces': entities,
     },
-    flags: {
-      'tension.mutual': macroMetrics.tension.bothSidesSevereExposure,
-      'endgame.hasOpposition': endgame.opposition.active,
-    },
+    flags: {},
     scalars: {
       phase: telemetry.summary.phase_mg_ratio,
-      'eval.1ply': telemetry.summary.total_1ply_cp,
     },
   };
 }
@@ -490,7 +397,6 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
   const dragDestMask = new Float32Array(64);
   const dragBrokenDefenses: EdgeRecord[] = [];
   const dragNewAttacks: EdgeRecord[] = [];
-  const dragNewDefenses: EdgeRecord[] = [];
   const dragUncoveredLines: EdgeRecord[] = [];
 
   if (dragLegal && dragPreview && dragTo) {
@@ -504,9 +410,6 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
     }
     for (const a of dragPreview.new_attacks) {
       dragNewAttacks.push({ id: `na:${a.from}:${a.to}`, from: a.from, to: a.to });
-    }
-    for (const d of dragPreview.new_defenses) {
-      dragNewDefenses.push({ id: `nd:${d.from}:${d.to}`, from: d.from, to: d.to });
     }
     for (const u of dragPreview.uncovered_lines) {
       dragUncoveredLines.push({
@@ -571,15 +474,12 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
       soloPass,
       scalars: {
         ...(staticBuffers?.scalars ?? {}),
-        'drag.destSeeCp': dragPreview?.legal ? dragPreview.dest_see_cp : 0,
       },
       flags: {
         ...(staticBuffers?.flags ?? {}),
-        'hover.hasPiece': Boolean(hoverPiece),
         'hover.isEmpty': Boolean(hoveredSquare && !hoverPiece),
         'hover.isPassedPawn': Boolean(hoveredPasser),
         'hover.enemyKingInSquare': Boolean(hoveredPasser?.ruleOfSquare.enemyKingInSquare),
-        'drag.destSeeNeg': Boolean(dragLegal && dragPreview && dragPreview.dest_see_cp < 0),
         'hover.maiaActive': maiaMoves.length > 0,
         'external.highlightActive': Boolean(highlightMask),
       },
@@ -607,7 +507,6 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
       'hover.squareAttacks': hoverSquareAttacks,
       'drag.brokenDefenses': dragBrokenDefenses,
       'drag.newAttacks': dragNewAttacks,
-      'drag.newDefenses': dragNewDefenses,
       'drag.uncoveredLines': dragUncoveredLines,
       'hover.maiaMoves': maiaMoves,
     },

@@ -166,13 +166,13 @@ export function liftDiffuse(
   scratch: Float32Array = new Float32Array(size * size),
 ): Float32Array {
   const edge = options.edge ?? 'clamp';
-  const vis = orientGridToVisual8x8(grid, orientation);
 
   if (options.axis === 'diag') {
     // Preserve exact square identity before diagonal diffusion so dark-square values
     // don't dilute into adjacent light squares during initial bilinear upsampling!
     liftNearest(grid, orientation, size, out);
   } else {
+    const vis = orientGridToVisual8x8(grid, orientation);
     upsampleBilinear(vis, size, edge, out);
   }
 

@@ -162,3 +162,50 @@ export function getActiveKingDangerZones(telemetry: PositionTelemetry): ActiveKi
     b: buildZone('b'),
   };
 }
+
+const KNIGHT_DELTAS: readonly (readonly [number, number])[] = [
+  [1, 2],
+  [2, 1],
+  [2, -1],
+  [1, -2],
+  [-1, -2],
+  [-2, -1],
+  [-2, 1],
+  [-1, 2],
+];
+
+/**
+ * Exact 8×8 BFS minimum knight-hop distance table indexed `A1 = 0 .. H8 = 63`
+ * (`0` on `startSq`, `1..6` elsewhere; all zeros on invalid square input).
+ */
+export function computeKnightHopGrid(startSq: string): Float32Array {
+  if (startSq.length !== 2) return new Float32Array(64);
+  const f0 = startSq.charCodeAt(0) - 97;
+  const r0 = startSq.charCodeAt(1) - 49;
+  if (f0 < 0 || f0 > 7 || r0 < 0 || r0 > 7) return new Float32Array(64);
+
+  const dist = new Float32Array(64);
+  dist.fill(-1);
+  const startIdx = (r0 << 3) | f0;
+  dist[startIdx] = 0;
+
+  const queue: number[] = [startIdx];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    const f = cur & 7;
+    const r = cur >> 3;
+    const nextD = dist[cur] + 1;
+    for (const [df, dr] of KNIGHT_DELTAS) {
+      const nf = f + df;
+      const nr = r + dr;
+      if (nf < 0 || nf > 7 || nr < 0 || nr > 7) continue;
+      const nxt = (nr << 3) | nf;
+      if (dist[nxt] < 0) {
+        dist[nxt] = nextD;
+        queue.push(nxt);
+      }
+    }
+  }
+  return dist;
+}

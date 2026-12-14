@@ -49,7 +49,8 @@ export const ENDGAME_TECHNIQUES: readonly TechniqueSpec[] = [
         material: {
           shape: 'pill',
           anchor: 'n',
-          textFormat: 'plies',
+          textFormat: 'int',
+          textSuffix: 'p',
           bg: 'rgba(12, 74, 110, 0.92)',
           fg: '#bae6fd',
           border: 'rgba(56, 189, 248, 0.6)',

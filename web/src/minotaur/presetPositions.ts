@@ -24,7 +24,7 @@ export interface TelemetryPresetPosition {
 
 /**
  * Curated showcase positions synced 1:1 to provenance-tracked real Lichess games in
- * `telemetry/fixtures/lichess_corpus.json` (verified automatically by `hudAdapter.test.ts`).
+ * `telemetry/fixtures/lichess_corpus.json` (verified automatically by `hudEngine.test.ts`).
  */
 export const TELEMETRY_PRESET_POSITIONS: readonly TelemetryPresetPosition[] = [
   {
@@ -69,10 +69,10 @@ export const TELEMETRY_PRESET_POSITIONS: readonly TelemetryPresetPosition[] = [
   },
   {
     id: 'masked-battery',
-    label: 'Masked Battery on King (Lichess #27zv7)',
-    fen: '6k1/1b5p/p1p1p3/3q1p2/1P1B4/P3P1P1/6QP/6K1 b - - 2 38',
+    label: 'Masked Battery on King (Lichess #1682343)',
+    fen: 'r1b2r2/ppp1qpk1/5n2/2p1p1B1/4P3/3P2Q1/PPP2PPP/R4RK1 b - - 0 1',
     corpusSlot: 'masked_battery_king',
-    sourceUrl: 'https://lichess.org/training/27zv7',
+    sourceUrl: 'https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=1682343',
   },
   {
     id: 'skewer',

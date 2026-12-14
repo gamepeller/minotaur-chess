@@ -1,5 +1,5 @@
-import type { TerminalOutcome } from '@minotaur-chess/hud';
 import { Chess } from 'chess.js';
+import type { TerminalOutcome } from '../engines/evalMath';
 import { parseAndValidateFen } from './fenUtils';
 
 export interface GamePositionState {
@@ -181,7 +181,7 @@ export function isPromotionMoveInState(
   to: string,
 ): boolean {
   try {
-    const chess = replayScratchChess(state.rootFen, state.uciMoves);
+    const chess = new Chess(state.fen);
     const legalMoves = chess.moves({ verbose: true });
     return legalMoves.some((m) => m.from === from && m.to === to && Boolean(m.promotion));
   } catch {
@@ -194,7 +194,7 @@ export function isPromotionMoveInState(
  */
 export function getLegalTargetsFromSquare(state: GamePositionState, from: string): string[] {
   try {
-    const chess = replayScratchChess(state.rootFen, state.uciMoves);
+    const chess = new Chess(state.fen);
     const legalMoves = chess.moves({ verbose: true });
     const targets = new Set<string>();
     for (const m of legalMoves) {

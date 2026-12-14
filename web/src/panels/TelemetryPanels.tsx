@@ -36,7 +36,6 @@ export function SquareReceiptPanel({
 }) {
   const boardModel = useWorkbenchStore((s) => s.boardModel);
   const orientation = useWorkbenchStore((s) => s.orientation);
-  const interaction = useWorkbenchStore((s) => s.interaction);
   const { openPanel, updateTabConfig } = useWorkspaceActions();
 
   // Keep local reactive state in lockstep with FlexLayout's tab.config (which doesn't re-invoke
@@ -46,10 +45,13 @@ export function SquareReceiptPanel({
     setLocalPinnedSquare(pinnedSquare);
   }, [pinnedSquare]);
 
-  const liveHovered = getActiveHoveredSquare(interaction);
-  const stickyLast = interaction.lastHoveredSquare;
-  const targetSquare = localPinnedSquare ?? liveHovered ?? stickyLast;
+  // Avoid subscribing pinned receipt panels to 144 Hz hover updates.
   const isPinned = localPinnedSquare !== null;
+  const liveHovered = useWorkbenchStore((s) =>
+    isPinned ? null : getActiveHoveredSquare(s.interaction),
+  );
+  const stickyLast = useWorkbenchStore((s) => (isPinned ? null : s.interaction.lastHoveredSquare));
+  const targetSquare = localPinnedSquare ?? liveHovered ?? stickyLast;
   const isLive = !isPinned && liveHovered !== null;
 
   const piece = boardModel && targetSquare ? boardModel.pieceBySq.get(targetSquare) : undefined;
@@ -157,7 +159,7 @@ export function SquareReceiptPanel({
 export function MovePreviewPanel() {
   const dragPreview = useWorkbenchStore((s) => s.dragPreview);
   const lastMovePreview = useWorkbenchStore((s) => s.lastMovePreview);
-  const setDragPreview = useWorkbenchStore((s) => s.setDragPreview);
+  const clearLastMovePreview = useWorkbenchStore((s) => s.clearLastMovePreview);
 
   const active = dragPreview ?? lastMovePreview;
   const isLive = dragPreview !== null;
@@ -181,7 +183,7 @@ export function MovePreviewPanel() {
           {active && !isLive && (
             <button
               type="button"
-              onClick={() => setDragPreview(null)}
+              onClick={clearLastMovePreview}
               title="Clear last move preview"
               className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
             >

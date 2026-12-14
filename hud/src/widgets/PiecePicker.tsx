@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { type PieceColor, partsToPieceCode } from '../board/fenPlacement';
 import { type CustomPieceMap, type PieceSetId, PieceSprite } from '../board/pieceSets';
 
@@ -36,17 +36,27 @@ export const PiecePicker = memo(function PiecePicker({
   onCancel,
   orientation = 'horizontal',
 }: PiecePickerProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    dialogRef.current?.focus();
+  }, []);
+
   return (
     <div
+      ref={dialogRef}
       role="dialog"
+      tabIndex={-1}
       aria-label="Choose promotion piece"
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerMove={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
           onCancel?.();
         }
       }}
-      className={`inline-flex gap-1 rounded-lg border border-neutral-600/90 bg-[#17171c]/95 p-1.5 shadow-2xl backdrop-blur-sm ${
+      className={`inline-flex gap-1 rounded-lg border border-neutral-600/90 bg-[#17171c]/95 p-1.5 shadow-2xl backdrop-blur-sm focus:outline-none ${
         orientation === 'vertical' ? 'flex-col' : 'flex-row items-center'
       }`}
     >

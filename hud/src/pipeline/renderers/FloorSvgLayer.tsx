@@ -125,7 +125,8 @@ export const FloorSvgLayer = memo(function FloorSvgLayer({
         <defs>
           {[...vignetteColors.entries()].map(([key, gradId]) => {
             const [color, opStr] = key.split('|');
-            const op = Number(opStr) || 0.4;
+            const parsedOp = Number(opStr);
+            const op = Number.isFinite(parsedOp) ? parsedOp : 0.4;
             return (
               <radialGradient key={gradId} id={gradId} cx="50%" cy="50%" r="70%">
                 <stop offset="46%" stopColor={color} stopOpacity={0} />

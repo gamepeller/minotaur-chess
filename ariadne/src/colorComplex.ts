@@ -72,7 +72,7 @@ function findDiagonalClusters(squares: readonly string[]): string[][] {
   return clusters;
 }
 
-function classifyBishop(piece: PieceTelemetry): BishopQualityProfile | null {
+function classifyBishop(piece: PieceTelemetry, sideInCheck: boolean): BishopQualityProfile | null {
   const bc = piece.bishop_context;
   if (piece.type !== 'B' || bc === null) return null;
 
@@ -81,6 +81,9 @@ function classifyBishop(piece: PieceTelemetry): BishopQualityProfile | null {
   const enemyP = bc.enemy_same_color_pawns.length;
   const safeMobility = piece.tactics.safe_move_count;
   const legalMobility = piece.tactics.legal_move_count;
+  // Under check or an absolute pin, legal/safe move counts reflect temporary tactical
+  // restriction rather than static pawn-structure obstruction.
+  const mobilityReliable = !sideInCheck && piece.tactics.pin?.kind !== 'abs';
 
   let hceBadBishopCp = 0;
   let isTrapped = false;
@@ -91,21 +94,21 @@ function classifyBishop(piece: PieceTelemetry): BishopQualityProfile | null {
 
   let quality: BishopQualityTier;
   if (
-    isTrapped ||
-    (fixedP >= 2 && safeMobility <= 3) ||
     fixedP >= 3 ||
-    (hceBadBishopCp <= -15 && safeMobility <= 3) ||
-    (ownP >= 4 && fixedP >= 1 && safeMobility <= 2)
+    (fixedP >= 2 && mobilityReliable && safeMobility <= 3) ||
+    (hceBadBishopCp <= -15 && (!mobilityReliable || safeMobility <= 3)) ||
+    (ownP >= 4 && fixedP >= 1 && mobilityReliable && safeMobility <= 2)
   ) {
     quality = 'bad';
   } else if (
     fixedP >= 2 ||
     hceBadBishopCp <= -10 ||
-    (ownP >= 4 && safeMobility <= 3 && legalMobility > 0) ||
-    (legalMobility > 0 && safeMobility <= 1 && ownP >= 2)
+    (mobilityReliable && ownP >= 4 && safeMobility <= 3 && legalMobility > 0) ||
+    (mobilityReliable && legalMobility > 0 && safeMobility <= 1 && ownP >= 2)
   ) {
     quality = 'restricted';
   } else if (
+    !isTrapped &&
     bc.unopposed &&
     safeMobility >= 6 &&
     fixedP <= 1 &&
@@ -113,6 +116,7 @@ function classifyBishop(piece: PieceTelemetry): BishopQualityProfile | null {
   ) {
     quality = 'dominant';
   } else if (
+    !isTrapped &&
     safeMobility >= 5 &&
     fixedP === 0 &&
     (ownP <= 2 || enemyP >= 2 || bc.unopposed || bc.on_long_diagonal !== null)
@@ -364,7 +368,8 @@ export function analyzeColorComplexes(telemetry: PositionTelemetry): ColorComple
 
   const bishops: BishopQualityProfile[] = [];
   for (const piece of telemetry.pieces) {
-    const profile = classifyBishop(piece);
+    const sideInCheck = telemetry.in_check && piece.color === telemetry.side_to_move;
+    const profile = classifyBishop(piece, sideInCheck);
     if (profile !== null) {
       bishops.push(profile);
     }

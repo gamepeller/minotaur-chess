@@ -226,22 +226,24 @@ export function analyzePassDependencies(
 
 function formatSpriteValue(
   value: number,
-  format: 'int' | 'signedCp' | 'plies' | 'raw' | undefined,
+  format: 'int' | 'signedInt' | 'raw' | undefined,
+  suffix?: string,
 ): string {
+  let base: string;
   switch (format) {
-    case 'signedCp': {
+    case 'signedInt': {
       const r = Math.round(value);
-      return r > 0 ? `+${r}` : String(r);
-    }
-    case 'plies': {
-      const r = Math.max(0, Math.round(value));
-      return `${r}p`;
+      base = r > 0 ? `+${r}` : String(r);
+      break;
     }
     case 'raw':
-      return String(value);
+      base = String(value);
+      break;
     default:
-      return String(Math.round(value));
+      base = String(Math.round(value));
+      break;
   }
+  return suffix ? `${base}${suffix}` : base;
 }
 
 function executeRegionPass(
@@ -471,10 +473,14 @@ function executeCellSpritePass(
     }
 
     let text = mat.text;
-    if (text === undefined && val !== undefined) {
+    if (
+      text === undefined &&
+      val !== undefined &&
+      (shape !== 'pips' || mat.textFormat !== undefined)
+    ) {
       const minVal = mat.minTextValue ?? Number.NEGATIVE_INFINITY;
       if (val >= minVal) {
-        text = formatSpriteValue(val, mat.textFormat);
+        text = formatSpriteValue(val, mat.textFormat, mat.textSuffix);
       }
     }
 
@@ -646,7 +652,14 @@ function executeEdgePathPass(
     const e = rawEdges[i];
     if (wantFrom && e.from !== wantFrom) continue;
     if (wantTo && e.to !== wantTo) continue;
-    if (wantIncident && e.from !== wantIncident && e.to !== wantIncident) continue;
+    if (
+      wantIncident &&
+      e.from !== wantIncident &&
+      e.to !== wantIncident &&
+      !e.via?.includes(wantIncident)
+    ) {
+      continue;
+    }
     if (filter?.hasTag && !e.tags?.includes(filter.hasTag)) continue;
     if (filter?.minWeight !== undefined && (e.weight ?? 0) < filter.minWeight) continue;
 
@@ -850,10 +863,13 @@ export class PipelineEngine {
       const paramsKey = serializeParamsKey(params);
 
       for (const pass of tech.passes) {
-        if (isSoloMode && !techniqueMatchedSolo && pass.id !== soloTarget) {
+        const passMatchedSolo = isSoloMode && pass.id === soloTarget;
+        if (isSoloMode && !techniqueMatchedSolo && !passMatchedSolo) {
           continue;
         }
-        if (!isSoloMode && !evalWhen(pass.when, scene.uniforms, params)) {
+        // Always honor pass-level `when` (e.g. mutually exclusive param modes & toggles)
+        // unless the caller explicitly soloed this exact individual pass ID.
+        if (!passMatchedSolo && !evalWhen(pass.when, scene.uniforms, params)) {
           continue;
         }
 

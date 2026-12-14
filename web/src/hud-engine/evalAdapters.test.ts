@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EMPTY_EVAL_SNAPSHOT } from '@minotaur-chess/hud';
 import { instantiateTelemetryWasm, type PositionTelemetry } from '@minotaur-chess/telemetry';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { EMPTY_EVAL_SNAPSHOT } from '../engines/evalMath';
 import { buildDisagreementAxisModel } from './evalAdapters';
 
 interface CorpusFixture {
@@ -175,5 +175,31 @@ describe('evalAdapters — Combined UCI vs. 1-Ply Disagreement Eval Bar (real Li
     });
     expect(dragModel.ticks.some((t) => t.id === 'drag-preview')).toBe(true);
     expect(dragModel.callouts.some((c) => c.id === 'drag-delta')).toBe(true);
+
+    // Mismatched-FEN UCI eval must never blend with a different position's 1-Ply telemetry
+    const staleUciModel = buildDisagreementAxisModel({
+      uciEval: {
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        scoreCp: 500,
+        scoreMate: null,
+        terminalOutcome: null,
+      },
+      uciStatus: 'ready',
+      telemetry: tacticalTelemetry,
+    });
+    expect(staleUciModel.hasUci).toBe(false);
+
+    // Mate-0 delta formats cleanly as 'Δ#' (not 'Δ-M')
+    const mateZeroModel = buildDisagreementAxisModel({
+      uciEval: {
+        fen: tacticalTelemetry.fen,
+        scoreCp: null,
+        scoreMate: 0,
+        terminalOutcome: null,
+      },
+      uciStatus: 'ready',
+      telemetry: tacticalTelemetry,
+    });
+    expect(mateZeroModel.deltaText).toBe('Δ#');
   });
 });

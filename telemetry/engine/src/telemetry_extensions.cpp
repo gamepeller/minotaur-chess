@@ -281,13 +281,15 @@ void populate_endgame_geometry(
     const int wk = board.kingSq(Color::WHITE).index();
     const int bk = board.kingSq(Color::BLACK).index();
 
-    // 1. King opposition (pure king + pawn endgames only)
-    if (is_pure_pawn_endgame) {
+    // 1. King opposition (ongoing pure king + pawn endgames only)
+    if (is_pure_pawn_endgame && std::string_view(report.status) == "ongoing") {
         const int df = std::abs(sq_file0(wk) - sq_file0(bk));
         const int dr = std::abs(sq_rank0(wk) - sq_rank0(bk));
         const bool white_holds = (stm_idx == 1); // side NOT to move holds opposition
         if ((df == 0 && dr == 2) || (dr == 0 && df == 2)) {
             report.endgame.opposition = white_holds ? "direct_w" : "direct_b";
+        } else if (df == 2 && dr == 2) {
+            report.endgame.opposition = white_holds ? "diagonal_w" : "diagonal_b";
         } else if ((df % 2 == 0) && (dr % 2 == 0) && (df > 0 || dr > 0)) {
             report.endgame.opposition = white_holds ? "distant_w" : "distant_b";
         }
@@ -309,21 +311,17 @@ void populate_endgame_geometry(
                 : !promo_sr.attackers_w.empty();
 
             // Pawn moves to queen (accounting for initial double-push if both squares clear)
-            int steps = 8 - r1;
-            if (r1 == 2) {
-                const int r4_sq = make_sq(f0, 4, c);
-                if (!blocked && !board.occ().check(r4_sq)) {
-                    steps = 5;
-                }
-            }
+            const bool can_double_push =
+                (r1 == 2) && !blocked && !board.occ().check(make_sq(f0, 4, c));
+            int steps = can_double_push ? 5 : (8 - r1);
             if (blocked) {
                 steps += 1;
             }
 
-            // Exact textbook Rule of the Square
-            const int eff_r1 = (r1 == 2) ? 3 : r1;
-            const int dist = 8 - eff_r1; // 1..5
-            const int box_span = (stm_idx == c) ? dist : (dist + 1);
+            // Exact textbook Rule of the Square (respects blocked 2nd-rank double-push and in-check tempo loss)
+            const int eff_r1 = can_double_push ? 3 : r1;
+            const int dist = 8 - eff_r1; // 1..6
+            const int box_span = (stm_idx == c && !report.in_check) ? dist : (dist + 1);
             const bool ek_in_sq = chebyshev_dist(opp_ksq, promo_sq) <= box_span;
 
             const int ek_f = sq_file0(opp_ksq);

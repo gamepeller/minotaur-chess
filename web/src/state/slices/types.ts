@@ -92,6 +92,7 @@ export interface AnalysisSlice {
 
   setTelemetry: (telemetry: PositionTelemetry | null, sourceFen?: string) => void;
   setDragPreview: (preview: MovePreview | null) => void;
+  clearLastMovePreview: () => void;
   setUciChannel: (next: EngineChannelStatus) => void;
   setMaiaChannel: (next: EngineChannelStatus) => void;
   setUciEval: (next: UciEvalSnapshot | ((prev: UciEvalSnapshot) => UciEvalSnapshot)) => void;
@@ -109,12 +110,11 @@ export interface HudSlice {
   hudConfig: HudPipelineConfig;
   /** Optional 64-square spotlight mask pushed by hovering peripheral widgets (Center, Color Complex). */
   highlightMask: Float32Array | null;
-  /** Preset remembered before switching into Active-Recall mode so toggling back restores it. */
-  preRecallPresetId: HudPresetId | null;
+  /** Config snapshot remembered before switching into Active-Recall mode so toggling back restores even custom configs. */
+  preRecallHudConfig: HudPipelineConfig | null;
 
   dispatchInteraction: (event: InteractionEvent) => void;
   flipOrientation: () => void;
-  setOrientation: (orientation: BoardOrientation) => void;
   setBoardColors: (colors: BoardColors) => void;
   setPieceSet: (pieceSet: PieceSetId) => void;
   setReducedMotion: (reduced: boolean) => void;

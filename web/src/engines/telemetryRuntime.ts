@@ -22,8 +22,16 @@ async function getBrowserWasm(wasmUrl: string): Promise<TelemetryWasmInstance | 
     return cachedBrowserWasm;
   }
   cachedWasmUrl = wasmUrl;
-  cachedBrowserWasm = loadTelemetryWasm(wasmUrl).catch(() => null);
-  return cachedBrowserWasm;
+  const promise = loadTelemetryWasm(wasmUrl).catch((err) => {
+    console.error('[telemetryRuntime] Failed to load telemetry WASM:', err);
+    if (cachedBrowserWasm === promise) {
+      cachedBrowserWasm = null;
+      cachedWasmUrl = null;
+    }
+    return null;
+  });
+  cachedBrowserWasm = promise;
+  return promise;
 }
 
 /**

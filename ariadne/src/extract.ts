@@ -318,16 +318,15 @@ export function extractAtomicFacts(
         });
       }
 
-      const hasCastlingRights = sideData.castling.k || sideData.castling.q;
-      const isQuietStartingKing =
-        hasCastlingRights &&
-        king.danger_attackers.length === 0 &&
-        king.danger_cp === 0 &&
-        king.enemy_safe_checks.length === 0 &&
-        king.enemy_mate_in_1.length === 0 &&
-        !(piece.color === telemetry.side_to_move && telemetry.in_check);
+      const kingInCheck = piece.color === telemetry.side_to_move && telemetry.in_check;
+      const kingUnderPressure =
+        kingInCheck ||
+        king.enemy_mate_in_1.length > 0 ||
+        king.enemy_safe_checks.length > 0 ||
+        king.danger_cp <= -25 ||
+        king.danger_attackers.length >= 2;
 
-      if (king.flight_squares.length === 0 && !isQuietStartingKing) {
+      if (king.flight_squares.length === 0 && kingUnderPressure) {
         facts.push({
           key: makeKey('zero_flight_king', subjectKey, []),
           id: 'zero_flight_king',
@@ -344,7 +343,14 @@ export function extractAtomicFacts(
       }
     }
 
-    if (piece.type === 'N' && isRimSquare(piece.sq) && tactics.safe_move_count === 0) {
+    const pieceSideInCheck = piece.color === telemetry.side_to_move && telemetry.in_check;
+    if (
+      piece.type === 'N' &&
+      isRimSquare(piece.sq) &&
+      tactics.safe_move_count === 0 &&
+      !pieceSideInCheck &&
+      tactics.pin?.kind !== 'abs'
+    ) {
       facts.push({
         key: makeKey('trapped_rim_knight', subjectKey, []),
         id: 'trapped_rim_knight',
@@ -555,7 +561,9 @@ export function extractAtomicFacts(
       });
     }
 
-    if (bp.unopposed) {
+    const pieceObj = pieceBySq.get(bp.sq);
+    const isTrappedBishop = pieceObj?.value.terms.some((t) => t.id === 'trapped_bishop') ?? false;
+    if (bp.unopposed && bp.quality !== 'bad' && !isTrappedBishop) {
       facts.push({
         key: makeKey('unopposed_bishop', bp.sq, refs),
         id: 'unopposed_bishop',
@@ -627,7 +635,10 @@ export function extractAtomicFacts(
       inEval: false,
       seeCp: null,
       refs,
-      label: formatFactLabel('masked_battery', refs),
+      label: battery.targets_king
+        ? `Discovered check battery on ${battery.target} (blocker ${battery.blocker})`
+        : formatFactLabel('masked_battery', refs),
+      ...(battery.targets_king ? { targetsKing: true } : {}),
     });
   }
 

@@ -18,13 +18,9 @@ import {
   projectByDomain,
   projectByHorizon,
 } from '@minotaur-chess/ariadne';
-import type { BoardOrientation, EvalSnapshot, TerminalOutcome } from '@minotaur-chess/hud';
-import type {
-  MoveLedgerEntry,
-  PieceTelemetry,
-  PositionTelemetry,
-  SquareTelemetry,
-} from '@minotaur-chess/telemetry';
+import type { BoardOrientation } from '@minotaur-chess/hud';
+import type { PieceTelemetry, PositionTelemetry, SquareTelemetry } from '@minotaur-chess/telemetry';
+import type { EvalSnapshot, TerminalOutcome } from '../engines/evalMath';
 
 export type ControlPolarity = 'friendly' | 'enemy' | 'neutral';
 
@@ -45,29 +41,6 @@ export interface MinotaurBoardModel {
   readonly endgame: EndgameGeometrySummary;
   readonly pieceBySq: ReadonlyMap<string, PieceTelemetry>;
   readonly squareBySq: ReadonlyMap<string, SquareTelemetry>;
-  readonly movesByFrom: ReadonlyMap<string, ReadonlyMap<string, MoveLedgerEntry>>;
-}
-
-export function buildMovesByFromSquare(
-  telemetry: PositionTelemetry | null,
-): Map<string, Map<string, MoveLedgerEntry>> {
-  const map = new Map<string, Map<string, MoveLedgerEntry>>();
-  if (!telemetry) return map;
-  for (const move of telemetry.moves) {
-    const from = move.uci.slice(0, 2);
-    const to = move.uci.slice(2, 4);
-    let inner = map.get(from);
-    if (!inner) {
-      inner = new Map<string, MoveLedgerEntry>();
-      map.set(from, inner);
-    }
-    // Keep highest-value promotion entry (queen) if multiple promotions target the same square.
-    const existing = inner.get(to);
-    if (!existing || move.promotion === 'Q') {
-      inner.set(to, move);
-    }
-  }
-  return map;
 }
 
 export function buildMinotaurBoardModel(
@@ -88,7 +61,6 @@ export function buildMinotaurBoardModel(
 
   const pieceBySq = new Map<string, PieceTelemetry>(telemetry.pieces.map((p) => [p.sq, p]));
   const squareBySq = new Map<string, SquareTelemetry>(telemetry.squares.map((s) => [s.sq, s]));
-  const movesByFrom = buildMovesByFromSquare(telemetry);
 
   return {
     telemetry,
@@ -103,7 +75,6 @@ export function buildMinotaurBoardModel(
     endgame,
     pieceBySq,
     squareBySq,
-    movesByFrom,
   };
 }
 

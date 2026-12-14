@@ -61,6 +61,11 @@ int compute_see_move(
     const Bitboard ortho_sl = board.pieces(PieceType::ROOK)   | board.pieces(PieceType::QUEEN);
 
     Bitboard attackers = geom::all_attackers_to(board, to_sq, occ);
+    // King cannot initiate a capture onto a square defended by the opponent
+    // (even by a pinned enemy piece, which still delivers check).
+    if (moved_pt == 5 && (attackers & board.us(~mover) & occ)) {
+        return 0;
+    }
     int att_val = see_val(piece_values_cp, active_pt);
     Color side = ~mover;
 

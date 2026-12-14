@@ -45,10 +45,20 @@ export const createAnalysisSlice: WorkbenchSliceCreator<AnalysisSlice> = (set, g
   },
 
   setDragPreview: (dragPreview) => {
-    set((state) => ({
-      dragPreview,
-      lastMovePreview: dragPreview ?? state.lastMovePreview,
-    }));
+    set((state) => {
+      const nextLast = dragPreview ?? state.lastMovePreview;
+      if (state.dragPreview === dragPreview && state.lastMovePreview === nextLast) {
+        return state;
+      }
+      return {
+        dragPreview,
+        lastMovePreview: nextLast,
+      };
+    });
+  },
+
+  clearLastMovePreview: () => {
+    set((state) => (state.lastMovePreview === null ? state : { lastMovePreview: null }));
   },
 
   setUciChannel: (uciChannel) => set({ uciChannel }),

@@ -134,22 +134,15 @@ export const ChessBoardStage = memo(function ChessBoardStage({
   const [draggingPiece, setDraggingPiece] = useState<{ from: string; piece: PieceCode } | null>(
     null,
   );
-  const [userHighlights, setUserHighlights] = useState<ReadonlySet<string>>(() => new Set());
+  const [userHighlights, setUserHighlights] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
   const [userArrows, setUserArrows] = useState<readonly UserBoardArrow[]>([]);
   const [draftUserArrow, setDraftUserArrow] = useState<UserBoardArrow | null>(null);
 
   const piecesMap = useMemo(() => parseFenPlacement(position), [position]);
   const visualSquares = useMemo(() => getVisualSquareOrder(orientation), [orientation]);
   const legalTargetSet = useMemo(() => new Set(legalTargets), [legalTargets]);
-
-  // Clear user right-click marks whenever the board position changes.
-  useEffect(() => {
-    void position;
-    rightDragRef.current = null;
-    setDraftUserArrow(null);
-    setUserHighlights((prev) => (prev.size > 0 ? new Set() : prev));
-    setUserArrows((prev) => (prev.length > 0 ? [] : prev));
-  }, [position]);
 
   // Lightweight FLIP animation state for piece moves (skipped on direct drag-drop or reducedMotion).
   const prevPiecesRef = useRef<Map<string, PieceCode>>(piecesMap);
@@ -196,13 +189,23 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       });
     }
 
-    if (offsets.size === 0) return;
+    if (offsets.size === 0) {
+      setFlipOffsets((old) => (old.size > 0 ? new Map() : old));
+      return;
+    }
     setFlipOffsets(offsets);
 
-    const rafId = window.requestAnimationFrame(() => {
-      setFlipOffsets(new Map());
+    // Double-rAF guarantees the inverted translate3d paints on frame 1 before clearing to 0 on frame 2.
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setFlipOffsets(new Map());
+      });
     });
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [piecesMap, orientation, reducedMotion]);
 
   const emitHover = useCallback(
@@ -247,6 +250,33 @@ export const ChessBoardStage = memo(function ChessBoardStage({
     return true;
   }, [onDragEnd]);
 
+  const cancelActiveRightDrag = useCallback((): boolean => {
+    const rDrag = rightDragRef.current;
+    if (!rDrag) return false;
+    rightDragRef.current = null;
+    setDraftUserArrow(null);
+    const el = boardRef.current;
+    if (el) {
+      try {
+        if (el.hasPointerCapture(rDrag.pointerId)) {
+          el.releasePointerCapture(rDrag.pointerId);
+        }
+      } catch {
+        // Ignore release errors in synthetic environments.
+      }
+    }
+    return true;
+  }, []);
+
+  // Cancel active drags and clear user right-click marks whenever the board position changes.
+  useEffect(() => {
+    void position;
+    cancelActiveLeftDrag();
+    cancelActiveRightDrag();
+    setUserHighlights((prev) => (prev.size > 0 ? new Map() : prev));
+    setUserArrows((prev) => (prev.length > 0 ? [] : prev));
+  }, [position, cancelActiveLeftDrag, cancelActiveRightDrag]);
+
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       const el = boardRef.current;
@@ -263,6 +293,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         }
         if (allowRightClickMarks) {
           e.preventDefault();
+          cancelActiveRightDrag();
           try {
             el.setPointerCapture(e.pointerId);
           } catch {
@@ -282,13 +313,13 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       if (e.button !== 0) return;
       suppressContextMenuRef.current = false;
 
-      // Cancel any in-progress right-click drag and clear user right-click marks on left click
-      if (rightDragRef.current) {
-        rightDragRef.current = null;
-        setDraftUserArrow(null);
+      // Cancel any in-progress right-click drag or prior left-drag (multi-touch) and clear user marks
+      cancelActiveRightDrag();
+      if (activeDragRef.current) {
+        cancelActiveLeftDrag();
       }
-      if (userHighlights.size > 0) setUserHighlights(new Set());
-      if (userArrows.length > 0) setUserArrows([]);
+      setUserHighlights((prev) => (prev.size > 0 ? new Map() : prev));
+      setUserArrows((prev) => (prev.length > 0 ? [] : prev));
 
       const piece = piecesMap.get(sq);
       if (piece) {
@@ -320,8 +351,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       piecesMap,
       onSquareClick,
       cancelActiveLeftDrag,
-      userHighlights.size,
-      userArrows.length,
+      cancelActiveRightDrag,
     ],
   );
 
@@ -331,12 +361,20 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       if (!el) return;
       const drag = activeDragRef.current;
       const rDrag = rightDragRef.current;
-      const rect = drag?.boardRect ?? rDrag?.boardRect ?? el.getBoundingClientRect();
+      const liveRect = el.getBoundingClientRect();
+      const rect =
+        liveRect.width > 0 ? liveRect : (drag?.boardRect ?? rDrag?.boardRect ?? liveRect);
       const sq = clientPointToSquare(e.clientX, e.clientY, rect, orientation);
       emitHover(sq);
 
       // Live preview while right-click dragging an arrow across squares
       if (rDrag && rDrag.pointerId === e.pointerId) {
+        // W3C chorded-button guard: when real pointer buttons bitmask is present, cancel if
+        // right button was released while another button is held or if left button was chorded.
+        if (e.buttons !== 0 && ((e.buttons & 2) === 0 || (e.buttons & 1) !== 0)) {
+          cancelActiveRightDrag();
+          return;
+        }
         if (sq && sq !== rDrag.from) {
           setDraftUserArrow((prev) =>
             prev && prev.from === rDrag.from && prev.to === sq && prev.color === rDrag.color
@@ -358,6 +396,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         return;
       }
 
+      drag.boardRect = rect;
       drag.lastX = e.clientX;
       drag.lastY = e.clientY;
 
@@ -369,9 +408,16 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         onDragStart?.(drag.from, drag.piece);
       }
 
-      updateDragGhostPosition(e.clientX, e.clientY, drag.boardRect);
+      updateDragGhostPosition(e.clientX, e.clientY, rect);
     },
-    [orientation, emitHover, cancelActiveLeftDrag, onDragStart, updateDragGhostPosition],
+    [
+      orientation,
+      emitHover,
+      cancelActiveLeftDrag,
+      cancelActiveRightDrag,
+      onDragStart,
+      updateDragGhostPosition,
+    ],
   );
 
   // Sync ghost position on initial mount of draggingPiece
@@ -403,13 +449,12 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         setDraggingPiece(null);
         onDragEnd?.();
         if (!cancelled) {
-          const targetSq = clientPointToSquare(e.clientX, e.clientY, drag.boardRect, orientation);
+          const liveRect = el?.getBoundingClientRect();
+          const rect = liveRect && liveRect.width > 0 ? liveRect : drag.boardRect;
+          const targetSq = clientPointToSquare(e.clientX, e.clientY, rect, orientation);
           if (targetSq && targetSq !== drag.from) {
-            skipNextFlipRef.current = true;
             const accepted = onMoveAttempt?.(drag.from, targetSq);
-            if (accepted === false) {
-              skipNextFlipRef.current = false;
-            }
+            skipNextFlipRef.current = accepted === true;
           }
         }
       } else if (!cancelled) {
@@ -446,9 +491,9 @@ export const ChessBoardStage = memo(function ChessBoardStage({
 
       if (targetSq === rDrag.from) {
         setUserHighlights((prev) => {
-          const next = new Set(prev);
-          if (next.has(targetSq)) next.delete(targetSq);
-          else next.add(targetSq);
+          const next = new Map(prev);
+          if (next.get(targetSq) === rDrag.color) next.delete(targetSq);
+          else next.set(targetSq, rDrag.color);
           return next;
         });
       } else {
@@ -467,6 +512,18 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       }
     },
     [orientation],
+  );
+
+  const handleLostPointerCapture = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (activeDragRef.current?.pointerId === e.pointerId) {
+        cancelActiveLeftDrag();
+      }
+      if (rightDragRef.current?.pointerId === e.pointerId) {
+        cancelActiveRightDrag();
+      }
+    },
+    [cancelActiveLeftDrag, cancelActiveRightDrag],
   );
 
   const handlePointerUp = useCallback(
@@ -514,6 +571,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handleLostPointerCapture}
       onPointerLeave={handlePointerLeave}
       onContextMenu={(e) => {
         if (cancelActiveLeftDrag() || suppressContextMenuRef.current || allowRightClickMarks) {
@@ -532,7 +590,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
           const bg = light ? boardColors.lightSquare : boardColors.darkSquare;
           const ink = light ? lightNotationColor : darkNotationColor;
           const isSelected = selectedSquare === sq;
-          const isUserMarked = userHighlights.has(sq);
+          const userMarkColor = userHighlights.get(sq);
           const isLegalTarget = legalTargetSet.has(sq);
           const hasPiece = piecesMap.has(sq);
 
@@ -549,10 +607,14 @@ export const ChessBoardStage = memo(function ChessBoardStage({
                   className="pointer-events-none absolute inset-0 bg-sky-400/30 ring-2 ring-inset ring-sky-300/80"
                 />
               )}
-              {isUserMarked && (
+              {userMarkColor && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-amber-400/32 ring-2 ring-inset ring-amber-400/85"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${userMarkColor} 32%, transparent)`,
+                    boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${userMarkColor} 85%, transparent)`,
+                  }}
                 />
               )}
               {isLegalTarget && !hasPiece && (
@@ -650,6 +712,9 @@ export const ChessBoardStage = memo(function ChessBoardStage({
           }
           if (mod?.halo) {
             filters.push(`drop-shadow(0 0 ${mod.halo.radius}px ${mod.halo.color})`);
+          }
+          if (mod?.tint) {
+            filters.push(`drop-shadow(0 0 3px ${mod.tint})`);
           }
 
           const transform = flip

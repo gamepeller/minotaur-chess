@@ -543,7 +543,9 @@ export function sanitizeOverlayWidgetLayout(
         ...(obj.collapsed === true ? { collapsed: true } : {}),
       };
     } else {
-      out[widgetId] = { kind: 'top-rail', order: fallbackRailOrder++ };
+      out[widgetId] = DEFAULT_TOP_RAIL_WIDGETS.includes(widgetId)
+        ? { kind: 'top-rail', order: fallbackRailOrder++ }
+        : { kind: 'hidden' };
     }
   }
 

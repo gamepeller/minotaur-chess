@@ -364,19 +364,7 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
           waypoints.push(endPt);
 
           const legCount = waypoints.length - 1;
-          const lastA = waypoints[legCount - 1];
-          const lastB = waypoints[legCount];
-          const lastVec = unitVec(lastA, lastB);
-          const tipPt: Pt = {
-            x: lastB.x - lastVec.ux * trimEnd,
-            y: lastB.y - lastVec.uy * trimEnd,
-          };
-          const lastRule = edge.segmentRules?.find((r) => r.leg === legCount - 1);
-          const headColor = lastRule?.stroke ?? edge.stroke;
-          const headWidth = lastRule?.width ?? edge.width;
-          const headOpacity = lastRule?.opacity ?? edge.opacity;
-
-          const legs = Array.from({ length: legCount }, (_, legIdx) => {
+          const rawLegs = Array.from({ length: legCount }, (_, legIdx) => {
             const pA = waypoints[legIdx];
             const pB = waypoints[legIdx + 1];
             const vec = unitVec(pA, pB);
@@ -386,29 +374,43 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
             const width = rule?.width ?? edge.width;
             const opacity = rule?.opacity ?? edge.opacity;
             const dash = rule?.dasharray ?? edge.dasharray;
-            const sTrim = legIdx === 0 ? trimStart : 0;
-            const eTrim =
-              legIdx === legCount - 1
-                ? edge.head === 'arrow'
-                  ? trimEnd + Math.max(12, width * 1.65)
-                  : trimEnd
-                : 0;
-            return {
-              legIdx,
-              stroke,
-              width,
-              opacity,
-              dash,
-              x1: pA.x + vec.ux * sTrim,
-              y1: pA.y + vec.uy * sTrim,
-              x2: pB.x - vec.ux * eTrim,
-              y2: pB.y - vec.uy * eTrim,
-            };
+            return { legIdx, pA, pB, vec, stroke, width, opacity, dash };
           }).filter((leg): leg is NonNullable<typeof leg> => leg !== null);
+
+          if (rawLegs.length === 0) return null;
+
+          const lastRaw = rawLegs[rawLegs.length - 1];
+          const tipPt: Pt = {
+            x: lastRaw.pB.x - lastRaw.vec.ux * trimEnd,
+            y: lastRaw.pB.y - lastRaw.vec.uy * trimEnd,
+          };
+          const headColor = lastRaw.stroke;
+          const headWidth = lastRaw.width;
+          const headOpacity = lastRaw.opacity;
+
+          const legs = rawLegs.map((leg, idx) => {
+            const isFirst = idx === 0;
+            const isLast = idx === rawLegs.length - 1;
+            const sTrim = isFirst ? trimStart : 0;
+            const eTrim = isLast
+              ? edge.head === 'arrow'
+                ? trimEnd + Math.max(12, leg.width * 1.65)
+                : trimEnd
+              : 0;
+            return {
+              ...leg,
+              x1: leg.pA.x + leg.vec.ux * sTrim,
+              y1: leg.pA.y + leg.vec.uy * sTrim,
+              x2: leg.pB.x - leg.vec.ux * eTrim,
+              y2: leg.pB.y - leg.vec.uy * eTrim,
+            };
+          });
+          const leadLegs = legs.slice(0, -1);
+          const finalLeg = legs[legs.length - 1];
 
           return (
             <g key={edge.id} className={cls}>
-              {/* Unified halo pass (legs + terminator) composited once for zero seam */}
+              {/* Unified halo pass (legs + tail + terminator) composited once for zero seam */}
               {edge.halo && (
                 <g opacity={Math.max(haloOpacity, headOpacity * 0.55)}>
                   {legs.map((leg) => (
@@ -423,10 +425,18 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
                       strokeLinecap={edge.linecap}
                     />
                   ))}
+                  {edge.tail === 'dot' && (
+                    <circle
+                      cx={legs[0].x1}
+                      cy={legs[0].y1}
+                      r={Math.max(5, legs[0].width * 0.7) + haloExtra * 0.5}
+                      fill={edge.halo}
+                    />
+                  )}
                   {renderEndCapHalo(
                     tipPt,
-                    lastVec.ux,
-                    lastVec.uy,
+                    finalLeg.vec.ux,
+                    finalLeg.vec.uy,
                     edge.head,
                     edge.halo,
                     headWidth,
@@ -435,8 +445,8 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
                 </g>
               )}
 
-              {/* Foreground legs */}
-              {legs.map((leg) => (
+              {/* Earlier foreground legs */}
+              {leadLegs.map((leg) => (
                 <line
                   key={`${edge.id}:leg:${leg.legIdx}`}
                   x1={leg.x1}
@@ -451,6 +461,48 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
                 />
               ))}
 
+              {/* Final leg + terminator composited together at headOpacity for zero arrowhead overlap seam */}
+              <g opacity={headOpacity}>
+                <line
+                  key={`${edge.id}:leg:${finalLeg.legIdx}`}
+                  x1={finalLeg.x1}
+                  y1={finalLeg.y1}
+                  x2={finalLeg.x2}
+                  y2={finalLeg.y2}
+                  stroke={finalLeg.stroke}
+                  strokeWidth={finalLeg.width}
+                  strokeDasharray={finalLeg.dash ? finalLeg.dash.join(' ') : undefined}
+                  strokeLinecap={edge.linecap}
+                />
+                {edge.tail === 'dot' && legs.length === 1 && (
+                  <circle
+                    cx={finalLeg.x1}
+                    cy={finalLeg.y1}
+                    r={Math.max(5, finalLeg.width * 0.7)}
+                    fill={finalLeg.stroke}
+                  />
+                )}
+                {renderEndCap(
+                  tipPt,
+                  finalLeg.vec.ux,
+                  finalLeg.vec.uy,
+                  edge.head,
+                  headColor,
+                  headWidth,
+                  1,
+                )}
+              </g>
+
+              {edge.tail === 'dot' && legs.length > 1 && (
+                <circle
+                  cx={legs[0].x1}
+                  cy={legs[0].y1}
+                  r={Math.max(5, legs[0].width * 0.7)}
+                  fill={legs[0].stroke}
+                  opacity={legs[0].opacity}
+                />
+              )}
+
               {/* Waypoint pivot ring on intermediate `via` squares */}
               {waypoints.slice(1, -1).map((vp, i) => (
                 <circle
@@ -464,16 +516,6 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
                   opacity={edge.opacity}
                 />
               ))}
-
-              {renderEndCap(
-                tipPt,
-                lastVec.ux,
-                lastVec.uy,
-                edge.head,
-                headColor,
-                headWidth,
-                headOpacity,
-              )}
             </g>
           );
         }
@@ -569,7 +611,11 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
           );
         }
 
-        if (edge.resolvedRouting === 'elbow') {
+        if (
+          edge.resolvedRouting === 'elbow' &&
+          Math.abs(endPt.x - startPt.x) >= 1 &&
+          Math.abs(endPt.y - startPt.y) >= 1
+        ) {
           const bend: Pt =
             Math.abs(endPt.x - startPt.x) >= Math.abs(endPt.y - startPt.y)
               ? { x: endPt.x, y: startPt.y }

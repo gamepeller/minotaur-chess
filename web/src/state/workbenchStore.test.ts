@@ -138,6 +138,14 @@ describe('workbenchStore (pure-TS state slices)', () => {
     expect(store.getState().pieceSet).toBe('spatial');
     store.getState().setReducedMotion(true);
     expect(store.getState().reducedMotion).toBe(true);
+
+    // Toggling Active-Recall on -> off preserves custom Shader Lab techniques and params
+    store.getState().toggleActiveRecallMode();
+    expect(store.getState().hudConfig.activePresetId).toBe('active-recall');
+    store.getState().toggleActiveRecallMode();
+    expect(store.getState().hudConfig.activePresetId).toBe('custom');
+    expect(store.getState().hudConfig.techniques['territory.control']?.enabled).toBe(true);
+    expect(store.getState().hudConfig.techniques['territory.control']?.params.mode).toBe('both');
   });
 
   it('gates telemetry by active FEN and drops stale async results across position changes', async () => {

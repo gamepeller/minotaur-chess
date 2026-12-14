@@ -12,8 +12,9 @@ const FORBIDDEN_PACKAGES = [
 ] as const;
 
 const FORBIDDEN_IMPORT_PATTERNS = [
-  /from\s+['"]\.\.\/.*web\//,
-  /from\s+['"]@minotaur-chess\/(telemetry|ariadne)['"]/,
+  /(?:from|import|require\s*\()\s*['"]\.\.\/.*web\//,
+  /(?:from|import|require\s*\()\s*['"]@minotaur-chess\/(telemetry|ariadne)['"]/,
+  /\b(?:evalToWhitePercent|formatEvalScore|scoreCp|scoreMate)\b/,
 ] as const;
 
 function collectSourceFiles(dir: string): string[] {

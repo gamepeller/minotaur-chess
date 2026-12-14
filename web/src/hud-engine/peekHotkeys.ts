@@ -66,18 +66,25 @@ export const PEEK_HOTKEYS: readonly PeekHotkeySpec[] = [
   },
 ] as const;
 
-export function findPeekHotkeyByEvent(e: {
-  key: string;
-  code?: string;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-}): PeekHotkeySpec | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+export function findPeekHotkeyByEvent(
+  e: {
+    key: string;
+    code?: string;
+    ctrlKey?: boolean;
+    metaKey?: boolean;
+    altKey?: boolean;
+    shiftKey?: boolean;
+  },
+  options: { ignoreModifiers?: boolean } = {},
+): PeekHotkeySpec | null {
+  if (!options.ignoreModifiers && (e.ctrlKey || e.metaKey || e.altKey)) return null;
   const lower = e.key.toLowerCase();
   for (const spec of PEEK_HOTKEYS) {
-    if (e.code && e.code === spec.code) return spec;
-    if (spec.key.toLowerCase() === lower) return spec;
+    const matched = (e.code && e.code === spec.code) || spec.key.toLowerCase() === lower;
+    if (!matched) continue;
+    // Never hijack Shift+Tab reverse keyboard focus navigation on keydown.
+    if (!options.ignoreModifiers && spec.key === 'Tab' && e.shiftKey) return null;
+    return spec;
   }
   return null;
 }
@@ -88,4 +95,14 @@ export function isEditableEventTarget(target: EventTarget | null): boolean {
   if (el.isContentEditable) return true;
   const tag = el.tagName?.toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+export function isInteractiveFocusTarget(target: EventTarget | null): boolean {
+  if (isEditableEventTarget(target)) return true;
+  if (!target || typeof target !== 'object') return false;
+  const el = target as { tagName?: string; getAttribute?: (name: string) => string | null };
+  const tag = el.tagName?.toUpperCase();
+  if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
+  const role = el.getAttribute?.('role');
+  return role === 'button' || role === 'tab' || role === 'slider' || role === 'menuitem';
 }

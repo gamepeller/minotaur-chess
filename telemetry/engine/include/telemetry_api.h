@@ -1,5 +1,5 @@
 /* PROVENANCE: CONTRACT_ABI
- * C ABI exported by standalone minotaur_telemetry.wasm (v0.3.0).
+ * C ABI exported by standalone minotaur_telemetry.wasm (v0.4.0).
  */
 #ifndef CHESS_TELEMETRY_API_H
 #define CHESS_TELEMETRY_API_H

@@ -171,6 +171,8 @@ export interface ChessFact {
   refs: readonly string[];
   /** Formatted plain-English label. */
   label: string;
+  /** Optional tactical qualifier set on `masked_battery` facts aimed at the enemy king. */
+  targetsKing?: boolean;
 }
 
 export interface DomainProjection {
@@ -295,6 +297,8 @@ export interface PieceSignalSummary {
   isPinnedRel: boolean;
   isOverloaded: boolean;
   hasMateIn1Threat: boolean;
+  isZeroFlightKing: boolean;
+  isTrappedRimKnight: boolean;
 }
 
 export type PrimarySquareTerrain =
@@ -487,7 +491,7 @@ export interface MacroMetrics {
 // Endgame Geometry Synthesis (`endgameGeometry.ts`)
 // ---------------------------------------------------------------------------
 
-export type OppositionType = 'none' | 'direct' | 'distant';
+export type OppositionType = 'none' | 'direct' | 'diagonal' | 'distant';
 
 export interface AnalyzedPassedPawn {
   side: SideColor;

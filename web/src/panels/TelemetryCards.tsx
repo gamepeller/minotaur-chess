@@ -8,7 +8,7 @@ import {
   getSquareCombatTally,
   summarizeSquareTerrain,
 } from '@minotaur-chess/ariadne';
-import { type BoardOrientation, formatPawnsFromCp, formatSignedCp } from '@minotaur-chess/hud';
+import type { BoardOrientation } from '@minotaur-chess/hud';
 import type {
   MovePreview,
   PieceTelemetry,
@@ -17,6 +17,7 @@ import type {
 } from '@minotaur-chess/telemetry';
 import { Shield } from 'lucide-react';
 import { InspectorFoldout } from '../components/WorkbenchPrimitives';
+import { formatPawnsFromCp, formatSignedCp } from '../engines/evalMath';
 import { deriveSquareControl, type MinotaurBoardModel } from '../hud-engine/boardModel';
 import { PIECE_GLYPHS, PIECE_NAMES } from '../minotaur/presetPositions';
 

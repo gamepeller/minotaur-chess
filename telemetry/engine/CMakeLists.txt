@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(minotaur_telemetry VERSION 0.3.0 LANGUAGES C CXX)
+project(minotaur_telemetry VERSION 0.4.0 LANGUAGES C CXX)
 
 if(NOT EMSCRIPTEN)
     message(FATAL_ERROR "minotaur_telemetry builds as standalone WASM via Emscripten. Run: emcmake cmake --preset wasm")

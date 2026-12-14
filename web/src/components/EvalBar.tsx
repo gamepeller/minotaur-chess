@@ -1,12 +1,12 @@
-import type { BoardOrientation } from '../board/boardGeometry';
 import {
   type AxisCallout,
   type AxisDirection,
   type AxisSpan,
   type AxisTick,
   AxisTrack,
-} from './AxisTrack';
-import { type EvalSnapshot, evalToWhitePercent, formatEvalScore } from './evalMath';
+  type BoardOrientation,
+} from '@minotaur-chess/hud';
+import { type EvalSnapshot, evalToWhitePercent, formatEvalScore } from '../engines/evalMath';
 
 export type EvalBarStatus = 'ready' | 'loading' | 'idle' | 'error';
 
@@ -40,10 +40,9 @@ export interface EvalBarProps {
 }
 
 /**
- * Convenience vertical chess evaluation bar built directly over `<AxisTrack>`.
- * Preserves the classic single-source bar API: interactive unloaded/error caution state,
- * loading pulse, logistic White/Black fill, projected move preview tick, centered delta chip,
- * and opposite-end tag.
+ * Chess evaluation bar built over `@minotaur-chess/hud`'s zero-semantic `<AxisTrack>`.
+ * Lives in `web/` so `@minotaur-chess/hud` stays free of centipawn, mate, and White/Black
+ * scoring semantics.
  */
 export function EvalBar({
   boardOrientation,
@@ -97,7 +96,7 @@ export function EvalBar({
 
   const callouts: AxisCallout[] = [];
 
-  if (previewDelta) {
+  if (isReady && previewDelta) {
     const toneColors =
       previewDelta.tone === 'positive'
         ? { bg: 'rgba(2, 44, 34, 0.95)', fg: '#6ee7b7', border: 'rgba(16, 185, 129, 0.6)' }
@@ -119,7 +118,11 @@ export function EvalBar({
 
   if (tag) {
     const tagAtStart = !whiteAdvantaged;
-    const tagOverWhite = (tagAtStart && whitePercent > 8) || (!tagAtStart && whitePercent > 92);
+    // Horizontal pills have wider text relative to track length than vertical strips.
+    const edgeThreshold = axis === 'horizontal' ? 22 : 8;
+    const tagOverWhite =
+      (tagAtStart && whitePercent > edgeThreshold) ||
+      (!tagAtStart && whitePercent > 100 - edgeThreshold);
     const tagFg =
       accent === 'sky'
         ? tagOverWhite

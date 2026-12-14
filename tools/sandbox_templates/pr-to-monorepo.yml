@@ -300,6 +300,8 @@ jobs:
                   '@import "tailwindcss";\n@source "../../hud/src";',
               )
               css_text = css_text.replace('@source "../packages/hud/src";', '@source "../../hud/src";')
+              if "../packages/hud/src" in css_text:
+                  raise RuntimeError("Failed to restore monorepo @source path in web/src/index.css")
               css_path.write_text(css_text, encoding="utf-8")
 
           # 2. Sync editable packages/hud/src/** -> monorepo/hud/src/**

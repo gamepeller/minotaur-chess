@@ -1,8 +1,11 @@
-import { type BoardOrientation, loadBoardColors, saveBoardColors } from '@minotaur-chess/hud';
+import {
+  type BoardOrientation,
+  DEFAULT_BOARD_COLORS,
+  loadBoardColors,
+  saveBoardColors,
+} from '@minotaur-chess/hud';
 import {
   createHudConfigFromPreset,
-  HUD_PRESET_BY_ID,
-  type HudPresetId,
   setHudMasterEnabledInConfig,
   setTechniqueGroupEnabledInConfig,
   setTechniqueParamInConfig,
@@ -15,18 +18,22 @@ import {
 import { INITIAL_INTERACTION_STATE, reduceInteraction } from '../../minotaur/interactionFsm';
 import type { HudSlice, WorkbenchPersistenceHelpers, WorkbenchSliceCreator } from './types';
 
+const BOARD_COLORS_STORAGE_KEY = 'minotaur:board-colors:v1';
+
 export function createHudSlice(
   helpers: WorkbenchPersistenceHelpers,
 ): WorkbenchSliceCreator<HudSlice> {
   return (set, get) => ({
     interaction: INITIAL_INTERACTION_STATE,
     orientation: 'white',
-    boardColors: loadBoardColors(),
+    boardColors: helpers.persist
+      ? loadBoardColors(BOARD_COLORS_STORAGE_KEY)
+      : { ...DEFAULT_BOARD_COLORS },
     pieceSet: helpers.loadPieceSet(),
     reducedMotion: helpers.loadReducedMotion(),
     hudConfig: helpers.loadHudConfig(),
     highlightMask: null,
-    preRecallPresetId: null,
+    preRecallHudConfig: null,
 
     dispatchInteraction: (event) => {
       set((state) => {
@@ -40,12 +47,8 @@ export function createHudSlice(
       set({ orientation: nextOrientation });
     },
 
-    setOrientation: (orientation) => {
-      set({ orientation });
-    },
-
     setBoardColors: (boardColors) => {
-      if (helpers.persist) saveBoardColors(boardColors);
+      if (helpers.persist) saveBoardColors(boardColors, BOARD_COLORS_STORAGE_KEY);
       set({ boardColors });
     },
 
@@ -70,18 +73,16 @@ export function createHudSlice(
     },
 
     applyHudPreset: (presetId) => {
-      const currentPreset = get().hudConfig.activePresetId;
-      const isKnownNonRecall =
-        currentPreset !== 'active-recall' && currentPreset in HUD_PRESET_BY_ID;
+      const currentConfig = get().hudConfig;
       const next = createHudConfigFromPreset(presetId);
       helpers.saveHudConfig(next);
       set((state) => ({
         hudConfig: next,
-        preRecallPresetId:
+        preRecallHudConfig:
           presetId === 'active-recall'
-            ? isKnownNonRecall
-              ? (currentPreset as HudPresetId)
-              : (state.preRecallPresetId ?? 'lab')
+            ? currentConfig.activePresetId !== 'active-recall'
+              ? currentConfig
+              : state.preRecallHudConfig
             : null,
       }));
     },
@@ -89,16 +90,14 @@ export function createHudSlice(
     toggleActiveRecallMode: () => {
       const state = get();
       if (state.hudConfig.activePresetId === 'active-recall') {
-        const restore = state.preRecallPresetId ?? 'lab';
-        const next = createHudConfigFromPreset(restore);
+        const next = state.preRecallHudConfig ?? createHudConfigFromPreset('lab');
         helpers.saveHudConfig(next);
-        set({ hudConfig: next, preRecallPresetId: null });
+        set({ hudConfig: next, preRecallHudConfig: null });
       } else {
-        const current = state.hudConfig.activePresetId;
-        const prev: HudPresetId = current in HUD_PRESET_BY_ID ? (current as HudPresetId) : 'lab';
+        const prev = state.hudConfig;
         const next = createHudConfigFromPreset('active-recall');
         helpers.saveHudConfig(next);
-        set({ hudConfig: next, preRecallPresetId: prev });
+        set({ hudConfig: next, preRecallHudConfig: prev });
       }
     },
 

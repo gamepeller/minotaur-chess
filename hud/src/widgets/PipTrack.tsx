@@ -31,6 +31,10 @@ export interface PipTrackProps {
   className?: string;
 }
 
+function colorWithAlpha(color: string, alphaPercent: number): string {
+  return `color-mix(in srgb, ${color} ${alphaPercent}%, transparent)`;
+}
+
 /**
  * Plain zero-semantic discrete pip strip with optional status micro-badges.
  */
@@ -49,8 +53,10 @@ export function PipTrack({
   onHoverEnd,
   className = '',
 }: PipTrackProps) {
-  const safeTotal = Math.max(0, Math.round(total));
-  const safeFilled = Math.min(safeTotal, Math.max(0, Math.round(filled)));
+  const safeTotal = Number.isFinite(total) ? Math.min(64, Math.max(0, Math.round(total))) : 0;
+  const safeFilled = Number.isFinite(filled)
+    ? Math.min(safeTotal, Math.max(0, Math.round(filled)))
+    : 0;
 
   return (
     <div
@@ -81,7 +87,7 @@ export function PipTrack({
               className={`rounded-[2px] transition-colors ${compact ? 'h-2 w-1.5' : 'h-2.5 w-2'}`}
               style={{
                 backgroundColor: isFilled ? color : emptyColor,
-                boxShadow: isFilled ? `0 0 4px ${color}44` : undefined,
+                boxShadow: isFilled ? `0 0 4px ${colorWithAlpha(color, 27)}` : undefined,
               }}
             />
           );
@@ -105,8 +111,8 @@ export function PipTrack({
                 b.active
                   ? {
                       color: b.activeColor ?? '#7dd3fc',
-                      borderColor: `${b.activeColor ?? '#38bdf8'}66`,
-                      backgroundColor: `${b.activeColor ?? '#38bdf8'}1f`,
+                      borderColor: colorWithAlpha(b.activeColor ?? '#38bdf8', 40),
+                      backgroundColor: colorWithAlpha(b.activeColor ?? '#38bdf8', 12),
                     }
                   : {
                       color: '#737373',

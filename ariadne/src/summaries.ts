@@ -45,10 +45,16 @@ export function summarizePieceSignals(
 ): PieceSignalSummary {
   const roles = projectByRole(pieceFacts);
 
+  const hasStructuralBadBishop = pieceFacts.some((f) => f.id === 'bad_bishop_structural');
+  const hasDominantBishop = pieceFacts.some((f) => f.id === 'dominant_bishop');
+
   const constraintCount = Math.min(
     3,
     roles.byRole.constraint.filter(
-      (f) => f.polarity === 'liability' && computeFactSalience(f) !== 'low',
+      (f) =>
+        f.polarity === 'liability' &&
+        computeFactSalience(f) !== 'low' &&
+        !(f.id === 'bad_bishop' && hasStructuralBadBishop),
     ).length,
   );
   const threatCount = Math.min(
@@ -56,12 +62,19 @@ export function summarizePieceSignals(
     roles.incomingThreats.filter((f) => f.id !== 'king_danger' && computeFactSalience(f) !== 'low')
       .length,
   );
-  const assetCount = Math.min(
-    3,
-    roles.byRole.positional.filter(
-      (f) => f.polarity === 'asset' && f.id !== 'pst' && computeFactSalience(f) !== 'low',
-    ).length,
-  );
+  const assetCount =
+    piece.type === 'K'
+      ? 0
+      : Math.min(
+          3,
+          roles.byRole.positional.filter(
+            (f) =>
+              f.polarity === 'asset' &&
+              f.id !== 'pst' &&
+              computeFactSalience(f) !== 'low' &&
+              !(f.id === 'unopposed_bishop' && hasDominantBishop),
+          ).length,
+        );
 
   let urgencyTier: PieceUrgencyTier = 'none';
   let maxRank = 0;
@@ -101,6 +114,8 @@ export function summarizePieceSignals(
     isPinnedRel: pieceFacts.some((f) => f.id === 'pin_rel'),
     isOverloaded: pieceFacts.some((f) => f.id === 'overloaded'),
     hasMateIn1Threat: pieceFacts.some((f) => f.id === 'mate_in_1'),
+    isZeroFlightKing: pieceFacts.some((f) => f.id === 'zero_flight_king'),
+    isTrappedRimKnight: pieceFacts.some((f) => f.id === 'trapped_rim_knight'),
   };
 }
 

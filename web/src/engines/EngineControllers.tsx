@@ -60,7 +60,10 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   const dragDiffEnabled = useWorkbenchStore(
     (s) => s.hudConfig.techniques['dynamic.dragDiff']?.enabled ?? true,
   );
-  const interaction = useWorkbenchStore((s) => s.interaction);
+  const dragFrom = useWorkbenchStore((s) => getActiveDragFrom(s.interaction));
+  const dragHoveredSquare = useWorkbenchStore((s) =>
+    getActiveDragFrom(s.interaction) ? getActiveHoveredSquare(s.interaction) : null,
+  );
   const showEngineHints = useWorkbenchStore((s) => s.showEngineHints);
   const maiaAutoMove = useWorkbenchStore((s) => s.maiaAutoMove);
   const pendingMaiaReplyFen = useWorkbenchStore((s) => s.pendingMaiaReplyFen);
@@ -71,8 +74,6 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   const previewCacheRef = useRef<Map<string, MovePreview>>(new Map());
   const prevConfigRevRef = useRef(configRevision);
 
-  const dragFrom = getActiveDragFrom(interaction);
-  const hoveredSquare = getActiveHoveredSquare(interaction);
   const isGameOver = terminalOutcome !== null;
   const moveHistoryKey = uciMoves.join(' ');
   const uciTargetDepth = clampUciSearchDepth(engines.uciSearchDepth, DEFAULT_UCI_SEARCH_DEPTH);
@@ -126,8 +127,8 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (
       !dragFrom ||
-      !hoveredSquare ||
-      dragFrom === hoveredSquare ||
+      !dragHoveredSquare ||
+      dragFrom === dragHoveredSquare ||
       !hudEnabled ||
       !dragDiffEnabled ||
       !telemetry ||
@@ -137,7 +138,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const uci = buildCandidateUci(telemetry, dragFrom, hoveredSquare);
+    const uci = buildCandidateUci(telemetry, dragFrom, dragHoveredSquare);
     const cacheKey = `${fen}|${uci}`;
     const cached = previewCacheRef.current.get(cacheKey);
     if (cached) {
@@ -167,7 +168,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
   }, [
     fen,
     dragFrom,
-    hoveredSquare,
+    dragHoveredSquare,
     telemetry,
     telemetryFen,
     hudEnabled,
@@ -188,7 +189,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
 
     if (!showEngineHints) {
       uciClient?.stop();
-      storeApi.getState().setUciEval((prev) => ({ ...prev, isSearching: false }));
+      storeApi.getState().setUciEval(EMPTY_UCI_EVAL_SNAPSHOT);
       return;
     }
 
@@ -201,6 +202,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       uciClient.stop();
       storeApi.getState().setUciEval({
         ...EMPTY_UCI_EVAL_SNAPSHOT,
+        fen,
         targetDepth: uciTargetDepth,
         terminalOutcome,
       });
@@ -212,13 +214,13 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
     const searchMoves = moveHistoryKey ? moveHistoryKey.split(' ') : [];
     const timeoutMs = Math.max(25_000, uciTargetDepth * 3_000);
 
-    storeApi.getState().setUciEval((prev) => ({
-      ...prev,
+    // Clear stale score from any previous FEN immediately so Disagreement Eval Bar never mixes FENs.
+    storeApi.getState().setUciEval({
+      ...EMPTY_UCI_EVAL_SNAPSHOT,
+      fen,
       isSearching: true,
-      terminalOutcome: null,
-      depth: null,
       targetDepth: uciTargetDepth,
-    }));
+    });
 
     uciClient
       .analyzeFen(rootFen, {
@@ -231,6 +233,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
           if (info.scoreCp === undefined && info.scoreMate === undefined) return;
           storeApi.getState().setUciEval((prev) =>
             applyUciScoreToSnapshot(prev, activeTurn, {
+              fen,
               scoreCp: info.scoreCp,
               scoreMate: info.scoreMate,
               depth: info.depth ?? prev.depth,
@@ -248,12 +251,14 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
           if (!topLine) {
             return {
               ...prev,
+              fen,
               targetDepth: uciTargetDepth,
               bestMove: res.bestMove ?? prev.bestMove,
               isSearching: false,
             };
           }
           return applyUciScoreToSnapshot(prev, activeTurn, {
+            fen,
             scoreCp: topLine.scoreCp,
             scoreMate: topLine.scoreMate,
             depth: topLine.depth ?? prev.depth,
@@ -266,7 +271,7 @@ export function EngineRuntimeProvider({ children }: { children: ReactNode }) {
       .catch((err) => {
         console.error('[EngineControllers] UCI evaluation search failed:', err);
         if (active) {
-          storeApi.getState().setUciEval((prev) => ({ ...prev, isSearching: false }));
+          storeApi.getState().setUciEval(EMPTY_UCI_EVAL_SNAPSHOT);
         }
       });
 

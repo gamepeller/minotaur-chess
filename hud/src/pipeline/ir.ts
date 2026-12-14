@@ -397,7 +397,8 @@ export interface CellSpriteMaterial {
   readonly glyphStroke?: string;
   readonly icon?: string;
   readonly text?: string;
-  readonly textFormat?: 'int' | 'signedCp' | 'plies' | 'raw';
+  readonly textFormat?: 'int' | 'signedInt' | 'raw';
+  readonly textSuffix?: string;
   readonly minTextValue?: number;
   readonly bg?: StringOrParam;
   readonly fg?: StringOrParam;

@@ -156,7 +156,7 @@ struct PassedPawnEndgameInfo {
 
 struct EndgameGeometryReport {
     std::vector<PassedPawnEndgameInfo> passed_pawns;
-    const char* opposition = "none"; // "none", "direct_w", "direct_b", "distant_w", "distant_b"
+    const char* opposition = "none"; // "none", "direct_w", "direct_b", "diagonal_w", "diagonal_b", "distant_w", "distant_b"
 };
 
 struct SideReport {

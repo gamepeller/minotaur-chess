@@ -673,12 +673,102 @@ describe('Minotaur telemetry contract & WASM core (v0.4.0)', () => {
     );
     expect(doubledRooks.tactics.masked_batteries).toEqual([]);
 
-    // Equal-tier B -> N is NOT a skewer
+    // Equal-tier B -> N is NOT a skewer (use an actual Bishop on the c3-e5-g7 diagonal!)
     const minorNotSkewer = analyzeBuilt(
-      buildPosition({ turn: 'w', w: { K: 'e1', R: 'c3' }, b: { K: 'e8', B: 'e5', N: 'g7' } }),
+      buildPosition({ turn: 'w', w: { K: 'e1', B: 'c3' }, b: { K: 'e8', B: 'e5', N: 'g7' } }),
       'minor_not_skewer',
     );
     expect(minorNotSkewer.tactics.skewers).toEqual([]);
+
+    // Forced equal-tier skewer (B -> R -> R) IS a skewer; toothless Q -> defended Q -> B is NOT
+    const forcedEqualSkewer = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e1', B: 'a1' }, b: { K: 'a8', R: ['d4', 'g7'] } }),
+      'forced_equal_skewer',
+    );
+    expect(forcedEqualSkewer.tactics.skewers).toEqual([
+      { side: 'w', attacker: 'a1', front: 'd4', behind: 'g7' },
+    ]);
+    const toothlessQueenRay = analyzeBuilt(
+      buildPosition({
+        turn: 'w',
+        w: { K: 'a1', Q: 'h2' },
+        b: { K: 'a8', Q: 'e2', B: 'b2', P: 'd3' },
+      }),
+      'toothless_queen_skewer',
+    );
+    expect(toothlessQueenRay.tactics.skewers).toEqual([]);
+
+    // TrappedBishop requires ALL pawns in the trap mask (open Ba3 vs only d2 is NOT trapped; Ba7 vs b6+c7 IS)
+    const freeBa3 = analyzeBuilt(playSanLine(['b3', 'e6', 'Bb2', 'Ba3']), 'free_ba3_not_trapped');
+    expect(pieceTermMap(freeBa3, 'a3').trapped_bishop).toBeUndefined();
+    const trappedBa7 = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e1', B: 'a7' }, b: { K: 'e8', P: ['b6', 'c7'] } }),
+      'trapped_ba7',
+    );
+    expect(pieceTermMap(trappedBa7, 'a7').trapped_bishop).toBeLessThan(0);
+
+    // King flight squares exclude X-ray-shadowed squares behind an in-check king
+    const xrayFlight = analyzeBuilt(
+      buildPosition({
+        turn: 'w',
+        w: { K: 'e2', P: ['d2', 'd3', 'f2', 'f3'], N: ['d1', 'f1'] },
+        b: { K: 'h8', R: 'e8' },
+      }),
+      'king_flight_xray',
+    );
+    expect(xrayFlight.sides.w.king.flight_squares).toEqual([]);
+
+    // Illegal opponent king capture into a pinned defender must not inflate exposure_see_cp
+    const pinnedKingCapture = analyzeBuilt(
+      buildPosition({ turn: 'b', w: { K: 'a4', R: 'e4', N: 'e5' }, b: { K: 'f6', R: 'h4' } }),
+      'exposure_see_king_into_pinned_defender',
+    );
+    expect(pinnedKingCapture.pieces.find((p) => p.sq === 'e5')?.tactics.exposure_see_cp).toBe(0);
+
+    // Candidate passed pawn rejects rammed (S-1)-rank pawns as helpers
+    const rammedNotCandidate = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e1', P: ['a2', 'b4'] }, b: { K: 'e8', P: 'b5' } }),
+      'rammed_not_candidate_passer',
+    );
+    expect(rammedNotCandidate.sides.w.pawns.candidate_passed).toEqual([]);
+
+    // Same-file friendly pawn without a diagonal capture cannot form a masked battery
+    const immobilePawnBattery = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e1', R: 'a1', P: 'a2' }, b: { K: 'e8', R: 'a7' } }),
+      'immobile_pawn_not_battery',
+    );
+    expect(immobilePawnBattery.tactics.masked_batteries).toEqual([]);
+
+    // Rule of the Square respects blocked 2nd-rank double-push & in-check tempo loss + diagonal opposition
+    const blockedDoublePush = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'a4', P: 'a2' }, b: { K: 'g8' } }),
+      'rule_of_square_blocked_double_push',
+    );
+    expect(blockedDoublePush.endgame.passed_pawns[0].steps_to_queen).toBe(6);
+    expect(blockedDoublePush.endgame.passed_pawns[0].rule_of_square.enemy_king_in_square).toBe(
+      true,
+    );
+    const inCheckTempo = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e4', P: 'a7' }, b: { K: 'c6', P: 'd5' } }),
+      'rule_of_square_in_check_tempo',
+    );
+    expect(inCheckTempo.endgame.passed_pawns[0].rule_of_square.enemy_king_in_square).toBe(true);
+    const diagOpp = analyzeBuilt(
+      buildPosition({ turn: 'w', w: { K: 'e4', P: 'a2' }, b: { K: 'g6' } }),
+      'diagonal_opposition',
+    );
+    expect(diagOpp.endgame.opposition).toBe('diagonal_b');
+
+    // Two bishops on the same square color do NOT count as bishop_pair
+    const sameColorBishops = analyzeBuilt(
+      buildPosition({
+        turn: 'w',
+        w: { K: 'e1', B: ['c1', 'a3'], P: 'h2' },
+        b: { K: 'e8', P: 'h7' },
+      }),
+      'same_color_bishops_not_pair',
+    );
+    expect(sameColorBishops.sides.w.bishop_pair).toBe(false);
 
     // Rule of the Square tempo flip (same board, w vs b to move) + 2nd-rank double-push + distant opposition
     const tempoW = analyzeBuilt(

@@ -105,7 +105,7 @@ export const ColorComplexGaugeWidget = memo(function ColorComplexGaugeWidget({
         : 'rgba(115, 115, 115, 0.35)';
 
     const domTag =
-      dom.side === null ? 'Bal' : `${dom.side === 'w' ? 'W' : 'B'} ${formatSigned(dom.score)}`;
+      dom.side === null ? 'Bal' : `${dom.side === 'w' ? 'W' : 'B'} +${Math.abs(dom.score)}`;
 
     return {
       id: `${kind}-gauge`,

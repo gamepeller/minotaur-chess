@@ -113,8 +113,8 @@ void compute_move_tactical_diff(
         }
     }
 
-    // 2. New attacks on enemy pieces from landing square
-    Bitboard newly_hit_opp = att_after & after.us(opp);
+    // 2. New attacks on enemy pieces from landing square (excluding targets already attacked from `from_sq`)
+    Bitboard newly_hit_opp = att_after & after.us(opp) & ~att_before;
     while (newly_hit_opp) {
         const int tsq = newly_hit_opp.pop();
         out_new_attacks.push_back(SquarePair{static_cast<int8_t>(to_sq), static_cast<int8_t>(tsq)});

@@ -393,6 +393,7 @@ export function BoardColorPickerPanel({ colors, onChange, onClose }: BoardColorP
  */
 export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
   const [open, setOpen] = useState(false);
+  const popoverId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -424,7 +425,7 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-controls="board-color-popover"
+        aria-controls={popoverId}
         className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 ${
           open
             ? 'border-neutral-600 bg-neutral-800 text-neutral-100'
@@ -437,7 +438,7 @@ export function BoardColorPicker({ colors, onChange }: BoardColorPickerProps) {
 
       {open && (
         <div
-          id="board-color-popover"
+          id={popoverId}
           role="dialog"
           aria-label="Board background colors"
           className="absolute right-0 top-full z-30 mt-2"

@@ -23,6 +23,7 @@ export {
   extractRollupFacts,
 } from './extract.js';
 export {
+  computeKnightHopGrid,
   getActiveKingDangerZones,
   getPassedPawnRunways,
   getSquareCombatTally,

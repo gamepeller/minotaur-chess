@@ -10,6 +10,7 @@ on:
       - 'telemetry/ts/**'
       - 'telemetry/engine/**'
       - 'telemetry/contracts/**'
+      - 'telemetry/fixtures/**'
       - 'docs/**'
       - 'toolchains.json'
       - 'tools/export_sandbox.py'

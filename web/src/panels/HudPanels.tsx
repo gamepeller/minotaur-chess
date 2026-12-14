@@ -468,8 +468,9 @@ export function HudControlsPanel() {
                 headerAction={
                   <button
                     type="button"
+                    disabled={!hudConfig.enabled}
                     onClick={() => setTechniqueGroupEnabledById(group.id, !groupAllOn)}
-                    className={`rounded-xs px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase transition-colors ${
+                    className={`rounded-xs px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase transition-colors disabled:cursor-not-allowed ${
                       !hudConfig.enabled
                         ? 'bg-neutral-900 text-neutral-600'
                         : groupState === 'all'

@@ -767,7 +767,8 @@ HceEvalOutput evaluate_arasan_hce(
         const Bitboard opp_pawns   = board.pieces(PieceType::PAWN, idx_to_color(1 - c));
         for (int i = 0; i < 4; ++i) {
             const Bitboard hit = own_bishops & Bitboard(kBishopTrapPatterns[c][i].bishop_mask);
-            if (hit && (opp_pawns.getBits() & kBishopTrapPatterns[c][i].pawn_mask) != 0ULL) {
+            const uint64_t pmask = kBishopTrapPatterns[c][i].pawn_mask;
+            if (hit && (opp_pawns.getBits() & pmask) == pmask) {
                 const int bsq = hit.lsb();
                 add_piece_term(report.pieces[sq_to_piece_idx[bsq]], TermId::TrappedBishop,
                                arasan_v22_3::BISHOP_TRAPPED, arasan_v22_3::BISHOP_TRAPPED, side_scale[c]);

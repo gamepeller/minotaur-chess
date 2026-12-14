@@ -16,6 +16,10 @@ function summarizeOpposition(raw: OppositionKind): EndgameOppositionSummary {
       return { raw, active: true, type: 'direct', holder: 'w' };
     case 'direct_b':
       return { raw, active: true, type: 'direct', holder: 'b' };
+    case 'diagonal_w':
+      return { raw, active: true, type: 'diagonal', holder: 'w' };
+    case 'diagonal_b':
+      return { raw, active: true, type: 'diagonal', holder: 'b' };
     case 'distant_w':
       return { raw, active: true, type: 'distant', holder: 'w' };
     case 'distant_b':
@@ -50,13 +54,35 @@ export function analyzeEndgameGeometry(telemetry: PositionTelemetry): EndgameGeo
   let whiteMinSteps: number | null = null;
   let blackMinSteps: number | null = null;
 
+  const occupiedSquares = new Set<string>();
+  for (const sq of telemetry.squares) {
+    if (sq.piece !== null) occupiedSquares.add(sq.sq);
+  }
+
   for (const pp of telemetry.endgame.passed_pawns) {
     const opp: SideColor = pp.side === 'w' ? 'b' : 'w';
     const enemyKingOutsideSquare = !pp.rule_of_square.enemy_king_in_square;
     const enemyHasDefendingPieces = nonKpPieces[opp] > 0;
+    const file = pp.sq[0];
+    const startRank = Number(pp.sq[1]);
+    const promoRank = pp.side === 'w' ? 8 : 1;
+    const step = pp.side === 'w' ? 1 : -1;
+    let runwayObstructed = pp.blocked;
+    if (!runwayObstructed && file && Number.isInteger(startRank)) {
+      for (
+        let rank = startRank + step;
+        pp.side === 'w' ? rank <= promoRank : rank >= promoRank;
+        rank += step
+      ) {
+        if (occupiedSquares.has(`${file}${rank}`)) {
+          runwayObstructed = true;
+          break;
+        }
+      }
+    }
     const isUnstoppable =
       enemyKingOutsideSquare &&
-      !pp.blocked &&
+      !runwayObstructed &&
       !pp.promo_controlled_by_enemy &&
       !enemyHasDefendingPieces;
 
@@ -102,8 +128,15 @@ export function analyzeEndgameGeometry(telemetry: PositionTelemetry): EndgameGeo
     whiteMinSteps !== null && blackMinSteps !== null
       ? normalizeZero(blackMinSteps - whiteMinSteps)
       : null;
+  // On equal step counts, the side to move queens one half-move (a full tempo) first.
   const leader: SideColor | null =
-    clockDelta === null || clockDelta === 0 ? null : clockDelta > 0 ? 'w' : 'b';
+    clockDelta === null
+      ? null
+      : clockDelta > 0
+        ? 'w'
+        : clockDelta < 0
+          ? 'b'
+          : telemetry.side_to_move;
 
   const race: EndgameRaceSummary = {
     whiteMinSteps,

@@ -1,18 +1,20 @@
 import type { BalanceMetric } from '@minotaur-chess/ariadne';
+import type {
+  AxisCallout,
+  AxisSpan,
+  AxisSpanPattern,
+  AxisStatusOverlay,
+  AxisTick,
+} from '@minotaur-chess/hud';
+import type { MovePreview, PositionTelemetry, SideColor } from '@minotaur-chess/telemetry';
+import type { EvalBarStatus } from '../components/EvalBar';
 import {
-  type AxisCallout,
-  type AxisSpan,
-  type AxisSpanPattern,
-  type AxisStatusOverlay,
-  type AxisTick,
   EMPTY_EVAL_SNAPSHOT,
-  type EvalBarStatus,
   type EvalSnapshot,
   evalToWhitePercent,
   formatEvalScore,
   formatSignedCp,
-} from '@minotaur-chess/hud';
-import type { MovePreview, PositionTelemetry, SideColor } from '@minotaur-chess/telemetry';
+} from '../engines/evalMath';
 import { telemetryToEvalSnapshot } from './boardModel';
 
 /**
@@ -33,7 +35,7 @@ export interface PvCompensationSlice {
 }
 
 export interface DisagreementEvalInput {
-  readonly uciEval: EvalSnapshot & { depth?: number | null };
+  readonly uciEval: EvalSnapshot & { fen?: string | null; depth?: number | null };
   readonly uciStatus: EvalBarStatus;
   readonly uciError?: string | null;
   readonly showEngineHints?: boolean;
@@ -102,7 +104,9 @@ export function buildDisagreementAxisModel(input: DisagreementEvalInput): Disagr
   const p1Ply = hasOnePly ? evalToWhitePercent(onePlySnapshot) / 100 : 0.5;
   const onePlyText = hasOnePly ? formatEvalScore(onePlySnapshot) : '…';
 
-  const hasUci = showEngineHints && uciStatus === 'ready' && hasUsableEval(uciEval);
+  const uciMatchesPosition = !uciEval.fen || !telemetry || uciEval.fen === telemetry.fen;
+  const hasUci =
+    showEngineHints && uciStatus === 'ready' && uciMatchesPosition && hasUsableEval(uciEval);
   const pUci = hasUci ? evalToWhitePercent(uciEval) / 100 : p1Ply;
   const uciText = hasUci ? formatEvalScore(uciEval) : '—';
 
@@ -121,7 +125,7 @@ export function buildDisagreementAxisModel(input: DisagreementEvalInput): Disagr
   let deltaText: string | null = null;
   if (hasUci && hasOnePly) {
     if (uciEval.scoreMate !== null && onePlySnapshot.terminalOutcome === null) {
-      deltaText = uciEval.scoreMate > 0 ? 'Δ+M' : 'Δ-M';
+      deltaText = uciEval.scoreMate === 0 ? 'Δ#' : uciEval.scoreMate > 0 ? 'Δ+M' : 'Δ-M';
     } else if (disagreementCp !== null && Math.abs(disagreementCp) >= DISAGREEMENT_CALLOUT_MIN_CP) {
       deltaText = formatDeltaPawns(disagreementCp);
     }

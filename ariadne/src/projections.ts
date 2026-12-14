@@ -169,6 +169,7 @@ export function computeFactSalience(fact: ChessFact): FactSalience {
     fact.id === 'pin_abs' ||
     fact.id === 'overloaded' ||
     fact.id === 'skewer' ||
+    (fact.id === 'masked_battery' && fact.targetsKing === true) ||
     fact.id === 'zero_flight_king' ||
     fact.id === 'trapped_bishop' ||
     fact.id === 'trapped_rook' ||

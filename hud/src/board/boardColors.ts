@@ -65,7 +65,7 @@ export const BOARD_COLOR_PRESETS: readonly BoardColorPreset[] = [
   },
 ];
 
-const STORAGE_KEY = 'minotaur:board-colors:v1';
+const DEFAULT_STORAGE_KEY = 'hud:board-colors:v1';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export function isValidHexColor(value: string): boolean {
@@ -207,12 +207,12 @@ export function getContrastingNotationColor(squareHex: string, partnerHex: strin
     : darkInk;
 }
 
-export function loadBoardColors(): BoardColors {
+export function loadBoardColors(storageKey: string = DEFAULT_STORAGE_KEY): BoardColors {
   if (typeof window === 'undefined') {
     return { ...DEFAULT_BOARD_COLORS };
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return { ...DEFAULT_BOARD_COLORS };
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
@@ -234,14 +234,17 @@ export function loadBoardColors(): BoardColors {
   }
 }
 
-export function saveBoardColors(colors: BoardColors): void {
+export function saveBoardColors(
+  colors: BoardColors,
+  storageKey: string = DEFAULT_STORAGE_KEY,
+): void {
   if (typeof window === 'undefined') return;
   try {
     const normalized: BoardColors = {
       lightSquare: normalizeHexColor(colors.lightSquare, DEFAULT_BOARD_COLORS.lightSquare),
       darkSquare: normalizeHexColor(colors.darkSquare, DEFAULT_BOARD_COLORS.darkSquare),
     };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    window.localStorage.setItem(storageKey, JSON.stringify(normalized));
   } catch {
     // Ignore storage quota or private-mode errors.
   }

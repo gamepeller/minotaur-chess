@@ -57,7 +57,16 @@ void generate_both_sides_legal_moves(
 
     Board flipped = board;
     flipped.makeNullMove();
-    chess::movegen::legalmoves(out_moves[color_idx(~stm)], flipped);
+    Movelist raw_opp;
+    chess::movegen::legalmoves(raw_opp, flipped);
+    // When `stm` is in check, null-move generation lets `~stm` pseudo-capture `stm`'s king.
+    // Strip any king-capture move so mobility and best_capture_see_cp stay strictly legal.
+    const Square stm_ksq = board.kingSq(stm);
+    out_moves[color_idx(~stm)].clear();
+    for (const Move& mv : raw_opp) {
+        if (mv.to() == stm_ksq) continue;
+        out_moves[color_idx(~stm)].add(mv);
+    }
 }
 
 // Compute safe_move_count for each piece (and side total) given legal moves for both sides
@@ -411,7 +420,10 @@ TacticsContext populate_tactics_1ply(
         const Color opp = ~col;
         const int atk_c = 1 - c;
 
-        sr.bishop_pair = (board.pieces(PieceType::BISHOP, col).count() >= 2);
+        const Bitboard own_bishops_bp = board.pieces(PieceType::BISHOP, col);
+        sr.bishop_pair =
+            ((own_bishops_bp.getBits() & kLightSquares) != 0ULL) &&
+            ((own_bishops_bp.getBits() & kDarkSquares) != 0ULL);
         sr.castle_k = board.castlingRights().has(col, Board::CastlingRights::Side::KING_SIDE);
         sr.castle_q = board.castlingRights().has(col, Board::CastlingRights::Side::QUEEN_SIDE);
 
@@ -428,11 +440,13 @@ TacticsContext populate_tactics_1ply(
         sr.safe_mobility_total = side_safe_total[c];
         sr.king_shelter_pips = compute_shelter_pips(board, c);
 
-        // Flight squares for king (all non-friendly-occupied adjacent squares not attacked by opponent)
+        // Flight squares for king (all non-friendly-occupied adjacent squares not attacked by opponent,
+        // removing the king itself from occupancy so X-ray slider checks along the check ray are caught).
+        const Bitboard occ_without_king = board.occ() ^ Bitboard::fromSquare(my_ksq);
         Bitboard kflight = chess::attacks::king(Square(my_ksq)) & ~board.us(col);
         while (kflight) {
             const int fsq = kflight.pop();
-            if (!board.isAttacked(Square(fsq), opp)) {
+            if (!(all_attackers_to(board, fsq, occ_without_king) & board.us(opp))) {
                 sr.king_flight_squares.push_back(static_cast<int8_t>(fsq));
             }
         }
@@ -485,53 +499,88 @@ TacticsContext populate_tactics_1ply(
             const Bitboard opp_pawns_bb = board.pieces(PieceType::PAWN, opp);
             const uint64_t my_pawns_bits = my_pawns_bb.getBits();
             const uint64_t opp_pawns_bits = opp_pawns_bb.getBits();
+            const Square ep_sq = board.enpassantSq();
+            const bool is_stm_col = (col == board.sideToMove());
+
+            // Fixed pawns (strictly structural pawn-vs-pawn fixation):
+            // Scan front-to-back per file so a rear doubled pawn is only fixed when the front own pawn is fixed.
+            // A pawn with an active diagonal capture lever (including en passant when to move) is not fixed.
+            uint64_t fixed_bits = 0ULL;
+            for (int step = 0; step < 6; ++step) {
+                const int r0 = (c == 0) ? (6 - step) : (1 + step);
+                for (int f0 = 0; f0 < 8; ++f0) {
+                    const int psq = r0 * 8 + f0;
+                    if ((my_pawns_bits & (1ULL << psq)) == 0ULL) continue;
+                    const int ahead = (c == 0) ? (psq + 8) : (psq - 8);
+                    const Piece front_piece = board.at(Square(ahead));
+                    if (front_piece == Piece::NONE || front_piece.type() != PieceType::PAWN) continue;
+
+                    const Bitboard pawn_att = chess::attacks::pawn(col, Square(psq));
+                    const bool has_diag_capture =
+                        ((pawn_att & board.us(opp)) != Bitboard(0ULL)) ||
+                        (is_stm_col && ep_sq != Square::NO_SQ && pawn_att.check(ep_sq.index()));
+                    if (has_diag_capture) continue;
+
+                    const bool rammed_by_enemy_pawn = (front_piece.color() == opp);
+                    const bool blocked_by_fixed_own_pawn =
+                        (front_piece.color() == col) && ((fixed_bits & (1ULL << ahead)) != 0ULL);
+                    if (rammed_by_enemy_pawn || blocked_by_fixed_own_pawn) {
+                        fixed_bits |= (1ULL << psq);
+                    }
+                }
+            }
+            bb_to_sq_vec(Bitboard(fixed_bits), sr.fixed_pawns);
 
             Bitboard pbb = my_pawns_bb;
             while (pbb) {
                 const int psq = pbb.pop();
-                const int ahead = (c == 0) ? (psq + 8) : (psq - 8);
-                if (ahead >= 0 && ahead < 64) {
-                    const Piece front_piece = board.at(Square(ahead));
-                    if (front_piece != Piece::NONE) {
-                        const bool rammed_by_enemy_pawn =
-                            (front_piece.color() == opp && front_piece.type() == PieceType::PAWN);
-                        const bool blocked_by_own_pawn =
-                            (front_piece.color() == col && front_piece.type() == PieceType::PAWN);
-                        const bool has_diag_capture =
-                            (chess::attacks::pawn(col, Square(psq)) & board.us(opp)) != Bitboard(0ULL);
-                        if (rammed_by_enemy_pawn || blocked_by_own_pawn ||
-                            (front_piece.color() == opp && !has_diag_capture)) {
-                            sr.fixed_pawns.push_back(static_cast<int8_t>(psq));
-                        }
-                    }
-                }
 
                 // Candidate passed pawn: frontmost own pawn on file, not already passed,
-                // zero opposing pawns ahead on same file, and own adjacent-file helpers behind
-                // the furthest enemy sentry >= enemy sentries ahead on adjacent files.
+                // zero opposing pawns ahead on same file, >= 1 enemy sentry ahead on adjacent files,
+                // and for every sentry rank S, own adjacent-file helpers on ranks 2..(S - 2)
+                // (which can defend the lever square at S - 1) >= sentries on ranks <= S.
                 const uint64_t ahead_same_file = file_ahead_mask(psq, c);
                 const bool is_frontmost = (ahead_same_file & my_pawns_bits) == 0ULL;
                 const bool no_opp_same_file = (ahead_same_file & opp_pawns_bits) == 0ULL;
                 const uint64_t sentries_bits = outpost_enemy_pawn_mask(psq, c) & opp_pawns_bits;
                 if (is_frontmost && no_opp_same_file && sentries_bits != 0ULL) {
+                    int sentry_rank_counts[9] = {0};
                     Bitboard sbb(sentries_bits);
-                    int sentry_cnt = 0;
-                    int max_sentry_rel_r = 0;
                     while (sbb) {
                         const int ssq = sbb.pop();
-                        ++sentry_cnt;
                         const int r1 = rel_rank1(ssq, c);
-                        if (r1 > max_sentry_rel_r) max_sentry_rel_r = r1;
+                        if (r1 >= 2 && r1 <= 7) {
+                            sentry_rank_counts[r1] += 1;
+                        }
                     }
-                    uint64_t helper_ranks = 0ULL;
-                    for (int r1 = 2; r1 < max_sentry_rel_r; ++r1) {
-                        const int r0 = (c == 0) ? (r1 - 1) : (8 - r1);
-                        helper_ranks |= rank_mask(r0);
+
+                    const uint64_t adj_own_pawns = adjacent_files_mask(sq_file0(psq)) & my_pawns_bits;
+                    int helper_rank_counts[9] = {0};
+                    Bitboard hbb(adj_own_pawns);
+                    while (hbb) {
+                        const int hsq = hbb.pop();
+                        const int r1 = rel_rank1(hsq, c);
+                        if (r1 >= 2 && r1 <= 7) {
+                            helper_rank_counts[r1] += 1;
+                        }
                     }
-                    const uint64_t helpers_bits =
-                        adjacent_files_mask(sq_file0(psq)) & helper_ranks & my_pawns_bits;
-                    const int helper_cnt = Bitboard(helpers_bits).count();
-                    if (helper_cnt >= sentry_cnt) {
+
+                    bool qualifies = true;
+                    int cumulative_sentries = 0;
+                    for (int s_r1 = 2; s_r1 <= 7; ++s_r1) {
+                        if (sentry_rank_counts[s_r1] == 0) continue;
+                        cumulative_sentries += sentry_rank_counts[s_r1];
+                        int eligible_helpers = 0;
+                        for (int h_r1 = 2; h_r1 <= s_r1 - 2; ++h_r1) {
+                            eligible_helpers += helper_rank_counts[h_r1];
+                        }
+                        if (eligible_helpers < cumulative_sentries) {
+                            qualifies = false;
+                            break;
+                        }
+                    }
+
+                    if (qualifies) {
                         sr.candidate_passed_pawns.push_back(static_cast<int8_t>(psq));
                     }
                 }
@@ -596,7 +645,15 @@ TacticsContext populate_tactics_1ply(
 
                 // Safe check (SEE >= 0)
                 if (mv.typeOf() == Move::CASTLING) {
-                    sr.king_enemy_safe_checks.push_back(uci);
+                    const bool kingside = mv.to().index() > mv.from().index();
+                    const int rook_from = mv.to().index();
+                    const int rook_to = Square::castling_rook_square(kingside, atk_col).index();
+                    const int see = compute_see_move(
+                        board, atk_col, rook_from, rook_to, 3, -1, -1, false, see_piece_values_cp, ctx.abs_pins
+                    );
+                    if (see >= 0) {
+                        sr.king_enemy_safe_checks.push_back(uci);
+                    }
                 } else {
                     const int from_sq = mv.from().index();
                     const int to_sq = mv.to().index();
@@ -692,17 +749,30 @@ TacticsContext populate_tactics_1ply(
                 const PieceType spt = sp.type();
 
                 // 1) Masked slider batteries: exactly 1 friendly blocker between slider and target
-                //    where the blocker does not itself directly attack the target.
+                //    where the blocker does not itself directly attack the target AND has at least
+                //    one legal move that actually vacates the slider-to-target ray.
                 Bitboard empty_targets = piece_attacks(spt, col, s_sq, Bitboard(0ULL)) & battery_targets;
                 while (empty_targets) {
                     const int t_sq = empty_targets.pop();
-                    const Bitboard between_occ = squares_between(s_sq, t_sq) & occ;
+                    const Bitboard between_bb = squares_between(s_sq, t_sq);
+                    const Bitboard between_occ = between_bb & occ;
                     if (between_occ.count() != 1) continue;
                     const int b_sq = between_occ.lsb();
                     if (!board.us(col).check(b_sq)) continue;
 
                     const Piece bp = board.at(Square(b_sq));
                     if (piece_attacks(bp.type(), col, b_sq, occ).check(t_sq)) continue;
+
+                    bool blocker_can_vacate = false;
+                    for (const Move& mv : ctx.legal_moves[c]) {
+                        if (mv.from().index() != b_sq) continue;
+                        const int dest = effective_dest_sq(mv, col);
+                        if (!between_bb.check(dest) && dest != t_sq) {
+                            blocker_can_vacate = true;
+                            break;
+                        }
+                    }
+                    if (!blocker_can_vacate) continue;
 
                     const Piece tp = board.at(Square(t_sq));
                     report.tactics.masked_batteries.push_back(MaskedBattery{
@@ -714,15 +784,27 @@ TacticsContext populate_tactics_1ply(
                     });
                 }
 
-                // 2) Skewers: slider directly attacks higher-tier enemy piece with a non-pawn
-                //    lower-tier enemy piece directly behind it along the same ray.
+                // 2) Skewers: slider (not pinned off-ray) threatens an enemy R/Q/K front piece
+                //    with an enemy N..Q directly behind it along the same ray (front > behind, or
+                //    equal tier when the attacking slider is strictly cheaper than the front piece).
+                const int s_tier = skewer_tier(pt_idx(spt));
                 const Bitboard ray_before = piece_attacks(spt, col, s_sq, occ);
                 Bitboard front_bb = ray_before & board.us(opp);
                 while (front_bb) {
                     const int f_sq = front_bb.pop();
+                    if (ctx.abs_pins[c].check(s_sq) && !are_collinear(ctx.ksq[c], s_sq, f_sq)) {
+                        continue;
+                    }
                     const int f_pt = pt_idx(board.at(Square(f_sq)).type());
                     const int f_tier = skewer_tier(f_pt);
                     if (f_tier <= 1) continue; // front must be R, Q, or K
+
+                    const int f_pidx = ctx.sq_to_piece_idx[f_sq];
+                    const bool front_threatened =
+                        (f_pt == 5) ||
+                        (s_tier < f_tier) ||
+                        (f_pidx >= 0 && report.pieces[f_pidx].exposure_see_cp > 0);
+                    if (!front_threatened) continue;
 
                     Bitboard occ_no_front = occ;
                     occ_no_front.clear(f_sq);
@@ -733,7 +815,8 @@ TacticsContext populate_tactics_1ply(
                         if (!squares_between(s_sq, behind_sq).check(f_sq)) continue;
                         const int b_pt = pt_idx(board.at(Square(behind_sq)).type());
                         if (b_pt < 1 || b_pt > 4) continue; // N, B, R, Q behind
-                        if (f_tier > skewer_tier(b_pt)) {
+                        const int b_tier = skewer_tier(b_pt);
+                        if (f_tier > b_tier || (f_tier == b_tier && s_tier < f_tier)) {
                             report.tactics.skewers.push_back(Skewer{
                                 static_cast<int8_t>(c),
                                 static_cast<int8_t>(s_sq),

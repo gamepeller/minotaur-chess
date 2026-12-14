@@ -17,7 +17,7 @@
     "hanging_piece": "lichess-puzzle-T5v6F",
     "king_attack": "lichess-puzzle-h18D1",
     "masked_battery": "lichess-puzzle-GiYGO",
-    "masked_battery_king": "lichess-puzzle-27zv7",
+    "masked_battery_king": "lichess-eval-1682343",
     "mate_in_1": "lichess-puzzle-2DVeh",
     "material_imbalance_exchange": "lichess-puzzle-e70x4",
     "opposite_bishops_endgame": "lichess-puzzle-9r66S",
@@ -201,7 +201,9 @@
       "themes": [],
       "opening_tags": [],
       "setup_moves": [],
-      "slots": []
+      "slots": [
+        "masked_battery_king"
+      ]
     },
     {
       "id": "lichess-eval-2172876",
@@ -593,9 +595,7 @@
       "setup_moves": [
         "b2g2"
       ],
-      "slots": [
-        "masked_battery_king"
-      ]
+      "slots": []
     },
     {
       "id": "lichess-puzzle-2DVeh",

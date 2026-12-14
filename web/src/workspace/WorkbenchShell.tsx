@@ -12,7 +12,11 @@ import {
 } from 'flexlayout-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './flexlayoutTheme.css';
-import { findPeekHotkeyByEvent, isEditableEventTarget } from '../hud-engine/peekHotkeys';
+import {
+  findPeekHotkeyByEvent,
+  isEditableEventTarget,
+  isInteractiveFocusTarget,
+} from '../hud-engine/peekHotkeys';
 import { HudControlsPanel, VisualKeyPanel } from '../panels/HudPanels';
 import {
   LiveContextPanel,
@@ -225,6 +229,7 @@ export function WorkbenchShell() {
       const spec = findPeekHotkeyByEvent(e);
       if (!spec) return;
       if (spec.key === 'Tab') {
+        if (isInteractiveFocusTarget(e.target)) return;
         e.preventDefault();
       }
       storeApi.getState().dispatchInteraction({
@@ -238,7 +243,8 @@ export function WorkbenchShell() {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      const spec = findPeekHotkeyByEvent(e);
+      // Match released peek keys regardless of modifiers so pressing Ctrl/Alt mid-hold never sticks.
+      const spec = findPeekHotkeyByEvent(e, { ignoreModifiers: true });
       if (!spec) return;
       storeApi.getState().dispatchInteraction({
         type: 'PEEK_END',

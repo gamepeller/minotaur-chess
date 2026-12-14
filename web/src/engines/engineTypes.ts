@@ -1,5 +1,5 @@
-import type { EvalSnapshot } from '@minotaur-chess/hud';
 import type { PieceSymbol } from 'chess.js';
+import type { EvalSnapshot } from './evalMath';
 
 export type EngineLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -20,6 +20,8 @@ export interface MaiaMovePrediction {
 }
 
 export interface UciEvalSnapshot extends EvalSnapshot {
+  /** Exact FEN associated with this UCI evaluation snapshot (`null` when empty/uncorrelated). */
+  fen?: string | null;
   depth: number | null;
   targetDepth?: number | null;
   bestMove: string | null;
@@ -27,6 +29,7 @@ export interface UciEvalSnapshot extends EvalSnapshot {
 }
 
 export const EMPTY_UCI_EVAL_SNAPSHOT: UciEvalSnapshot = {
+  fen: null,
   scoreCp: null,
   scoreMate: null,
   depth: null,
@@ -69,6 +72,7 @@ export function applyUciScoreToSnapshot(
   prev: UciEvalSnapshot,
   turn: 'w' | 'b',
   update: {
+    fen?: string | null;
     scoreCp?: number;
     scoreMate?: number;
     depth?: number | null;
@@ -80,6 +84,7 @@ export function applyUciScoreToSnapshot(
   const normalized = normalizeUciScoreToWhite(turn, update.scoreCp, update.scoreMate);
   const hasNewScore = normalized.scoreCp !== null || normalized.scoreMate !== null;
   return {
+    fen: update.fen !== undefined ? update.fen : (prev.fen ?? null),
     scoreCp: hasNewScore ? normalized.scoreCp : prev.scoreCp,
     scoreMate: hasNewScore ? normalized.scoreMate : prev.scoreMate,
     depth: update.depth ?? prev.depth,

@@ -163,13 +163,30 @@ function compositeTokens(raw: readonly TokenSpriteItem[]): CompositedTokenSprite
  * waypoints and `routing === 'auto'`), automatically separates them into gentle symmetric opposing
  * quadratic arcs (`+curve` / `-curve`). When only 1 edge occupies `(A, B)`, it stays dead straight!
  */
+function edgePairKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 function compositeEdges(raw: readonly EdgePathItem[]): CompositedEdgePath[] {
   const groups = new Map<string, number[]>();
+  const straightOccupied = new Set<string>();
 
   for (let i = 0; i < raw.length; i += 1) {
     const e = raw[i];
-    if (e.via && e.via.length > 0) continue;
-    const key = e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`;
+    if (e.via && e.via.length > 0) {
+      // Multi-leg rays (e.g. pins/skewers/batteries) run straight between consecutive waypoints
+      // and along their overall span; record those lanes so 'auto' edges curve cleanly around them.
+      const pts = [e.from, ...e.via, e.to];
+      for (let k = 0; k < pts.length - 1; k += 1) {
+        straightOccupied.add(edgePairKey(pts[k], pts[k + 1]));
+      }
+      straightOccupied.add(edgePairKey(e.from, e.to));
+      continue;
+    }
+    const key = edgePairKey(e.from, e.to);
+    if (e.routing === 'straight') {
+      straightOccupied.add(key);
+    }
     const list = groups.get(key);
     if (list) list.push(i);
     else groups.set(key, [i]);
@@ -181,29 +198,41 @@ function compositeEdges(raw: readonly EdgePathItem[]): CompositedEdgePath[] {
     resolvedCurve: e.routing === 'arc' ? e.arcCurve : 0,
   }));
 
-  for (const indices of groups.values()) {
-    if (indices.length < 2) continue;
+  for (const [key, indices] of groups.entries()) {
     const autoIndices = indices.filter((idx) => raw[idx].routing === 'auto');
-    if (autoIndices.length < 2) continue;
+    if (autoIndices.length === 0) continue;
 
-    // Assign symmetric curve offsets around 0: for 2 edges -> [-1, +1]; for 3 -> [-1, 0, +1]; etc.
+    // Check if an explicit 'straight' edge or multi-leg ray already claims the center lane (curve === 0).
+    const hasExplicitStraight = straightOccupied.has(key);
+    if (!hasExplicitStraight && autoIndices.length < 2) continue;
+
+    // Assign symmetric curve offsets around 0:
+    // - Without an explicit straight edge: 2 -> [-1, +1]; 3 -> [-1, 0, +1].
+    // - With an explicit straight edge: every auto edge gets a non-zero lane (-1, +1, -2, +2, ...).
     const count = autoIndices.length;
     for (let rank = 0; rank < count; rank += 1) {
       const idx = autoIndices[rank];
       const item = raw[idx];
-      const centered = rank - (count - 1) / 2;
-      if (Math.abs(centered) < 1e-6) {
+      let slot: number;
+      if (hasExplicitStraight) {
+        const tier = Math.floor(rank / 2) + 1;
+        slot = rank % 2 === 0 ? -tier : tier;
+      } else {
+        const centered = rank - (count - 1) / 2;
+        slot = Math.abs(centered) < 1e-6 ? 0 : Math.sign(centered) * Math.ceil(Math.abs(centered));
+      }
+
+      if (slot === 0) {
         out[idx] = { ...item, resolvedRouting: 'straight', resolvedCurve: 0 };
       } else {
         // Normalize curve orientation relative to canonical pair ordering so opposing A->B and B->A
         // edges actually curve onto OPPOSITE sides rather than the same side!
         const canonicalDir = item.from < item.to ? 1 : -1;
         const step = Math.max(18, item.arcCurve);
-        const magnitude = Math.sign(centered) * Math.ceil(Math.abs(centered)) * step;
         out[idx] = {
           ...item,
           resolvedRouting: 'arc',
-          resolvedCurve: magnitude * canonicalDir,
+          resolvedCurve: slot * step * canonicalDir,
         };
       }
     }

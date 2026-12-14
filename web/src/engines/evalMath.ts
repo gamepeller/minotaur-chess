@@ -23,13 +23,13 @@ export function evalToWhitePercent(evalState: EvalSnapshot): number {
   if (evalState.terminalOutcome === 'black-mate') return 0;
   if (evalState.terminalOutcome === 'draw') return 50;
 
-  if (evalState.scoreMate !== null) {
+  if (evalState.scoreMate !== null && Number.isFinite(evalState.scoreMate)) {
     if (evalState.scoreMate > 0) return 100;
     if (evalState.scoreMate < 0) return 0;
     return 50;
   }
 
-  if (evalState.scoreCp !== null) {
+  if (evalState.scoreCp !== null && Number.isFinite(evalState.scoreCp)) {
     // Lichess win-chance multiplier: 2 / (1 + exp(-0.00368208 * cp)) - 1
     const winChance = 2 / (1 + Math.exp(-0.00368208 * evalState.scoreCp)) - 1;
     const rawPercent = 50 + 50 * winChance;
@@ -51,11 +51,13 @@ export function formatEvalScore(evalState: EvalSnapshot): string {
     return '½';
   }
   if (evalState.scoreMate !== null) {
+    if (!Number.isFinite(evalState.scoreMate)) return '—';
     if (evalState.scoreMate > 0) return `M${evalState.scoreMate}`;
     if (evalState.scoreMate < 0) return `-M${Math.abs(evalState.scoreMate)}`;
     return '#';
   }
   if (evalState.scoreCp !== null) {
+    if (!Number.isFinite(evalState.scoreCp)) return '—';
     const absCp = Math.abs(evalState.scoreCp);
     const roundedTenths = Math.round(absCp / 10);
     if (roundedTenths === 0) return '0.0';
@@ -67,11 +69,13 @@ export function formatEvalScore(evalState: EvalSnapshot): string {
 }
 
 export function formatSignedCp(cp: number): string {
+  if (!Number.isFinite(cp)) return '—';
   if (cp > 0) return `+${cp}`;
   return String(cp);
 }
 
 export function formatPawnsFromCp(cp: number): string {
+  if (!Number.isFinite(cp)) return '—';
   const pawns = cp / 100;
   const sign = pawns > 0 ? '+' : '';
   return `${sign}${pawns.toFixed(2)}`;

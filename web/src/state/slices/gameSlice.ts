@@ -60,6 +60,7 @@ export const createGameSlice: WorkbenchSliceCreator<GameSlice> = (set, get) => (
       moveError: null,
       fenNotice: null,
       dragPreview: null,
+      lastMovePreview: null,
       pendingMaiaReplyFen: shouldScheduleMaia ? transition.state.fen : null,
       interaction: reduceInteraction(current.interaction, { type: 'POSITION_CHANGED' }),
     });
@@ -81,6 +82,7 @@ export const createGameSlice: WorkbenchSliceCreator<GameSlice> = (set, get) => (
       moveError: null,
       fenNotice: null,
       dragPreview: null,
+      lastMovePreview: null,
       pendingMaiaReplyFen: null,
       interaction: reduceInteraction(current.interaction, { type: 'POSITION_CHANGED' }),
     });

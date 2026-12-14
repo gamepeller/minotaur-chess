@@ -88,7 +88,14 @@ export interface PinInfo {
 
 export type ColorComplexKind = 'light' | 'dark';
 export type LongDiagonalKind = 'a1-h8' | 'h1-a8';
-export type OppositionKind = 'none' | 'direct_w' | 'direct_b' | 'distant_w' | 'distant_b';
+export type OppositionKind =
+  | 'none'
+  | 'direct_w'
+  | 'direct_b'
+  | 'diagonal_w'
+  | 'diagonal_b'
+  | 'distant_w'
+  | 'distant_b';
 
 export interface BishopContext {
   complex: ColorComplexKind;
@@ -421,6 +428,8 @@ export function isPositionTelemetry(value: unknown): value is PositionTelemetry 
     (value.endgame.opposition !== 'none' &&
       value.endgame.opposition !== 'direct_w' &&
       value.endgame.opposition !== 'direct_b' &&
+      value.endgame.opposition !== 'diagonal_w' &&
+      value.endgame.opposition !== 'diagonal_b' &&
       value.endgame.opposition !== 'distant_w' &&
       value.endgame.opposition !== 'distant_b')
   ) {

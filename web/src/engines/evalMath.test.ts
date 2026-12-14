@@ -8,7 +8,7 @@ import {
 } from './evalMath';
 
 describe('evalMath helpers', () => {
-  it('maps centipawns, mates, and terminal states to White bar percentages', () => {
+  it('maps centipawns, mates, terminal states, and non-finite inputs to White bar percentages', () => {
     expect(evalToWhitePercent(EMPTY_EVAL_SNAPSHOT)).toBe(50);
     expect(evalToWhitePercent({ scoreCp: 0, scoreMate: null, terminalOutcome: null })).toBeCloseTo(
       50,
@@ -27,9 +27,22 @@ describe('evalMath helpers', () => {
     expect(evalToWhitePercent({ scoreCp: null, scoreMate: null, terminalOutcome: 'draw' })).toBe(
       50,
     );
+    expect(
+      evalToWhitePercent({ scoreCp: Number.NaN, scoreMate: null, terminalOutcome: null }),
+    ).toBe(50);
+    expect(
+      evalToWhitePercent({
+        scoreCp: Number.POSITIVE_INFINITY,
+        scoreMate: null,
+        terminalOutcome: null,
+      }),
+    ).toBe(50);
+    expect(
+      evalToWhitePercent({ scoreCp: null, scoreMate: Number.NaN, terminalOutcome: null }),
+    ).toBe(50);
   });
 
-  it('formats evaluation scores and centipawn helpers concisely', () => {
+  it('formats evaluation scores and centipawn helpers concisely without NaN/Infinity leaks', () => {
     expect(formatEvalScore(EMPTY_EVAL_SNAPSHOT)).toBe('—');
     expect(formatEvalScore({ scoreCp: 145, scoreMate: null, terminalOutcome: null })).toBe('+1.5');
     expect(formatEvalScore({ scoreCp: -82, scoreMate: null, terminalOutcome: null })).toBe('-0.8');
@@ -40,13 +53,35 @@ describe('evalMath helpers', () => {
       '#',
     );
     expect(formatEvalScore({ scoreCp: null, scoreMate: null, terminalOutcome: 'draw' })).toBe('½');
+    expect(formatEvalScore({ scoreCp: Number.NaN, scoreMate: null, terminalOutcome: null })).toBe(
+      '—',
+    );
+    expect(
+      formatEvalScore({
+        scoreCp: Number.POSITIVE_INFINITY,
+        scoreMate: null,
+        terminalOutcome: null,
+      }),
+    ).toBe('—');
+    expect(formatEvalScore({ scoreCp: null, scoreMate: Number.NaN, terminalOutcome: null })).toBe(
+      '—',
+    );
+    expect(
+      formatEvalScore({
+        scoreCp: null,
+        scoreMate: Number.POSITIVE_INFINITY,
+        terminalOutcome: null,
+      }),
+    ).toBe('—');
 
     expect(formatSignedCp(45)).toBe('+45');
     expect(formatSignedCp(0)).toBe('0');
     expect(formatSignedCp(-120)).toBe('-120');
+    expect(formatSignedCp(Number.NaN)).toBe('—');
 
     expect(formatPawnsFromCp(145)).toBe('+1.45');
     expect(formatPawnsFromCp(0)).toBe('0.00');
     expect(formatPawnsFromCp(-82)).toBe('-0.82');
+    expect(formatPawnsFromCp(Number.POSITIVE_INFINITY)).toBe('—');
   });
 });

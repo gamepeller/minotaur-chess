@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BOARD_COLORS } from '../board/boardColors';
 import { AxisTrack } from './AxisTrack';
 import { BoardColorPicker, BoardColorPickerPanel } from './BoardColorPicker';
-import { EvalBar } from './EvalBar';
 import { HudChip } from './HudChip';
 import { LegendRow } from './LegendRow';
 import { MiniGrid } from './MiniGrid';
@@ -92,33 +91,16 @@ describe('@minotaur-chess/hud zero-semantic React peripheral primitives', () => 
     expect(unloadedHtml).toContain('data-axis-status="idle"');
   });
 
-  it('keeps EvalBar wrapper parity over AxisTrack across ready, loading, preview, and idle states', () => {
-    const readyHtml = renderToStaticMarkup(
-      createElement(EvalBar, {
-        boardOrientation: 'white',
-        snapshot: { scoreCp: 140, scoreMate: null, terminalOutcome: null },
-        previewSnapshot: { scoreCp: 260, scoreMate: null, terminalOutcome: null },
-        previewDelta: { text: '+120', tone: 'positive' },
-        tag: '1-PLY',
-        accent: 'sky',
+  it('handles non-finite PipTrack bounds safely without crashing', () => {
+    const infHtml = renderToStaticMarkup(
+      createElement(PipTrack, {
+        filled: Number.NaN,
+        total: Number.POSITIVE_INFINITY,
+        color: 'rgb(52, 211, 153)',
       }),
     );
-    expect(readyHtml).toContain('role="meter"');
-    expect(readyHtml).toContain('+1.4');
-    expect(readyHtml).toContain('+120');
-    expect(readyHtml).toContain('1-PLY');
-    expect(readyHtml).toContain('data-axis-tick="preview"');
-
-    const idleHtml = renderToStaticMarkup(
-      createElement(EvalBar, {
-        boardOrientation: 'white',
-        snapshot: { scoreCp: null, scoreMate: null, terminalOutcome: null },
-        status: 'idle',
-        unloadedLabel: 'NO UCI',
-      }),
-    );
-    expect(idleHtml).toContain('<button');
-    expect(idleHtml).toContain('NO UCI');
+    expect(infHtml).toContain('aria-valuenow="0"');
+    expect(infHtml).toContain('aria-valuemax="0"');
   });
 
   it('renders PipTrack, MiniGrid, HudChip, LegendRow, PiecePicker, and BoardColorPicker cleanly', () => {

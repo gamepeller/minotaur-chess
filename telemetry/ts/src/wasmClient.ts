@@ -20,7 +20,6 @@ interface TelemetryWasmExports {
   telemetry_term_ids: () => number;
   telemetry_alloc: (size: number) => number;
   telemetry_analyze: (fenPtr: number, flags: number) => number;
-  telemetry_analyze_fen: (fenPtr: number) => number;
   telemetry_preview_move: (fenPtr: number, uciPtr: number) => number;
   telemetry_free: (ptr: number) => void;
 }

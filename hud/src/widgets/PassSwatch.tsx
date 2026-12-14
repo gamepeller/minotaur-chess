@@ -1,5 +1,6 @@
-import { memo, useMemo } from 'react';
-import { squareToIndex } from '../board/boardGeometry';
+import { memo, useMemo, useRef } from 'react';
+import { squareToIndex, squareToVisualGrid } from '../board/boardGeometry';
+import { PieceSprite } from '../board/pieceSets';
 import type {
   EdgeRecord,
   EntityRecord,
@@ -25,7 +26,7 @@ export interface PassSwatchProps {
 }
 
 const DEFAULT_PROBE_ENTITIES: readonly EntityRecord[] = [
-  { id: 'wB-d4', cell: 'd4', sprite: 'wB', type: 'B', color: 'w', attrs: { quality: 'good' } },
+  { id: 'wB-d4', cell: 'd4', sprite: 'wB', type: 'B', color: 'w' },
   { id: 'wP-e5', cell: 'e5', sprite: 'wP', type: 'P', color: 'w' },
   { id: 'bN-e4', cell: 'e4', sprite: 'bN', type: 'N', color: 'b' },
 ];
@@ -90,17 +91,21 @@ export const PassSwatch = memo(function PassSwatch({
   darkSquare = '#9DA4AE',
   className = 'h-5 w-5',
 }: PassSwatchProps) {
-  const frame = useMemo(() => {
-    const engine = new PipelineEngine();
+  const engineRef = useRef<PipelineEngine | null>(null);
+  const { frame, probeEntities } = useMemo(() => {
+    if (!engineRef.current) {
+      engineRef.current = new PipelineEngine();
+    }
     const scene = buildProbeScene(technique);
     const targetId = passId ?? technique.swatchProbe?.passId ?? technique.id;
-    return engine.run([technique], scene, {
+    const computedFrame = engineRef.current.run([technique], scene, {
       masterEnabled: true,
       enabledTechniques: { [technique.id]: true },
       paramOverrides: paramOverrides ? { [technique.id]: paramOverrides } : undefined,
       soloTarget: targetId,
       rasterResolution: 64,
     });
+    return { frame: computedFrame, probeEntities: scene.entities['board.pieces'] ?? [] };
   }, [technique, passId, paramOverrides]);
 
   return (
@@ -130,6 +135,58 @@ export const PassSwatch = memo(function PassSwatch({
         {frame.regions.length > 0 && <RegionSvgLayer orientation="white" regions={frame.regions} />}
         {frame.floorSprites.length > 0 && (
           <FloorSvgLayer orientation="white" sprites={frame.floorSprites} />
+        )}
+        {(frame.ghosts.length > 0 || frame.entityMods.size > 0) && (
+          <span className="pointer-events-none absolute inset-0 block">
+            {frame.ghosts.map((ghost) => {
+              const g = squareToVisualGrid(ghost.cell, 'white');
+              if (!g) return null;
+              return (
+                <span
+                  key={ghost.id}
+                  className="absolute flex items-center justify-center"
+                  style={{
+                    left: `${g.col * 12.5}%`,
+                    top: `${g.row * 12.5}%`,
+                    width: '12.5%',
+                    height: '12.5%',
+                    opacity: ghost.opacity,
+                  }}
+                >
+                  <PieceSprite code={ghost.sprite} className="h-[95%] w-[95%]" />
+                </span>
+              );
+            })}
+            {frame.entityMods.size > 0 &&
+              probeEntities.map((entity) => {
+                const mod = frame.entityMods.get(entity.cell);
+                if (!mod) return null;
+                const g = squareToVisualGrid(entity.cell, 'white');
+                if (!g) return null;
+                const filters: string[] = [];
+                if (mod.saturate < 0.999) filters.push(`saturate(${mod.saturate})`);
+                if (mod.halo) {
+                  filters.push(`drop-shadow(0 0 ${mod.halo.radius}px ${mod.halo.color})`);
+                }
+                return (
+                  <span
+                    key={entity.id}
+                    className="absolute flex items-center justify-center"
+                    style={{
+                      left: `${g.col * 12.5}%`,
+                      top: `${g.row * 12.5}%`,
+                      width: '12.5%',
+                      height: '12.5%',
+                      opacity: mod.opacity,
+                      transform: mod.scale !== 1 ? `scale(${mod.scale})` : undefined,
+                      filter: filters.length > 0 ? filters.join(' ') : undefined,
+                    }}
+                  >
+                    <PieceSprite code={entity.sprite} className="h-[95%] w-[95%]" />
+                  </span>
+                );
+              })}
+          </span>
         )}
         {frame.tokens.length > 0 && (
           <TokenOverlayLayer orientation="white" tokens={frame.tokens} iconRegistry={tokenIcons} />

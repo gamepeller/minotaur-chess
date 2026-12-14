@@ -77,6 +77,13 @@ export class CpuCanvasRasterBackend implements FieldRasterBackend {
   private scratchSize = 0;
   private scratchA: Float32Array = new Float32Array(0);
   private scratchB: Float32Array = new Float32Array(0);
+  private lastCompositeLayers: readonly RasterLayerOutput[] = [];
+  private lastCompositeSoloed = false;
+  private lastCompositeResult: {
+    readonly width: number;
+    readonly height: number;
+    readonly rgba: Uint8ClampedArray;
+  } | null = null;
 
   private ensureScratch(size: number): void {
     if (this.scratchSize === size) return;
@@ -430,10 +437,31 @@ export class CpuCanvasRasterBackend implements FieldRasterBackend {
     layers: readonly RasterLayerOutput[],
     isSoloed: boolean,
   ): { readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray } | null {
-    if (layers.length === 0) return null;
+    if (layers.length === 0) {
+      this.lastCompositeLayers = [];
+      this.lastCompositeSoloed = isSoloed;
+      this.lastCompositeResult = null;
+      return null;
+    }
+
+    // Fast path: when all input raster passes are cache hits (e.g. 144 Hz hover),
+    // reuse the exact composited object identity so FieldCanvasLayer skips putImageData.
+    if (
+      this.lastCompositeResult !== null &&
+      this.lastCompositeSoloed === isSoloed &&
+      this.lastCompositeLayers.length === layers.length &&
+      layers.every((layer, idx) => layer === this.lastCompositeLayers[idx])
+    ) {
+      return this.lastCompositeResult;
+    }
+
     if (layers.length === 1) {
       const only = layers[0];
-      return { width: only.width, height: only.height, rgba: only.rgba };
+      const result = { width: only.width, height: only.height, rgba: only.rgba };
+      this.lastCompositeLayers = [only];
+      this.lastCompositeSoloed = isSoloed;
+      this.lastCompositeResult = result;
+      return result;
     }
 
     const width = layers[0].width;
@@ -455,15 +483,22 @@ export class CpuCanvasRasterBackend implements FieldRasterBackend {
         let sg = src[i + 1];
         let sb = src[i + 2];
 
+        // W3C Compositing & Blending Level 1: Cr = (1 - dstA) * src + dstA * B(dst, src)
         if (dstA > 1e-4) {
           if (layer.blend === 'multiply') {
-            sr = (sr * out[i]) / 255;
-            sg = (sg * out[i + 1]) / 255;
-            sb = (sb * out[i + 2]) / 255;
+            const br = (sr * out[i]) / 255;
+            const bg = (sg * out[i + 1]) / 255;
+            const bb = (sb * out[i + 2]) / 255;
+            sr = (1 - dstA) * sr + dstA * br;
+            sg = (1 - dstA) * sg + dstA * bg;
+            sb = (1 - dstA) * sb + dstA * bb;
           } else if (layer.blend === 'screen') {
-            sr = 255 - ((255 - sr) * (255 - out[i])) / 255;
-            sg = 255 - ((255 - sg) * (255 - out[i + 1])) / 255;
-            sb = 255 - ((255 - sb) * (255 - out[i + 2])) / 255;
+            const br = 255 - ((255 - sr) * (255 - out[i])) / 255;
+            const bg = 255 - ((255 - sg) * (255 - out[i + 1])) / 255;
+            const bb = 255 - ((255 - sb) * (255 - out[i + 2])) / 255;
+            sr = (1 - dstA) * sr + dstA * br;
+            sg = (1 - dstA) * sg + dstA * bg;
+            sb = (1 - dstA) * sb + dstA * bb;
           }
         }
 
@@ -477,6 +512,10 @@ export class CpuCanvasRasterBackend implements FieldRasterBackend {
       }
     }
 
-    return { width, height, rgba: out };
+    const result = { width, height, rgba: out };
+    this.lastCompositeLayers = [...layers];
+    this.lastCompositeSoloed = isSoloed;
+    this.lastCompositeResult = result;
+    return result;
   }
 }

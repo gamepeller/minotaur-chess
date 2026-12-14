@@ -53,6 +53,7 @@ export function SovereignBoardLayer() {
   const clearMoveError = useWorkbenchStore((s) => s.clearMoveError);
 
   const [isResizing, setIsResizing] = useState(false);
+  const [dragSizePx, setDragSizePx] = useState<number | null>(null);
   const resizeDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -60,11 +61,11 @@ export function SovereignBoardLayer() {
     startSize: number;
   } | null>(null);
 
-  const sizePx = boardStage.sizePx;
+  const sizePx = dragSizePx ?? boardStage.sizePx;
   const evalBarMode = boardStage.evalBarMode;
   const showDisagreementStrip =
-    (evalBarMode === 'disagreement' || evalBarMode === 'both') &&
-    (boardStage.showUciBar || boardStage.showOnePlyBar);
+    evalBarMode === 'disagreement' ||
+    (evalBarMode === 'both' && (boardStage.showUciBar || boardStage.showOnePlyBar));
   const showSplitUciStrip =
     (evalBarMode === 'split' || evalBarMode === 'both') && boardStage.showUciBar && showEngineHints;
   const showSplitOnePlyStrip =
@@ -84,15 +85,16 @@ export function SovereignBoardLayer() {
       startY: e.clientY,
       startSize: sizePx,
     };
+    setDragSizePx(sizePx);
     setIsResizing(true);
   };
 
   const handleResizePointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    // Because the board is centered, dragging the bottom-right corner outward moves both sides symmetrically.
+    // Live preview during pointer drag; commit to Zustand + localStorage once on pointerup.
     const delta = (e.clientX - drag.startX + (e.clientY - drag.startY)) * 0.85;
-    setBoardSizePx(clampSovereignBoardPx(drag.startSize + delta));
+    setDragSizePx(clampSovereignBoardPx(drag.startSize + delta));
   };
 
   const handleResizePointerEnd = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -103,6 +105,7 @@ export function SovereignBoardLayer() {
     }
     const delta = (e.clientX - drag.startX + (e.clientY - drag.startY)) * 0.85;
     resizeDragRef.current = null;
+    setDragSizePx(null);
     setIsResizing(false);
     setBoardSizePx(clampSovereignBoardPx(drag.startSize + delta));
   };

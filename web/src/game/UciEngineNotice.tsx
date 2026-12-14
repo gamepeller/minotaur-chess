@@ -1,5 +1,5 @@
-import { formatEvalScore } from '@minotaur-chess/hud';
 import type { EngineLoadStatus, UciEvalSnapshot } from '../engines/engineTypes';
+import { formatEvalScore } from '../engines/evalMath';
 
 export interface UciEngineNoticeProps {
   uciStatus: EngineLoadStatus;

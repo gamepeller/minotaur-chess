@@ -1,14 +1,9 @@
-import {
-  type AxisDirection,
-  AxisTrack,
-  EMPTY_EVAL_SNAPSHOT,
-  EvalBar,
-  type EvalBarDeltaBadge,
-  formatEvalScore,
-  formatSignedCp,
-} from '@minotaur-chess/hud';
+import { type AxisDirection, AxisTrack } from '@minotaur-chess/hud';
 import { memo, useCallback, useMemo } from 'react';
+import { EvalBar, type EvalBarDeltaBadge } from '../components/EvalBar';
 import { useEngineCommands } from '../engines/EngineControllers';
+import { EMPTY_UCI_EVAL_SNAPSHOT } from '../engines/engineTypes';
+import { EMPTY_EVAL_SNAPSHOT, formatEvalScore, formatSignedCp } from '../engines/evalMath';
 import { telemetryToEvalSnapshot } from '../hud-engine/boardModel';
 import { buildDisagreementAxisModel, type PvCompensationSlice } from '../hud-engine/evalAdapters';
 import { buildSquareMask } from '../hud-engine/spotlightMasks';
@@ -22,29 +17,40 @@ export const UciEvalBarView = memo(function UciEvalBarView({
   widthClassName?: string;
 }) {
   const orientation = useWorkbenchStore((s) => s.orientation);
+  const currentFen = useWorkbenchStore((s) => s.game.fen);
   const uciEval = useWorkbenchStore((s) => s.uciEval);
   const uciChannel = useWorkbenchStore((s) => s.uciChannel);
+  const showEngineHints = useWorkbenchStore((s) => s.showEngineHints);
   const { loadUci } = useEngineCommands();
 
-  const tooltip =
-    uciChannel.status === 'error'
+  const uciMatchesFen = !uciEval.fen || uciEval.fen === currentFen;
+  const effectiveSnapshot = showEngineHints && uciMatchesFen ? uciEval : EMPTY_UCI_EVAL_SNAPSHOT;
+  const effectiveStatus = !showEngineHints
+    ? 'idle'
+    : uciChannel.status === 'ready' && !uciMatchesFen
+      ? 'loading'
+      : uciChannel.status;
+
+  const tooltip = !showEngineHints
+    ? 'Engine hints are hidden.'
+    : uciChannel.status === 'error'
       ? `UCI engine error: ${uciChannel.error ?? 'Failed to load'}. Click to retry.`
       : uciChannel.status === 'idle'
         ? 'No UCI engine loaded. Click to load UCI engine.'
-        : uciChannel.status === 'loading'
+        : effectiveStatus === 'loading'
           ? 'Loading UCI evaluation engine'
-          : `Position evaluation ${formatEvalScore(uciEval)}${uciEval.depth ? ` at depth ${uciEval.depth}` : ''}`;
+          : `Position evaluation ${formatEvalScore(effectiveSnapshot)}${effectiveSnapshot.depth ? ` at depth ${effectiveSnapshot.depth}` : ''}`;
 
   return (
     <EvalBar
       axis={axis}
       boardOrientation={orientation}
-      snapshot={uciEval}
-      status={uciChannel.status}
-      unloadedLabel="NO UCI"
+      snapshot={effectiveSnapshot}
+      status={effectiveStatus}
+      unloadedLabel={showEngineHints ? 'NO UCI' : 'HINTS OFF'}
       tooltip={tooltip}
       widthClassName={widthClassName}
-      onUnloadedClick={() => void loadUci()}
+      onUnloadedClick={showEngineHints ? () => void loadUci() : undefined}
     />
   );
 });
