@@ -103,12 +103,18 @@ Extend `telemetry/engine/` strictly with searchless 0/1-ply geometric facts vali
   - Emit clean 0-ply static states (endgame classes, phase, terminal checkmate-pattern geometry like `backRankMate` / `smotheredMate` / `arabianMate` / `bodenMate` on checkmate FENs) and 1-ply action tags on `moves[]` / `MovePreview` (`fork`, `discoveredAttack`, `discoveredCheck`, `doubleCheck`, `promotion`, `underPromotion`, `enPassant`, `castling`).
 - [ ] **3.3 Maintain Strict Provenance & Parity:**
   - Keep `hce_arasan.{h,cpp}` isolated from all custom 1-ply extensions; keep `.wasm` well under the 2 MB soft threshold; maintain 100% bit-for-bit parity across `telemetry/ts/` (Vitest + Ajv) and `telemetry/python/` (`wasmtime` pytest).
+- [ ] **3.4 Tag every term and field `stable` or `experimental` (Phase 3 exit):**
+  - Every term in `terms.json` and every field in the schemas carries a stability tag: `stable`, `experimental`, or `untagged` (not reviewed yet).
+  - A field becomes `stable` once a real consumer (a HUD feature or Ariadne synthesis) has used it and its definition held up, edge cases included. Fields with no consumer yet stay `experimental` and still ship.
+  - Phase 3 is done when nothing is `untagged`.
 
 ---
 
 ## Phase 4 — Freeze Schema `1.0.0` & Public OSS Launch
 
-- [ ] Freeze `telemetry/contracts/` (`telemetry.schema.json`, `preview.schema.json`, `terms.json`) and bump `@minotaur-chess/telemetry` + `minotaur-telemetry` in lockstep to **`1.0.0`** with full schema, invariant, symmetry, and rule-regression coverage across every HCE term and 0/1-ply geometric primitive.
+**Entry condition:** zero `untagged` terms or fields (3.4). The `1.0.0` freeze covers only `stable` fields. `experimental` fields keep shipping in the payload and may change in a minor release.
+
+- [ ] Freeze the `stable` surface of `telemetry/contracts/` (`telemetry.schema.json`, `preview.schema.json`, `terms.json`) and bump `@minotaur-chess/telemetry` + `minotaur-telemetry` in lockstep to **`1.0.0`** with full schema, invariant, symmetry, and rule-regression coverage across every HCE term and 0/1-ply geometric primitive.
 - [ ] Finalize public package exports, READMEs, and publishing workflows (`@minotaur-chess/{telemetry,ariadne,hud}` on npm; `minotaur-telemetry` on PyPI).
 - [ ] Add automated static deployment (e.g., GitHub Pages) for `minotaur-web` running out-of-the-box with permissive `Arasan + Maia-2` defaults.
 - [ ] Verify `just build-all`, `just test`, and `just test-sandbox` green across CI before public release.
