@@ -8,12 +8,10 @@ on:
       - 'hud/**'
       - 'ariadne/**'
       - 'telemetry/ts/**'
-      - 'telemetry/engine/**'
+      - 'telemetry/wasm/**'
       - 'telemetry/contracts/**'
       - 'telemetry/fixtures/**'
       - 'docs/**'
-      - 'toolchains.json'
-      - 'tools/build_wasm.py'
       - 'tools/export_sandbox.py'
       - 'tools/sandbox_templates/**'
       - '.github/workflows/sync-to-sandbox.yml'
@@ -59,32 +57,6 @@ jobs:
       - name: Checkout monorepo
         if: steps.cfg.outputs.configured == 'true'
         uses: actions/checkout@v4
-
-      - name: Load pinned Emscripten version from toolchains.json
-        if: steps.cfg.outputs.configured == 'true'
-        id: tc
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import json, os
-          tc = json.loads(open("toolchains.json", encoding="utf-8").read())
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"emscripten={tc['emscripten']}\n")
-          PY
-
-      - name: Setup Emscripten (pinned) & Ninja
-        if: steps.cfg.outputs.configured == 'true'
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: ${{ steps.tc.outputs.emscripten }}
-
-      - if: steps.cfg.outputs.configured == 'true'
-        uses: seanmiddleditch/gha-setup-ninja@v5
-
-      - name: Build standalone minotaur_telemetry.wasm
-        if: steps.cfg.outputs.configured == 'true'
-        shell: bash
-        run: python3 tools/build_wasm.py
 
       - name: Export standalone sandbox tree
         if: steps.cfg.outputs.configured == 'true'

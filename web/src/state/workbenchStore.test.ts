@@ -9,9 +9,11 @@ import { createWorkbenchStore } from './workbenchStore';
 
 function resolveWasmPath(): string {
   for (const rel of [
+    '../telemetry/wasm/minotaur_telemetry.wasm',
+    'telemetry/wasm/minotaur_telemetry.wasm',
+    'public/wasm/minotaur_telemetry.wasm',
     '../telemetry/ts/dist/minotaur_telemetry.wasm',
     '../telemetry/engine/build-wasm/minotaur_telemetry.wasm',
-    'public/wasm/minotaur_telemetry.wasm',
     'web/public/wasm/minotaur_telemetry.wasm',
     'telemetry/ts/dist/minotaur_telemetry.wasm',
   ]) {

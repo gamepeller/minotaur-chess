@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node --input-type=module -e \"import { copyFileSync, mkdirSync } from 'node:fs'; mkdirSync('dist', { recursive: true }); copyFileSync('../wasm/minotaur_telemetry.wasm', 'dist/minotaur_telemetry.wasm')\"",
     "test": "vitest run"
   },
   "devDependencies": {

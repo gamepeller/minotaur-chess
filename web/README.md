@@ -9,9 +9,6 @@ Standalone, 100% browser-first chess analysis and perceptual HUD workbench compo
 From the repository root:
 
 ```sh
-# Ensure minotaur_telemetry.wasm is compiled into web/public/wasm/
-just build-wasm
-
 # Start Vite dev server with live HMR across web/, hud/, ariadne/, and telemetry/ts/
 just dev         # http://localhost:5173
 
@@ -39,7 +36,7 @@ just preview     # http://localhost:4173
 
 `web/src/engines/` runs all inference locally in the browser (using Cache Storage for downloaded weights/WASM and single-threaded workers requiring no `SharedArrayBuffer` / COOP-COEP headers):
 
-- **1-Ply Telemetry (`minotaur_telemetry.wasm`):** Served directly from `public/wasm/minotaur_telemetry.wasm` (0 ms hover/drag HUD).
+- **1-Ply Telemetry (`minotaur_telemetry.wasm`):** Served at `/wasm/minotaur_telemetry.wasm` directly from committed `telemetry/wasm/minotaur_telemetry.wasm` via Vite (0 ms hover/drag HUD).
 - **UCI Engine (`uciWorkerClient.ts`) & `Maia-2` (`maiaWorkerClient.ts`):** Runtime-configurable via the in-app **Engines** drawer (persisted in `localStorage` under `minotaur:engine-config:v1`) or build-time `VITE_*` environment variables:
   - `VITE_TELEMETRY_WASM_URL`
   - `VITE_UCI_ENGINE_JS_URL` / `VITE_UCI_ENGINE_WASM_URL` / `VITE_UCI_SEARCH_DEPTH` (default `18`, clamped `8..24`)

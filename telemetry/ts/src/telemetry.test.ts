@@ -49,10 +49,12 @@ function loadContractJson<T>(relativePath: string): T {
 
 function resolveWasmPath(): string {
   const found = resolveFirstExisting([
+    '../wasm/minotaur_telemetry.wasm',
+    'telemetry/wasm/minotaur_telemetry.wasm',
+    'public/wasm/minotaur_telemetry.wasm',
     'dist/minotaur_telemetry.wasm',
     '../engine/build-wasm/minotaur_telemetry.wasm',
     '../../web/public/wasm/minotaur_telemetry.wasm',
-    'public/wasm/minotaur_telemetry.wasm',
     'telemetry/ts/dist/minotaur_telemetry.wasm',
     'telemetry/engine/build-wasm/minotaur_telemetry.wasm',
   ]);

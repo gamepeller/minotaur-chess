@@ -11,6 +11,7 @@ Compiled **once** from permissive C++20 to a single standalone WASI/WASM module 
 ```text
 telemetry/
 ├── engine/        # C++20 core (isolated Arasan v22.3.0 HCE port + 1-ply SEE/tactics/geometry/preview) → WASM
+├── wasm/          # Committed standalone minotaur_telemetry.wasm (~276 KB, verified bit-for-bit in CI)
 ├── contracts/     # Canonical Draft 2020-12 JSON Schemas and 39-term registry
 ├── fixtures/      # CC0-1.0 real Lichess test corpus (94 games / 27 curated slots)
 ├── ts/            # @minotaur-chess/telemetry — TypeScript SDK, WASM loader, Ajv + WASM + chess.js oracle suite
@@ -72,8 +73,11 @@ preview = engine.preview_move(fen, "e7e5")
 From the repository root:
 
 ```sh
-# Compile minotaur_telemetry.wasm (copies to telemetry/ts/dist/ and web/public/wasm/)
+# Rebuild telemetry/wasm/minotaur_telemetry.wasm (only needed after editing telemetry/engine/)
 just build-wasm
+
+# Verify committed telemetry/wasm/minotaur_telemetry.wasm matches telemetry/engine/ bit-for-bit
+just check-wasm
 
 # Canonical contract + Ajv Draft 2020-12 + WASM test suite
 pnpm --filter @minotaur-chess/telemetry test

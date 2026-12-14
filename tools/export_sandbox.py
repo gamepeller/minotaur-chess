@@ -23,7 +23,7 @@ ARIADNE_SRC_DIR = REPO_ROOT / "ariadne" / "src"
 TELEMETRY_TS_SRC_DIR = REPO_ROOT / "telemetry" / "ts" / "src"
 CONTRACTS_DIR = REPO_ROOT / "telemetry" / "contracts"
 FIXTURES_DIR = REPO_ROOT / "telemetry" / "fixtures"
-WASM_DIR = WEB_DIR / "public" / "wasm"
+TELEMETRY_WASM = REPO_ROOT / "telemetry" / "wasm" / "minotaur_telemetry.wasm"
 PR_WORKFLOW_TEMPLATE = REPO_ROOT / "tools" / "sandbox_templates" / "pr-to-monorepo.yml"
 SANDBOX_AGENTS_TEMPLATE = REPO_ROOT / "tools" / "sandbox_templates" / "SANDBOX_AGENTS.md"
 
@@ -220,7 +220,7 @@ npm run build
 
 ## Unified One-Way Valve Workflow (AI Studio ↔ Monorepo)
 
-- **Downstream (Monorepo → Mirror `main`):** Pushes to monorepo `main` automatically rebuild `minotaur_telemetry.wasm` and refresh this mirror.
+- **Downstream (Monorepo → Mirror `main`):** Pushes to monorepo `main` automatically refresh this mirror with the committed `minotaur_telemetry.wasm`.
 - **Upstream PRs (Manual Push to `main` → Monorepo PR):**
   - Edit `PR_NOTES.md` (removing the `<!-- sandbox-pr-notes-template -->` marker) before pushing.
   - Edits in `src/**` (except `src/engines/sandboxDefaults.json`) and `index.html` map to `web/`, and edits in `packages/hud/src/**` map to `hud/src/`.
@@ -295,22 +295,23 @@ def export_sandbox(
     allow_missing_wasm: bool,
     env_overrides: dict[str, str] | None = None,
 ) -> dict[str, object]:
-    telemetry_wasm = WASM_DIR / "minotaur_telemetry.wasm"
-    if not telemetry_wasm.is_file() and not allow_missing_wasm:
+    if not TELEMETRY_WASM.is_file() and not allow_missing_wasm:
         raise FileNotFoundError(
-            f"Missing compiled WASM binary at {telemetry_wasm}. Run `just build-wasm` first."
+            f"Missing canonical WASM binary at {TELEMETRY_WASM}. Run `just build-wasm` first."
         )
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Copy web/ source tree (excluding local deps, build artifacts, and pnpm-only files).
+    # 1. Copy web/ source tree (excluding local deps, build artifacts, gitignored public/wasm, and pnpm-only files).
     for src in WEB_DIR.rglob("*"):
         if not src.is_file():
             continue
         rel = src.relative_to(WEB_DIR)
         if rel.parts and rel.parts[0] in EXCLUDED_WEB_DIRS:
+            continue
+        if len(rel.parts) >= 2 and rel.parts[0] == "public" and rel.parts[1] == "wasm":
             continue
         if len(rel.parts) == 1 and rel.parts[0] in EXCLUDED_WEB_ROOT_FILES:
             continue
@@ -348,9 +349,12 @@ def export_sandbox(
     )
     (out_dir / "vite.config.ts").write_text(SANDBOX_VITE_CONFIG, encoding="utf-8")
 
-    # 5. Record all mirrored WASM blobs under public/wasm/.
+    # 5. Copy canonical telemetry WASM into public/wasm/ and record manifest metadata.
     wasm_files: dict[str, dict[str, object]] = {}
     out_wasm_dir = out_dir / "public" / "wasm"
+    if TELEMETRY_WASM.is_file():
+        out_wasm_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(TELEMETRY_WASM, out_wasm_dir / "minotaur_telemetry.wasm")
     if out_wasm_dir.is_dir():
         for artifact in sorted(out_wasm_dir.rglob("*")):
             if not artifact.is_file():
@@ -429,7 +433,7 @@ def main() -> int:
     parser.add_argument(
         "--allow-missing-wasm",
         action="store_true",
-        help="Allow export without compiled web/public/wasm/minotaur_telemetry.wasm",
+        help="Allow export without committed telemetry/wasm/minotaur_telemetry.wasm",
     )
     args = parser.parse_args()
 

@@ -97,22 +97,30 @@ jobs:
               ".github/workflows/ci.yml",
           }
           shared = any(f in SHARED_EXACT or f.startswith("telemetry/contracts/") for f in changed)
-          engine = any(f.startswith("telemetry/engine/") for f in changed)
+          engine = any(f.startswith(("telemetry/engine/", "telemetry/wasm/")) for f in changed)
+          engine_infra = any(
+              f in {"toolchains.json", "justfile", "tools/build_wasm.py", ".github/workflows/ci.yml"}
+              for f in changed
+          )
           js = any(
               f.startswith(("telemetry/ts/", "telemetry/fixtures/", "ariadne/", "hud/", "web/"))
               for f in changed
           )
-          py = any(f.startswith("telemetry/python/") for f in changed)
+          py = any(
+              f.startswith(("telemetry/python/", "telemetry/fixtures/"))
+              for f in changed
+          )
           sandbox_files = any(
               f == "tools/export_sandbox.py" or f.startswith("tools/sandbox_templates/")
               for f in changed
           )
 
+          # Only rebuild C++ and verify bit-for-bit parity with committed telemetry/wasm/
+          # when engine sources, the committed binary, or engine build tooling changed.
+          run_engine = engine or engine_infra
           run_js = shared or engine or js
           run_py = shared or engine or py
           run_sandbox = shared or engine or js or sandbox_files
-          # Build WASM whenever engine, JS (canonical Ajv+WASM suite), sandbox, or Python tests run.
-          run_engine = shared or engine or run_js or run_py or run_sandbox
           set_outputs(run_engine, run_js, run_py, run_sandbox, changed)
           PY
 
@@ -145,10 +153,10 @@ jobs:
       - if: steps.changes.outputs.run_engine == 'true'
         uses: seanmiddleditch/gha-setup-ninja@v5
 
-      - name: Build standalone minotaur_telemetry.wasm & log size
+      - name: Verify committed minotaur_telemetry.wasm matches telemetry/engine/
         if: steps.changes.outputs.run_engine == 'true'
         shell: bash
-        run: just build-wasm
+        run: just check-wasm
 
       - if: steps.changes.outputs.run_js == 'true' || steps.changes.outputs.run_sandbox == 'true'
         uses: pnpm/action-setup@v4

@@ -1,16 +1,18 @@
 """Cross-platform build helper for standalone minotaur_telemetry.wasm.
 
 Compiles telemetry/engine/ with Emscripten (CMake + Ninja preset `wasm`),
-copies the resulting binary to telemetry/ts/dist/ and web/public/wasm/,
-and logs bundle size against the 2 MB soft threshold.
+updates the committed canonical binary at telemetry/wasm/minotaur_telemetry.wasm
+(or verifies bit-for-bit parity with `--check`), and logs bundle size against
+the 2 MB soft threshold.
 
 Usage:
-    python tools/build_wasm.py [--reconfigure]
+    python tools/build_wasm.py [--reconfigure] [--check]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -21,11 +23,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_DIR = REPO_ROOT / "telemetry" / "engine"
 BUILD_WASM_DIR = ENGINE_DIR / "build-wasm"
 WASM_OUTPUT = BUILD_WASM_DIR / "minotaur_telemetry.wasm"
-WASM_DESTS = (
-    REPO_ROOT / "telemetry" / "ts" / "dist" / "minotaur_telemetry.wasm",
-    REPO_ROOT / "web" / "public" / "wasm" / "minotaur_telemetry.wasm",
-)
+CANONICAL_WASM = REPO_ROOT / "telemetry" / "wasm" / "minotaur_telemetry.wasm"
 SOFT_SIZE_CAP_BYTES = 2 * 1024 * 1024
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _candidate_emsdk_roots() -> list[Path]:
@@ -93,6 +96,11 @@ def main() -> int:
         action="store_true",
         help="Force running `emcmake cmake --preset wasm` even when already configured",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Rebuild and verify bit-for-bit parity with committed telemetry/wasm/minotaur_telemetry.wasm",
+    )
     args = parser.parse_args()
 
     env = os.environ.copy()
@@ -117,13 +125,39 @@ def main() -> int:
         print(f"FAIL: Expected WASM output not found at {WASM_OUTPUT}", file=sys.stderr)
         return 1
 
-    for dest in WASM_DESTS:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(WASM_OUTPUT, dest)
-
-    size_bytes = WASM_OUTPUT.stat().st_size
+    built_bytes = WASM_OUTPUT.read_bytes()
+    built_sha = _sha256_bytes(built_bytes)
+    size_bytes = len(built_bytes)
     size_kb = round(size_bytes / 1024, 1)
-    print(f"WASM bundle size: {size_bytes} bytes ({size_kb} KB)")
+
+    if args.check:
+        if not CANONICAL_WASM.is_file():
+            print(
+                f"FAIL: Committed WASM missing at {CANONICAL_WASM.relative_to(REPO_ROOT)}. "
+                "Run `just build-wasm` and commit it.",
+                file=sys.stderr,
+            )
+            return 1
+        committed_bytes = CANONICAL_WASM.read_bytes()
+        committed_sha = _sha256_bytes(committed_bytes)
+        if built_bytes != committed_bytes:
+            print(
+                "FAIL: Committed telemetry/wasm/minotaur_telemetry.wasm is out of sync with telemetry/engine/.\n"
+                f"  committed: {len(committed_bytes)} bytes, sha256={committed_sha}\n"
+                f"  built:     {size_bytes} bytes, sha256={built_sha}\n"
+                "Run `just build-wasm` with the Emscripten version pinned in toolchains.json and commit the updated binary.",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            f"OK: Committed telemetry/wasm/minotaur_telemetry.wasm matches freshly built engine "
+            f"({size_bytes} bytes / {size_kb} KB, sha256={built_sha})."
+        )
+    else:
+        CANONICAL_WASM.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(WASM_OUTPUT, CANONICAL_WASM)
+        print(f"WASM bundle size: {size_bytes} bytes ({size_kb} KB), sha256={built_sha}")
+
     if size_bytes > SOFT_SIZE_CAP_BYTES:
         msg = f"WASM bundle size ({size_kb} KB) exceeds 2 MB soft threshold"
         if env.get("GITHUB_ACTIONS") == "true":

@@ -51,9 +51,11 @@ describe('web/src/hud-engine (real CC0 Lichess corpus end-to-end shader pipeline
 
   beforeAll(async () => {
     const wasmPath = resolveFirstExisting([
+      '../telemetry/wasm/minotaur_telemetry.wasm',
+      'telemetry/wasm/minotaur_telemetry.wasm',
+      'public/wasm/minotaur_telemetry.wasm',
       '../telemetry/ts/dist/minotaur_telemetry.wasm',
       '../telemetry/engine/build-wasm/minotaur_telemetry.wasm',
-      'public/wasm/minotaur_telemetry.wasm',
       'web/public/wasm/minotaur_telemetry.wasm',
       'telemetry/ts/dist/minotaur_telemetry.wasm',
     ]);

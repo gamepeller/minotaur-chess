@@ -66,7 +66,7 @@ flowchart LR
 
 ## Quickstart
 
-Prerequisites for full local builds (including C++20 → WASM): `git`, `just`, `node`, `pnpm`, `uv`, `cmake`, `ninja`, and `emsdk`. Run `just doctor` to compare local versions against [toolchains.json](toolchains.json).
+Prerequisites: `git`, `just`, `node`, `pnpm`, and `uv` (plus `cmake`, `ninja`, and `emsdk` only if modifying `telemetry/engine/` C++ source). Run `just doctor` to compare local versions against [toolchains.json](toolchains.json).
 
 ```sh
 # 1. Install JS workspace packages and Python binding dependencies
@@ -75,7 +75,7 @@ just setup
 # 2. Verify local toolchain versions
 just doctor
 
-# 3. Compile standalone minotaur_telemetry.wasm, build TS libraries, and build web/dist/
+# 3. Build TS libraries and web/dist/ (uses committed telemetry/wasm/minotaur_telemetry.wasm)
 just build-all
 
 # 4. Run full verification (licenses, toolchains, Biome, typecheck, Vitest + WASM/Ajv, Ruff, pytest wasmtime)

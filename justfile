@@ -12,9 +12,13 @@ setup:
     pnpm install
     uv sync --directory telemetry/python --dev
 
-# Build standalone Emscripten WASM telemetry core and copy into telemetry/ts/dist/ and web/public/wasm/
+# Build standalone Emscripten WASM telemetry core into telemetry/wasm/minotaur_telemetry.wasm
 build-wasm:
     {{python}} tools/build_wasm.py
+
+# Rebuild telemetry/engine/ and verify bit-for-bit parity with committed telemetry/wasm/minotaur_telemetry.wasm
+check-wasm:
+    {{python}} tools/build_wasm.py --check
 
 # Typecheck and build library packages (telemetry, ariadne, hud)
 build-libs:
@@ -24,8 +28,8 @@ build-libs:
 build-web:
     pnpm --filter minotaur-web build
 
-# Build standalone WASM core, all TS libraries, and web production bundle
-build-all: build-wasm
+# Build all TS libraries and web production bundle (using committed telemetry/wasm/minotaur_telemetry.wasm)
+build-all:
     pnpm -r build
 
 # Run Biome lint/format check, workspace typecheck, and JS/WASM/Ajv tests
@@ -67,8 +71,8 @@ preview:
 fetch-assets:
     uv run --project telemetry/python python tools/fetch_assets.py
 
-# Stage standalone flattened frontend + compiled WASM + contracts into build/sandbox/
-export-sandbox: build-wasm
+# Stage standalone flattened frontend + committed WASM + contracts into build/sandbox/
+export-sandbox:
     {{python}} tools/export_sandbox.py --out build/sandbox
 
 # Install, typecheck, test, and build the staged sandbox in build/sandbox/

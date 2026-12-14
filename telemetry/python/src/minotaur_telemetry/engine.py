@@ -44,6 +44,7 @@ def default_wasm_candidates() -> list[Path]:
     repo_root = telemetry_dir.parent
     candidates.extend(
         [
+            telemetry_dir / "wasm" / WASM_FILENAME,
             telemetry_dir / "engine" / "build-wasm" / WASM_FILENAME,
             telemetry_dir / "ts" / "dist" / WASM_FILENAME,
             repo_root / "web" / "public" / "wasm" / WASM_FILENAME,
@@ -54,6 +55,7 @@ def default_wasm_candidates() -> list[Path]:
     cwd = Path.cwd()
     candidates.extend(
         [
+            cwd / "telemetry" / "wasm" / WASM_FILENAME,
             cwd / "telemetry" / "engine" / "build-wasm" / WASM_FILENAME,
             cwd / "telemetry" / "ts" / "dist" / WASM_FILENAME,
             cwd / "web" / "public" / "wasm" / WASM_FILENAME,

@@ -31,14 +31,14 @@ Read before editing code, changing contracts, or adding dependencies.
    - **`web/`:** The sole package that wires `telemetry/`, `ariadne/`, `hud/`, and browser engines together. 100% client-side.
 
 3. **Single standalone WASM core:**
-   - `telemetry/engine/` compiles strictly to standalone WASI/WASM (`minotaur_telemetry.wasm`) executed bit-for-bit identically by `telemetry/ts/` and `telemetry/python/` (`wasmtime`) — no native C++ DLL target.
+   - `telemetry/engine/` compiles strictly to standalone WASI/WASM (`telemetry/wasm/minotaur_telemetry.wasm`, committed and verified bit-for-bit in CI via `just check-wasm`) executed identically by `telemetry/ts/` and `telemetry/python/` (`wasmtime`) — no native C++ DLL target.
    - Keep `hce_arasan.{h,cpp}` strictly isolated from 1-ply extensions with top-of-file `PROVENANCE:` headers; avoid `<iostream>`/`<sstream>` (2 MB soft cap).
 
 4. **Deterministic chess truth:**
    - Never ask an LLM to evaluate positions, compute tactics, or pick moves.
 
 5. **No large assets in Git:**
-   - Keep model weights, NNUE/WASM blobs, Lichess CSVs, and optional local Stockfish out of Git (`data/` and `web/public/wasm/` are gitignored; register downloaded local assets in `tools/assets.manifest.json`).
+   - Keep model weights, external NNUE/UCI WASM blobs, Lichess CSVs, and optional local Stockfish out of Git (`data/` and `web/public/wasm/` stay gitignored; register downloaded local assets in `tools/assets.manifest.json`). Only the compact standalone `telemetry/wasm/minotaur_telemetry.wasm` (< 2 MB soft cap) is committed.
 
 6. **Real or programmatically constructed FENs only:**
    - Never hand-type or LLM-invent FENs (or physically contradictory mutated telemetry payloads) in tests, fixtures, or presets. Pull FENs from real game corpora (`telemetry/fixtures/lichess_corpus.json`) or generate them via verified legal move sequences (e.g., `chess.js` from startpos).
