@@ -15,10 +15,10 @@
 
 namespace telemetry {
 
-inline constexpr const char* kSchemaVersion = "0.3.0";
+inline constexpr const char* kSchemaVersion = "0.4.0";
 inline constexpr const char* kEngineCore    = "minotaur_telemetry";
 inline constexpr const char* kEngineHce     = "arasan@v22.3.0-port";
-inline constexpr const char* kEngineBuild   = "0.3.0";
+inline constexpr const char* kEngineBuild   = "0.4.0";
 
 struct TermEntry {
     TermId  id;
@@ -34,6 +34,15 @@ struct PinData {
     bool   is_abs = true; // true = "abs", false = "rel"
     int8_t pinner = -1;
     int8_t target = -1;
+};
+
+struct BishopContext {
+    bool is_light = false; // true = "light", false = "dark"
+    bool unopposed = false;
+    std::vector<int8_t> same_color_own_pawns;
+    std::vector<int8_t> same_color_fixed_pawns;
+    std::vector<int8_t> enemy_same_color_pawns;
+    const char* on_long_diagonal = nullptr; // "a1-h8", "h1-a8", or nullptr
 };
 
 struct PieceReport {
@@ -59,6 +68,7 @@ struct PieceReport {
     int  legal_move_count = 0;
     int  exposure_see_cp = 0;
     int  best_capture_see_cp = 0;
+    std::optional<BishopContext> bishop_context;
 };
 
 struct SquareFlags {
@@ -97,6 +107,58 @@ struct KingDangerAttacker {
     int    base_cp = 0;
 };
 
+struct ColorComplexReport {
+    std::vector<int8_t> bishops;
+    std::vector<int8_t> pawns;
+    std::vector<int8_t> fixed_pawns;
+    std::vector<int8_t> enemy_pawns;
+    std::vector<int8_t> holes;
+    int control_net = 0;        // owner-relative sum of net control over the 32 squares of this color
+    int center_control_net = 0; // owner-relative sum over the 2 central squares of this color
+};
+
+struct MaskedBattery {
+    int8_t side = 0; // 0=w, 1=b
+    int8_t slider = -1;
+    int8_t blocker = -1;
+    int8_t target = -1;
+    bool   targets_king = false;
+};
+
+struct Skewer {
+    int8_t side = 0; // 0=w, 1=b
+    int8_t attacker = -1;
+    int8_t front = -1;
+    int8_t behind = -1;
+};
+
+struct TacticsOverviewReport {
+    std::vector<MaskedBattery> masked_batteries;
+    std::vector<Skewer> skewers;
+};
+
+struct RuleOfSquare {
+    int8_t from = 0;
+    int8_t to = 0;
+    bool   enemy_king_in_square = false;
+};
+
+struct PassedPawnEndgameInfo {
+    int8_t side = 0; // 0=w, 1=b
+    int8_t sq = 0;
+    int8_t promo_sq = 0;
+    int    steps_to_queen = 0;
+    bool   blocked = false;
+    bool   promo_controlled_by_enemy = false;
+    RuleOfSquare rule_of_square;
+    std::vector<int8_t> key_squares;
+};
+
+struct EndgameGeometryReport {
+    std::vector<PassedPawnEndgameInfo> passed_pawns;
+    const char* opposition = "none"; // "none", "direct_w", "direct_b", "distant_w", "distant_b"
+};
+
 struct SideReport {
     int  material_cp = 0;
     bool bishop_pair = false;
@@ -104,12 +166,17 @@ struct SideReport {
     bool castle_q = false;
     int  minors_off_back_rank = 0;
     bool castled = false;
+    bool rooks_connected = false;
 
     int pawn_islands = 0;
     std::vector<int8_t> isolated_pawns;
     std::vector<int8_t> doubled_pawns;
     std::vector<int8_t> backward_pawns;
     std::vector<int8_t> passed_pawns;
+    std::vector<int8_t> fixed_pawns;
+    std::vector<int8_t> candidate_passed_pawns;
+    // [0] = light squares, [1] = dark squares
+    std::array<ColorComplexReport, 2> color_complex;
 
     int8_t king_sq = 0;
     int    king_danger_cp = 0;
@@ -168,6 +235,8 @@ struct AnalysisReport {
     std::vector<PieceReport> pieces;
     std::array<SquareReport, 64> squares;
     std::array<SideReport, 2> sides;
+    TacticsOverviewReport tactics;
+    EndgameGeometryReport endgame;
     std::vector<MoveLedgerEntry> moves;
     SummaryReport summary;
 };

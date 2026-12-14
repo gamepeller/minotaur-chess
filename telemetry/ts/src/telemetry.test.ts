@@ -55,6 +55,33 @@ function resolveWasmPath(): string {
   return found;
 }
 
+function mirrorSq(sq: string): string {
+  return `${sq[0]}${9 - Number(sq[1])}`;
+}
+
+function sortedMirrorSqs(sqs: readonly string[]): string[] {
+  return sqs.map(mirrorSq).sort();
+}
+
+function mirrorSide(side: 'w' | 'b'): 'w' | 'b' {
+  return side === 'w' ? 'b' : 'w';
+}
+
+function mirrorOpposition(opp: PositionTelemetry['endgame']['opposition']): string {
+  switch (opp) {
+    case 'direct_w':
+      return 'direct_b';
+    case 'direct_b':
+      return 'direct_w';
+    case 'distant_w':
+      return 'distant_b';
+    case 'distant_b':
+      return 'distant_w';
+    default:
+      return 'none';
+  }
+}
+
 function mirrorFen(fen: string): string {
   const [board, stm, castling, ep, halfmove, fullmove] = fen.split(' ');
   const mirroredBoard = board
@@ -238,18 +265,18 @@ function assertAccountingInvariants(
   }
 }
 
-describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
+describe('Minotaur telemetry contract & WASM core (v0.4.0)', () => {
   const termRegistry = loadContractJson<TermRegistryFile>('terms.json');
   const registryMap = new Map(termRegistry.terms.map((t) => [t.id, t]));
 
   it('rejects malformed payloads via type guards', () => {
     expect(isPositionTelemetry(null)).toBe(false);
     expect(isPositionTelemetry({ schema_version: '9.9.9' })).toBe(false);
-    expect(isPositionTelemetry({ schema_version: '0.2.0' })).toBe(false);
-    expect(isMovePreview({ schema_version: '0.3.0', kind: 'wrong' })).toBe(false);
+    expect(isPositionTelemetry({ schema_version: '0.3.0' })).toBe(false);
+    expect(isMovePreview({ schema_version: '0.4.0', kind: 'wrong' })).toBe(false);
     expect(
       isTelemetryError({
-        schema_version: '0.3.0',
+        schema_version: '0.4.0',
         error: { code: 'invalid_fen', message: 'bad' },
       }),
     ).toBe(true);
@@ -316,6 +343,83 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
       ).toBe(0);
       expect(actual.summary.endgame_draw_scale).toBe(mirrored.summary.endgame_draw_scale);
       expect(actual.summary.endgame_draw_reason).toBe(mirrored.summary.endgame_draw_reason);
+
+      // v0.4.0 mirror symmetry checks (note: rank reflection swaps light <-> dark squares!)
+      expect(actual.sides.w.development.rooks_connected, `${pos.id} mirror rooks_connected`).toBe(
+        mirrored.sides.b.development.rooks_connected,
+      );
+      expect(actual.sides.b.development.rooks_connected, `${pos.id} mirror rooks_connected b`).toBe(
+        mirrored.sides.w.development.rooks_connected,
+      );
+      expect(sortedMirrorSqs(actual.sides.w.pawns.fixed), `${pos.id} mirror fixed w`).toEqual(
+        [...mirrored.sides.b.pawns.fixed].sort(),
+      );
+      expect(
+        sortedMirrorSqs(actual.sides.w.pawns.candidate_passed),
+        `${pos.id} mirror cand w`,
+      ).toEqual([...mirrored.sides.b.pawns.candidate_passed].sort());
+      expect(
+        actual.sides.w.color_complex.light.control_net,
+        `${pos.id} mirror cc light->dark ctrl`,
+      ).toBe(mirrored.sides.b.color_complex.dark.control_net);
+      expect(
+        actual.sides.w.color_complex.dark.center_control_net,
+        `${pos.id} mirror cc dark->light center`,
+      ).toBe(mirrored.sides.b.color_complex.light.center_control_net);
+      expect(
+        sortedMirrorSqs(actual.sides.w.color_complex.light.holes),
+        `${pos.id} mirror cc holes`,
+      ).toEqual([...mirrored.sides.b.color_complex.dark.holes].sort());
+      expect(
+        actual.tactics.masked_batteries
+          .map((b) => ({
+            side: mirrorSide(b.side),
+            slider: mirrorSq(b.slider),
+            blocker: mirrorSq(b.blocker),
+            target: mirrorSq(b.target),
+            targets_king: b.targets_king,
+          }))
+          .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+        `${pos.id} mirror masked_batteries`,
+      ).toEqual(
+        [...mirrored.tactics.masked_batteries].sort((a, b) =>
+          JSON.stringify(a).localeCompare(JSON.stringify(b)),
+        ),
+      );
+      expect(
+        actual.tactics.skewers
+          .map((s) => ({
+            side: mirrorSide(s.side),
+            attacker: mirrorSq(s.attacker),
+            front: mirrorSq(s.front),
+            behind: mirrorSq(s.behind),
+          }))
+          .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+        `${pos.id} mirror skewers`,
+      ).toEqual(
+        [...mirrored.tactics.skewers].sort((a, b) =>
+          JSON.stringify(a).localeCompare(JSON.stringify(b)),
+        ),
+      );
+      expect(mirrored.endgame.opposition, `${pos.id} mirror opposition`).toBe(
+        mirrorOpposition(actual.endgame.opposition),
+      );
+      expect(mirrored.endgame.passed_pawns.length, `${pos.id} mirror passed count`).toBe(
+        actual.endgame.passed_pawns.length,
+      );
+      for (const pp of actual.endgame.passed_pawns) {
+        const mpp = mirrored.endgame.passed_pawns.find(
+          (item) => item.side === mirrorSide(pp.side) && item.sq === mirrorSq(pp.sq),
+        );
+        expect(mpp, `${pos.id} mirrored passer ${pp.sq}`).toBeDefined();
+        expect(mpp?.steps_to_queen).toBe(pp.steps_to_queen);
+        expect(mpp?.blocked).toBe(pp.blocked);
+        expect(mpp?.promo_controlled_by_enemy).toBe(pp.promo_controlled_by_enemy);
+        expect(mpp?.rule_of_square.enemy_king_in_square).toBe(
+          pp.rule_of_square.enemy_king_in_square,
+        );
+        expect([...(mpp?.key_squares ?? [])].sort()).toEqual(sortedMirrorSqs(pp.key_squares));
+      }
     }
 
     // Preview-move broken-defense diff validates against schema and detects broken tether
@@ -472,6 +576,113 @@ describe('Minotaur telemetry contract & WASM core (v0.3.0)', () => {
     );
     expect(ocb.summary.endgame_draw_scale).toBe(0.5);
     expect(ocb.summary.endgame_draw_reason).toBe('opposite_colored_bishops');
+
+    // 9. v0.4.0 objective 0/1-ply geometry & Category A ray tactics
+    // 9a. Connected rooks (rank, file, obstructed)
+    const connRank = analyzeChecked('r3k2r/8/8/8/8/8/8/R4RK1 w - - 0 1', 'rooks_connected_rank');
+    expect(connRank.sides.w.development.rooks_connected).toBe(true);
+    expect(connRank.sides.b.development.rooks_connected).toBe(false);
+    const connFile = analyzeChecked('4k3/8/8/8/R7/8/8/R3K3 w - - 0 1', 'rooks_connected_file');
+    expect(connFile.sides.w.development.rooks_connected).toBe(true);
+
+    // 9b. French structure: fixed pawns, bad light-squared bishop context, color complex totals
+    const french = analyzeChecked(
+      'r1b2rk1/pp3ppp/2n1p3/q2pP3/3P4/P1PB1N2/5PPP/R2Q1RK1 w - - 0 14',
+      'french_color_complex',
+    );
+    expect(french.sides.w.pawns.fixed).toEqual(['d4', 'e5']);
+    expect(french.sides.b.pawns.fixed).toEqual(['d5', 'e6']);
+    expect(french.sides.w.color_complex.light.control_net).toBe(
+      -french.sides.b.color_complex.light.control_net,
+    );
+    expect(french.sides.w.color_complex.dark.control_net).toBe(
+      -french.sides.b.color_complex.dark.control_net,
+    );
+    const c8Bishop = french.pieces.find((p) => p.sq === 'c8');
+    expect(c8Bishop?.bishop_context).not.toBeNull();
+    expect(c8Bishop?.bishop_context?.complex).toBe('light');
+    expect(c8Bishop?.bishop_context?.unopposed).toBe(false); // White has Bd3 (light)
+    expect(c8Bishop?.bishop_context?.same_color_fixed_pawns).toEqual(['d5', 'e6']);
+    expect(c8Bishop?.bishop_context?.enemy_same_color_pawns).toEqual(['g2']);
+
+    // Long diagonal + unopposed bishop check
+    const fianchetto = analyzeChecked(
+      '6k1/5ppp/8/8/8/8/1B3PPP/6K1 w - - 0 1',
+      'fianchetto_unopposed',
+    );
+    const b2Bishop = fianchetto.pieces.find((p) => p.sq === 'b2');
+    expect(b2Bishop?.bishop_context?.complex).toBe('dark');
+    expect(b2Bishop?.bishop_context?.unopposed).toBe(true);
+    expect(b2Bishop?.bishop_context?.on_long_diagonal).toBe('a1-h8');
+    const nonBishop = fianchetto.pieces.find((p) => p.sq === 'g1');
+    expect(nonBishop?.bishop_context).toBeNull();
+
+    // 9c. Candidate passed pawns (2-vs-1 wing majority vs symmetric 2-vs-2)
+    const wingMaj = analyzeChecked('4k3/1p6/8/8/8/8/PP6/4K3 w - - 0 1', 'candidate_passer');
+    expect(wingMaj.sides.w.pawns.candidate_passed).toEqual(['a2']);
+    expect(wingMaj.sides.b.pawns.candidate_passed).toEqual([]);
+    expect(startpos.sides.w.pawns.candidate_passed).toEqual([]);
+
+    // 9d. Masked slider batteries (knight blocking bishop aimed at enemy king; doubled rooks ignored)
+    const battery = analyzeChecked('8/6k1/8/8/3N4/8/1B6/4K3 w - - 0 1', 'masked_battery');
+    expect(battery.tactics.masked_batteries).toEqual([
+      { side: 'w', slider: 'b2', blocker: 'd4', target: 'g7', targets_king: true },
+    ]);
+    const doubledRooks = analyzeChecked(
+      '4k3/8/8/4r3/8/4R3/4R3/4K3 w - - 0 1',
+      'doubled_rooks_not_masked',
+    );
+    expect(doubledRooks.tactics.masked_batteries).toEqual([]);
+
+    // 9e. Skewers (K->R and Q->N skewers; B->N equal-tier not flagged as skewer)
+    const kSkewer = analyzeChecked('r7/8/8/k7/8/8/8/R3K3 b - - 0 1', 'king_rook_skewer');
+    expect(kSkewer.tactics.skewers).toEqual([
+      { side: 'w', attacker: 'a1', front: 'a5', behind: 'a8' },
+    ]);
+    const qSkewer = analyzeChecked('4k3/6n1/8/4q3/8/2B5/8/4K3 w - - 0 1', 'queen_knight_skewer');
+    expect(qSkewer.tactics.skewers).toEqual([
+      { side: 'w', attacker: 'c3', front: 'e5', behind: 'g7' },
+    ]);
+    const minorNotSkewer = analyzeChecked(
+      '4k3/6n1/8/4b3/8/2R5/8/4K3 w - - 0 1',
+      'minor_not_skewer',
+    );
+    expect(minorNotSkewer.tactics.skewers).toEqual([]);
+
+    // 9f. Endgame geometry: Rule of the Square (tempo & double-push), key squares, opposition
+    const sqOut = analyzeChecked('8/8/8/P3k3/8/8/8/4K3 w - - 0 1', 'rule_of_square_out');
+    expect(sqOut.endgame.passed_pawns).toHaveLength(1);
+    expect(sqOut.endgame.passed_pawns[0]).toMatchObject({
+      side: 'w',
+      sq: 'a5',
+      promo_sq: 'a8',
+      steps_to_queen: 3,
+      blocked: false,
+      promo_controlled_by_enemy: false,
+      rule_of_square: { from: 'a5', to: 'd8', enemy_king_in_square: false },
+      key_squares: ['b7', 'b8'],
+    });
+    const sqIn = analyzeChecked('8/8/8/P3k3/8/8/8/4K3 b - - 0 1', 'rule_of_square_in');
+    expect(sqIn.endgame.passed_pawns[0].rule_of_square).toEqual({
+      from: 'a4',
+      to: 'e8',
+      enemy_king_in_square: true,
+    });
+    const doublePush = analyzeChecked('8/8/8/8/8/8/P5k1/4K3 w - - 0 1', 'rule_of_square_2nd_rank');
+    expect(doublePush.endgame.passed_pawns[0].steps_to_queen).toBe(5);
+    expect(doublePush.endgame.passed_pawns[0].rule_of_square.enemy_king_in_square).toBe(false);
+
+    const directOpp = analyzeChecked('8/8/4k3/8/4K3/4P3/8/8 b - - 0 1', 'direct_opposition');
+    expect(directOpp.endgame.opposition).toBe('direct_w');
+    expect(directOpp.endgame.passed_pawns[0].key_squares).toEqual(['d5', 'e5', 'f5']);
+
+    const distantOpp = analyzeChecked('8/4k3/8/8/8/8/4P3/4K3 w - - 0 1', 'distant_opposition');
+    expect(distantOpp.endgame.opposition).toBe('distant_b');
+
+    // Non-pawn endgame disables opposition & key squares
+    const withRook = analyzeChecked('8/8/4k3/8/4K3/4P3/8/r7 b - - 0 1', 'non_pawn_endgame');
+    expect(withRook.endgame.opposition).toBe('none');
+    expect(withRook.endgame.passed_pawns[0].key_squares).toEqual([]);
 
     // Flags: bit0=0 omits moves; bit1=1 adds raw mg_cp/eg_cp
     const noMoves = wasm.analyzeFen(DEFAULT_STARTPOS_FEN, 0);

@@ -1,6 +1,6 @@
 {
   "name": "@minotaur-chess/telemetry",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "license": "MIT",
   "description": "Headless 1-ply chess telemetry WASM client and TypeScript contract types for Minotaur Chess.",

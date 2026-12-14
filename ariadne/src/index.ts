@@ -1,5 +1,5 @@
 export const ARIADNE_VERSION = '0.1.0' as const;
-export const SUPPORTED_TELEMETRY_SCHEMA_VERSION = '0.3.0' as const;
+export const SUPPORTED_TELEMETRY_SCHEMA_VERSION = '0.4.0' as const;
 
 export {
   ENDGAME_DRAW_REASON_LABELS,

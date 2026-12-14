@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.3.0",
+  "schema_version": "0.4.0",
   "hce_source": "arasan@v22.3.0-port",
   "provenances": ["arasan_v22_3", "custom_1ply"],
   "terms": [

@@ -2,7 +2,7 @@
 // telemetry/contracts/preview.schema.json, telemetry/contracts/terms.json,
 // and telemetry/engine/ C++ WASM output (minotaur_telemetry.wasm).
 
-export const TELEMETRY_SCHEMA_VERSION = '0.3.0' as const;
+export const TELEMETRY_SCHEMA_VERSION = '0.4.0' as const;
 
 export const DEFAULT_STARTPOS_FEN =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' as const;
@@ -86,6 +86,71 @@ export interface PinInfo {
   target: string;
 }
 
+export type ColorComplexKind = 'light' | 'dark';
+export type LongDiagonalKind = 'a1-h8' | 'h1-a8';
+export type OppositionKind = 'none' | 'direct_w' | 'direct_b' | 'distant_w' | 'distant_b';
+
+export interface BishopContext {
+  complex: ColorComplexKind;
+  unopposed: boolean;
+  same_color_own_pawns: string[];
+  same_color_fixed_pawns: string[];
+  enemy_same_color_pawns: string[];
+  on_long_diagonal: LongDiagonalKind | null;
+}
+
+export interface ColorComplexSide {
+  bishops: string[];
+  pawns: string[];
+  fixed_pawns: string[];
+  enemy_pawns: string[];
+  holes: string[];
+  control_net: number;
+  center_control_net: number;
+}
+
+export interface MaskedBattery {
+  side: SideColor;
+  slider: string;
+  blocker: string;
+  target: string;
+  targets_king: boolean;
+}
+
+export interface Skewer {
+  side: SideColor;
+  attacker: string;
+  front: string;
+  behind: string;
+}
+
+export interface TacticsOverview {
+  masked_batteries: MaskedBattery[];
+  skewers: Skewer[];
+}
+
+export interface RuleOfSquare {
+  from: string;
+  to: string;
+  enemy_king_in_square: boolean;
+}
+
+export interface PassedPawnEndgameInfo {
+  side: SideColor;
+  sq: string;
+  promo_sq: string;
+  steps_to_queen: number;
+  blocked: boolean;
+  promo_controlled_by_enemy: boolean;
+  rule_of_square: RuleOfSquare;
+  key_squares: string[];
+}
+
+export interface EndgameGeometry {
+  passed_pawns: PassedPawnEndgameInfo[];
+  opposition: OppositionKind;
+}
+
 export interface PieceValue {
   base_material_cp: number;
   true_effective_value_cp: number;
@@ -115,6 +180,7 @@ export interface PieceTelemetry {
   type: PieceLetter;
   value: PieceValue;
   tactics: PieceTactics;
+  bishop_context: BishopContext | null;
 }
 
 export interface SquareFlags {
@@ -169,6 +235,7 @@ export interface SideTelemetry {
   development: {
     minors_off_back_rank: number;
     castled: boolean;
+    rooks_connected: boolean;
   };
   pawns: {
     islands: number;
@@ -176,6 +243,12 @@ export interface SideTelemetry {
     doubled: string[];
     backward: string[];
     passed: string[];
+    fixed: string[];
+    candidate_passed: string[];
+  };
+  color_complex: {
+    light: ColorComplexSide;
+    dark: ColorComplexSide;
   };
   king: KingTelemetry;
   space: number;
@@ -238,6 +311,8 @@ export interface PositionTelemetry {
     w: SideTelemetry;
     b: SideTelemetry;
   };
+  tactics: TacticsOverview;
+  endgame: EndgameGeometry;
   moves: MoveLedgerEntry[];
   summary: TelemetrySummary;
 }
@@ -331,6 +406,24 @@ export function isPositionTelemetry(value: unknown): value is PositionTelemetry 
   if (!Array.isArray(value.squares) || value.squares.length !== 64) return false;
   if (!Array.isArray(value.moves)) return false;
   if (!isRecord(value.sides) || !isRecord(value.sides.w) || !isRecord(value.sides.b)) {
+    return false;
+  }
+  if (
+    !isRecord(value.tactics) ||
+    !Array.isArray(value.tactics.masked_batteries) ||
+    !Array.isArray(value.tactics.skewers)
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.endgame) ||
+    !Array.isArray(value.endgame.passed_pawns) ||
+    (value.endgame.opposition !== 'none' &&
+      value.endgame.opposition !== 'direct_w' &&
+      value.endgame.opposition !== 'direct_b' &&
+      value.endgame.opposition !== 'distant_w' &&
+      value.endgame.opposition !== 'distant_b')
+  ) {
     return false;
   }
   if (!isRecord(value.summary)) return false;

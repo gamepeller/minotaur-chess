@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "minotaur-telemetry"
-version = "0.3.0"
+version = "0.4.0"
 description = "Python wasmtime binding for the Minotaur Chess 1-ply telemetry WASM engine"
 license = "MIT"
 requires-python = ">=3.12"

@@ -47,6 +47,15 @@ DrawScaleResult compute_endgame_draw_scale(
     int raw_total_cp
 ) noexcept;
 
+// Populate deterministic 0-ply endgame geometry: passed-pawn promotion clocks,
+// Rule of the Square, pawn-endgame key squares, and king opposition.
+// Must run after evaluate_arasan_hce populates sides[c].passed_pawns.
+void populate_endgame_geometry(
+    const chess::Board& board,
+    int stm_idx,
+    AnalysisReport& report
+);
+
 } // namespace telemetry
 
 #endif // CHESS_TELEMETRY_EXTENSIONS_H

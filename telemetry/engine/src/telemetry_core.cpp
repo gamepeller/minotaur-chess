@@ -40,6 +40,9 @@ AnalysisReport analyze_position(std::string_view fen, uint32_t flags) {
     // 2. Faithful Arasan v22.3.0 HCE (material, piece/square/side terms, raw king danger)
     const HceEvalOutput hce_out = evaluate_arasan_hce(board, ctx.sq_to_piece_idx, report);
 
+    // 2b. Deterministic 0-ply endgame geometry (depends on sides[c].passed_pawns from step 2)
+    populate_endgame_geometry(board, stm_idx, report);
+
     // 3. Custom nonlinear king-danger pile-up attribution
     populate_king_danger_decomp(hce_out, report);
 

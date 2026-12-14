@@ -93,10 +93,118 @@
         "target": { "$ref": "#/$defs/Square" }
       }
     },
+    "BishopContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "complex",
+        "unopposed",
+        "same_color_own_pawns",
+        "same_color_fixed_pawns",
+        "enemy_same_color_pawns",
+        "on_long_diagonal"
+      ],
+      "properties": {
+        "complex": { "type": "string", "enum": ["light", "dark"] },
+        "unopposed": { "type": "boolean" },
+        "same_color_own_pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "same_color_fixed_pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "enemy_same_color_pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "on_long_diagonal": {
+          "oneOf": [
+            { "type": "string", "enum": ["a1-h8", "h1-a8"] },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "ColorComplexSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bishops",
+        "pawns",
+        "fixed_pawns",
+        "enemy_pawns",
+        "holes",
+        "control_net",
+        "center_control_net"
+      ],
+      "properties": {
+        "bishops": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "fixed_pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "enemy_pawns": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+        "control_net": { "type": "integer" },
+        "center_control_net": { "type": "integer" }
+      }
+    },
+    "MaskedBattery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "slider", "blocker", "target", "targets_king"],
+      "properties": {
+        "side": { "$ref": "#/$defs/SideColor" },
+        "slider": { "$ref": "#/$defs/Square" },
+        "blocker": { "$ref": "#/$defs/Square" },
+        "target": { "$ref": "#/$defs/Square" },
+        "targets_king": { "type": "boolean" }
+      }
+    },
+    "Skewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "attacker", "front", "behind"],
+      "properties": {
+        "side": { "$ref": "#/$defs/SideColor" },
+        "attacker": { "$ref": "#/$defs/Square" },
+        "front": { "$ref": "#/$defs/Square" },
+        "behind": { "$ref": "#/$defs/Square" }
+      }
+    },
+    "RuleOfSquare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "enemy_king_in_square"],
+      "properties": {
+        "from": { "$ref": "#/$defs/Square" },
+        "to": { "$ref": "#/$defs/Square" },
+        "enemy_king_in_square": { "type": "boolean" }
+      }
+    },
+    "PassedPawnEndgameInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "sq",
+        "promo_sq",
+        "steps_to_queen",
+        "blocked",
+        "promo_controlled_by_enemy",
+        "rule_of_square",
+        "key_squares"
+      ],
+      "properties": {
+        "side": { "$ref": "#/$defs/SideColor" },
+        "sq": { "$ref": "#/$defs/Square" },
+        "promo_sq": { "$ref": "#/$defs/Square" },
+        "steps_to_queen": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "blocked": { "type": "boolean" },
+        "promo_controlled_by_enemy": { "type": "boolean" },
+        "rule_of_square": { "$ref": "#/$defs/RuleOfSquare" },
+        "key_squares": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+      }
+    },
+    "OppositionKind": {
+      "type": "string",
+      "enum": ["none", "direct_w", "direct_b", "distant_w", "distant_b"]
+    },
     "PieceTelemetry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sq", "color", "type", "value", "tactics"],
+      "required": ["sq", "color", "type", "value", "tactics", "bishop_context"],
       "properties": {
         "sq": { "$ref": "#/$defs/Square" },
         "color": { "$ref": "#/$defs/SideColor" },
@@ -154,6 +262,12 @@
             "exposure_see_cp": { "type": "integer", "minimum": 0 },
             "best_capture_see_cp": { "type": "integer", "minimum": 0 }
           }
+        },
+        "bishop_context": {
+          "oneOf": [
+            { "$ref": "#/$defs/BishopContext" },
+            { "type": "null" }
+          ]
         }
       }
     },
@@ -254,6 +368,7 @@
         "castling",
         "development",
         "pawns",
+        "color_complex",
         "king",
         "space",
         "safe_mobility_total",
@@ -274,22 +389,42 @@
         "development": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["minors_off_back_rank", "castled"],
+          "required": ["minors_off_back_rank", "castled", "rooks_connected"],
           "properties": {
             "minors_off_back_rank": { "type": "integer", "minimum": 0 },
-            "castled": { "type": "boolean" }
+            "castled": { "type": "boolean" },
+            "rooks_connected": { "type": "boolean" }
           }
         },
         "pawns": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["islands", "isolated", "doubled", "backward", "passed"],
+          "required": [
+            "islands",
+            "isolated",
+            "doubled",
+            "backward",
+            "passed",
+            "fixed",
+            "candidate_passed"
+          ],
           "properties": {
             "islands": { "type": "integer", "minimum": 0, "maximum": 4 },
             "isolated": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
             "doubled": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
             "backward": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
-            "passed": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+            "passed": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "fixed": { "type": "array", "items": { "$ref": "#/$defs/Square" } },
+            "candidate_passed": { "type": "array", "items": { "$ref": "#/$defs/Square" } }
+          }
+        },
+        "color_complex": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["light", "dark"],
+          "properties": {
+            "light": { "$ref": "#/$defs/ColorComplexSide" },
+            "dark": { "$ref": "#/$defs/ColorComplexSide" }
           }
         },
         "king": {
@@ -378,7 +513,7 @@
       "additionalProperties": false,
       "required": ["schema_version", "error"],
       "properties": {
-        "schema_version": { "type": "string", "const": "0.3.0" },
+        "schema_version": { "type": "string", "const": "0.4.0" },
         "error": {
           "type": "object",
           "additionalProperties": false,
@@ -403,11 +538,13 @@
         "pieces",
         "squares",
         "sides",
+        "tactics",
+        "endgame",
         "moves",
         "summary"
       ],
       "properties": {
-        "schema_version": { "type": "string", "const": "0.3.0" },
+        "schema_version": { "type": "string", "const": "0.4.0" },
         "engine": {
           "type": "object",
           "additionalProperties": false,
@@ -442,6 +579,33 @@
           "properties": {
             "w": { "$ref": "#/$defs/SideTelemetry" },
             "b": { "$ref": "#/$defs/SideTelemetry" }
+          }
+        },
+        "tactics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["masked_batteries", "skewers"],
+          "properties": {
+            "masked_batteries": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/MaskedBattery" }
+            },
+            "skewers": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Skewer" }
+            }
+          }
+        },
+        "endgame": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passed_pawns", "opposition"],
+          "properties": {
+            "passed_pawns": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/PassedPawnEndgameInfo" }
+            },
+            "opposition": { "$ref": "#/$defs/OppositionKind" }
           }
         },
         "moves": {

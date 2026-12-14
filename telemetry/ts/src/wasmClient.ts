@@ -1,4 +1,4 @@
-// Headless WASM loader for standalone minotaur_telemetry.wasm (v0.3.0).
+// Headless WASM loader for standalone minotaur_telemetry.wasm (v0.4.0).
 // Works identically in browsers, Web Workers, and Node.js with zero DOM or framework dependencies.
 import {
   isMovePreview,

@@ -36,7 +36,7 @@ SAMPLE_POSITIONS = (
 def test_engine_loaded_version_and_term_ids() -> None:
     engine = get_engine()
     assert engine.loaded, f"WASM not loaded: {engine.info()}"
-    assert engine.version() == "0.3.0"
+    assert engine.version() == "0.4.0"
     assert engine.info()["runtime"] == "wasmtime"
 
     reg_doc = json.loads((CONTRACTS_DIR / "terms.json").read_text(encoding="utf-8"))
@@ -58,12 +58,14 @@ def test_analyze_fen_smoke_and_envelope(label: str, fen: str) -> None:
     engine = get_engine()
     assert engine.loaded
     result = engine.analyze_fen(fen)
-    assert result["schema_version"] == "0.3.0", label
+    assert result["schema_version"] == "0.4.0", label
     assert result["engine"]["core"] == "minotaur_telemetry", label
     assert result["engine"]["hce"] == "arasan@v22.3.0-port", label
     assert result["fen"] == fen, label
     assert len(result["squares"]) == 64, label
     assert set(result["sides"].keys()) == {"w", "b"}, label
+    assert "tactics" in result and "masked_batteries" in result["tactics"], label
+    assert "endgame" in result and "opposition" in result["endgame"], label
     assert "total_1ply_cp" in result["summary"], label
 
 
@@ -72,7 +74,7 @@ def test_preview_move_broken_defense() -> None:
     assert engine.loaded
     fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4"
     preview = engine.preview_move(fen, "f3e5")
-    assert preview["schema_version"] == "0.3.0"
+    assert preview["schema_version"] == "0.4.0"
     assert preview["kind"] == "preview"
     assert preview["legal"] is True
     assert preview["broken_defenses"] == [{"from": "f3", "to": "d4"}]
@@ -102,6 +104,59 @@ def test_flags_and_error_payloads() -> None:
     illegal = engine.preview_move(DEFAULT_STARTPOS_FEN, "e2e5")
     assert illegal["legal"] is False
     assert illegal["fen_after"] is None
+
+
+def test_v04_geometry_and_tactics_parity() -> None:
+    engine = get_engine()
+    assert engine.loaded
+
+    # French structure with bad light-squared bishop on c8, fixed pawns, connected rooks
+    french = engine.analyze_fen(
+        "r1b2rk1/pp3ppp/2n1p3/q2pP3/3P4/P1PB1N2/5PPP/R2Q1RK1 w - - 0 14"
+    )
+    assert french["sides"]["w"]["development"]["rooks_connected"] is False
+    assert "d4" in french["sides"]["w"]["pawns"]["fixed"]
+    assert "e5" in french["sides"]["w"]["pawns"]["fixed"]
+    assert "d5" in french["sides"]["b"]["pawns"]["fixed"]
+    assert "e6" in french["sides"]["b"]["pawns"]["fixed"]
+    bc8 = next(p for p in french["pieces"] if p["sq"] == "c8")
+    assert bc8["bishop_context"]["complex"] == "light"
+    assert "e6" in bc8["bishop_context"]["same_color_fixed_pawns"]
+
+    # Rule of the Square + distant opposition (e1 vs e5 -> dr=4, Black holds distant_b)
+    kp = engine.analyze_fen("8/8/8/P3k3/8/8/8/4K3 w - - 0 1")
+    assert kp["endgame"]["opposition"] == "distant_b"
+    assert len(kp["endgame"]["passed_pawns"]) == 1
+    pp = kp["endgame"]["passed_pawns"][0]
+    assert pp["sq"] == "a5"
+    assert pp["steps_to_queen"] == 3
+    assert pp["rule_of_square"]["enemy_king_in_square"] is False
+
+    # Same position with Black to move -> king steps into the square
+    kp_b = engine.analyze_fen("8/8/8/P3k3/8/8/8/4K3 b - - 0 1")
+    assert kp_b["endgame"]["passed_pawns"][0]["rule_of_square"]["enemy_king_in_square"] is True
+
+    # Direct opposition (White holds because Black is to move)
+    opp = engine.analyze_fen("8/8/4k3/8/4K3/4P3/8/8 b - - 0 1")
+    assert opp["endgame"]["opposition"] == "direct_w"
+
+    # Skewer (White rook on a1 skewers Black king on a5 and Black rook on a8)
+    skewer_pos = engine.analyze_fen("r7/8/8/k7/8/8/8/R3K3 b - - 0 1")
+    assert skewer_pos["tactics"]["skewers"] == [
+        {"side": "w", "attacker": "a1", "front": "a5", "behind": "a8"}
+    ]
+
+    # Masked battery (White bishop on b2 behind White knight on d4 aimed at Black king on g7)
+    battery_pos = engine.analyze_fen("8/6k1/8/8/3N4/8/1B6/4K3 w - - 0 1")
+    assert battery_pos["tactics"]["masked_batteries"] == [
+        {
+            "side": "w",
+            "slider": "b2",
+            "blocker": "d4",
+            "target": "g7",
+            "targets_king": True,
+        }
+    ]
 
 
 def test_missing_wasm_raises_engine_not_available(tmp_path: Path) -> None:

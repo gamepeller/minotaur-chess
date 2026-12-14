@@ -456,6 +456,125 @@ TacticsContext populate_tactics_1ply(
         }
         sr.pawn_islands = islands;
 
+        // Connected rooks: >= 2 rooks on same rank or file with empty squares between
+        {
+            const Bitboard own_rooks = board.pieces(PieceType::ROOK, col);
+            std::vector<int> rook_sqs;
+            Bitboard rbb = own_rooks;
+            while (rbb) {
+                rook_sqs.push_back(rbb.pop());
+            }
+            bool connected = false;
+            for (size_t i = 0; i < rook_sqs.size() && !connected; ++i) {
+                for (size_t j = i + 1; j < rook_sqs.size(); ++j) {
+                    const int a = rook_sqs[i];
+                    const int b = rook_sqs[j];
+                    if ((sq_rank0(a) == sq_rank0(b) || sq_file0(a) == sq_file0(b)) &&
+                        (squares_between(a, b) & board.occ()) == Bitboard(0ULL)) {
+                        connected = true;
+                        break;
+                    }
+                }
+            }
+            sr.rooks_connected = connected;
+        }
+
+        // Fixed (rammed/blocked) pawns & candidate passed pawns (100% static, check-independent)
+        {
+            const Bitboard my_pawns_bb = board.pieces(PieceType::PAWN, col);
+            const Bitboard opp_pawns_bb = board.pieces(PieceType::PAWN, opp);
+            const uint64_t my_pawns_bits = my_pawns_bb.getBits();
+            const uint64_t opp_pawns_bits = opp_pawns_bb.getBits();
+
+            Bitboard pbb = my_pawns_bb;
+            while (pbb) {
+                const int psq = pbb.pop();
+                const int ahead = (c == 0) ? (psq + 8) : (psq - 8);
+                if (ahead >= 0 && ahead < 64) {
+                    const Piece front_piece = board.at(Square(ahead));
+                    if (front_piece != Piece::NONE) {
+                        const bool rammed_by_enemy_pawn =
+                            (front_piece.color() == opp && front_piece.type() == PieceType::PAWN);
+                        const bool blocked_by_own_pawn =
+                            (front_piece.color() == col && front_piece.type() == PieceType::PAWN);
+                        const bool has_diag_capture =
+                            (chess::attacks::pawn(col, Square(psq)) & board.us(opp)) != Bitboard(0ULL);
+                        if (rammed_by_enemy_pawn || blocked_by_own_pawn ||
+                            (front_piece.color() == opp && !has_diag_capture)) {
+                            sr.fixed_pawns.push_back(static_cast<int8_t>(psq));
+                        }
+                    }
+                }
+
+                // Candidate passed pawn: frontmost own pawn on file, not already passed,
+                // zero opposing pawns ahead on same file, and own adjacent-file helpers behind
+                // the furthest enemy sentry >= enemy sentries ahead on adjacent files.
+                const uint64_t ahead_same_file = file_ahead_mask(psq, c);
+                const bool is_frontmost = (ahead_same_file & my_pawns_bits) == 0ULL;
+                const bool no_opp_same_file = (ahead_same_file & opp_pawns_bits) == 0ULL;
+                const uint64_t sentries_bits = outpost_enemy_pawn_mask(psq, c) & opp_pawns_bits;
+                if (is_frontmost && no_opp_same_file && sentries_bits != 0ULL) {
+                    Bitboard sbb(sentries_bits);
+                    int sentry_cnt = 0;
+                    int max_sentry_rel_r = 0;
+                    while (sbb) {
+                        const int ssq = sbb.pop();
+                        ++sentry_cnt;
+                        const int r1 = rel_rank1(ssq, c);
+                        if (r1 > max_sentry_rel_r) max_sentry_rel_r = r1;
+                    }
+                    uint64_t helper_ranks = 0ULL;
+                    for (int r1 = 2; r1 < max_sentry_rel_r; ++r1) {
+                        const int r0 = (c == 0) ? (r1 - 1) : (8 - r1);
+                        helper_ranks |= rank_mask(r0);
+                    }
+                    const uint64_t helpers_bits =
+                        adjacent_files_mask(sq_file0(psq)) & helper_ranks & my_pawns_bits;
+                    const int helper_cnt = Bitboard(helpers_bits).count();
+                    if (helper_cnt >= sentry_cnt) {
+                        sr.candidate_passed_pawns.push_back(static_cast<int8_t>(psq));
+                    }
+                }
+            }
+        }
+
+        // Raw color-complex geometry (0=light, 1=dark) — zero quality labels
+        {
+            const uint64_t my_bishops_bits = board.pieces(PieceType::BISHOP, col).getBits();
+            const uint64_t my_pawns_bits = board.pieces(PieceType::PAWN, col).getBits();
+            const uint64_t opp_pawns_bits = board.pieces(PieceType::PAWN, opp).getBits();
+            uint64_t my_fixed_bits = 0ULL;
+            for (int8_t fsq : sr.fixed_pawns) {
+                my_fixed_bits |= (1ULL << fsq);
+            }
+
+            const uint64_t masks[2] = {kLightSquares, kDarkSquares};
+            const int sign = (c == 0) ? 1 : -1;
+            for (int ci = 0; ci < 2; ++ci) {
+                ColorComplexReport& cc = sr.color_complex[ci];
+                const uint64_t cmask = masks[ci];
+                bb_to_sq_vec(Bitboard(my_bishops_bits & cmask), cc.bishops);
+                bb_to_sq_vec(Bitboard(my_pawns_bits & cmask), cc.pawns);
+                bb_to_sq_vec(Bitboard(my_fixed_bits & cmask), cc.fixed_pawns);
+                bb_to_sq_vec(Bitboard(opp_pawns_bits & cmask), cc.enemy_pawns);
+                cc.holes.clear();
+                cc.control_net = 0;
+                cc.center_control_net = 0;
+                for (int sq = 0; sq < 64; ++sq) {
+                    if ((cmask & (1ULL << sq)) == 0ULL) continue;
+                    const SquareReport& sqr = report.squares[sq];
+                    const bool is_hole = (c == 0) ? sqr.flags.hole_for_w : sqr.flags.hole_for_b;
+                    if (is_hole) {
+                        cc.holes.push_back(static_cast<int8_t>(sq));
+                    }
+                    cc.control_net += sign * sqr.control;
+                    if (sqr.flags.center) {
+                        cc.center_control_net += sign * sqr.control;
+                    }
+                }
+            }
+        }
+
         // Enemy safe checks and enemy mate-in-1 against `c`'s king
         if (!(c == stm_idx && report.in_check)) {
             const Color atk_col = idx_to_color(atk_c);
@@ -496,6 +615,157 @@ TacticsContext populate_tactics_1ply(
             std::sort(sr.king_enemy_safe_checks.begin(), sr.king_enemy_safe_checks.end());
             std::sort(sr.king_enemy_mate_in_1.begin(), sr.king_enemy_mate_in_1.end());
         }
+    }
+
+    // ------------------------------------------------------------------------
+    // 3b. Per-bishop raw pawn-color context (objective, zero quality labels)
+    // ------------------------------------------------------------------------
+    for (PieceReport& pr : report.pieces) {
+        if (pr.type != 2) continue; // bishops only
+        const bool is_light = (kLightSquares & (1ULL << pr.sq)) != 0ULL;
+        const int ci = is_light ? 0 : 1;
+        const int c = pr.color;
+        const int opp_c = 1 - c;
+        const ColorComplexReport& own_cc = report.sides[c].color_complex[ci];
+        const ColorComplexReport& opp_cc = report.sides[opp_c].color_complex[ci];
+
+        BishopContext bctx;
+        bctx.is_light = is_light;
+        bctx.unopposed = opp_cc.bishops.empty();
+        bctx.same_color_own_pawns = own_cc.pawns;
+        bctx.same_color_fixed_pawns = own_cc.fixed_pawns;
+        bctx.enemy_same_color_pawns = own_cc.enemy_pawns;
+
+        const int f0 = sq_file0(pr.sq);
+        const int r0 = sq_rank0(pr.sq);
+        if (f0 == r0) {
+            bctx.on_long_diagonal = "a1-h8";
+        } else if (f0 + r0 == 7) {
+            bctx.on_long_diagonal = "h1-a8";
+        } else {
+            bctx.on_long_diagonal = nullptr;
+        }
+        pr.bishop_context = std::move(bctx);
+    }
+
+    // ------------------------------------------------------------------------
+    // 3c. Category A 0-ply ray tactics: masked slider batteries & skewers
+    // ------------------------------------------------------------------------
+    {
+        auto skewer_tier = [](int pt) noexcept -> int {
+            switch (pt) {
+                case 5: return 4; // King
+                case 4: return 3; // Queen
+                case 3: return 2; // Rook
+                case 2:           // Bishop
+                case 1: return 1; // Knight
+                default: return 0;
+            }
+        };
+
+        const Bitboard occ = board.occ();
+        for (int c = 0; c < 2; ++c) {
+            const Color col = idx_to_color(c);
+            const Color opp = ~col;
+
+            // Eligible enemy targets for masked batteries: K, Q, R, or undefended N/B
+            uint64_t battery_targets_bits =
+                (board.pieces(PieceType::KING, opp) |
+                 board.pieces(PieceType::QUEEN, opp) |
+                 board.pieces(PieceType::ROOK, opp)).getBits();
+            for (const PieceReport& tp : report.pieces) {
+                if (tp.color == (1 - c) && (tp.type == 1 || tp.type == 2) && tp.is_loose) {
+                    battery_targets_bits |= (1ULL << tp.sq);
+                }
+            }
+            const Bitboard battery_targets(battery_targets_bits);
+
+            const Bitboard sliders =
+                board.pieces(PieceType::BISHOP, col) |
+                board.pieces(PieceType::ROOK, col) |
+                board.pieces(PieceType::QUEEN, col);
+
+            Bitboard sbb = sliders;
+            while (sbb) {
+                const int s_sq = sbb.pop();
+                const Piece sp = board.at(Square(s_sq));
+                const PieceType spt = sp.type();
+
+                // 1) Masked slider batteries: exactly 1 friendly blocker between slider and target
+                //    where the blocker does not itself directly attack the target.
+                Bitboard empty_targets = piece_attacks(spt, col, s_sq, Bitboard(0ULL)) & battery_targets;
+                while (empty_targets) {
+                    const int t_sq = empty_targets.pop();
+                    const Bitboard between_occ = squares_between(s_sq, t_sq) & occ;
+                    if (between_occ.count() != 1) continue;
+                    const int b_sq = between_occ.lsb();
+                    if (!board.us(col).check(b_sq)) continue;
+
+                    const Piece bp = board.at(Square(b_sq));
+                    if (piece_attacks(bp.type(), col, b_sq, occ).check(t_sq)) continue;
+
+                    const Piece tp = board.at(Square(t_sq));
+                    report.tactics.masked_batteries.push_back(MaskedBattery{
+                        static_cast<int8_t>(c),
+                        static_cast<int8_t>(s_sq),
+                        static_cast<int8_t>(b_sq),
+                        static_cast<int8_t>(t_sq),
+                        tp.type() == PieceType::KING,
+                    });
+                }
+
+                // 2) Skewers: slider directly attacks higher-tier enemy piece with a non-pawn
+                //    lower-tier enemy piece directly behind it along the same ray.
+                const Bitboard ray_before = piece_attacks(spt, col, s_sq, occ);
+                Bitboard front_bb = ray_before & board.us(opp);
+                while (front_bb) {
+                    const int f_sq = front_bb.pop();
+                    const int f_pt = pt_idx(board.at(Square(f_sq)).type());
+                    const int f_tier = skewer_tier(f_pt);
+                    if (f_tier <= 1) continue; // front must be R, Q, or K
+
+                    Bitboard occ_no_front = occ;
+                    occ_no_front.clear(f_sq);
+                    const Bitboard ray_after = piece_attacks(spt, col, s_sq, occ_no_front);
+                    Bitboard behind_bb = (ray_after & ~ray_before) & board.us(opp);
+                    while (behind_bb) {
+                        const int behind_sq = behind_bb.pop();
+                        if (!squares_between(s_sq, behind_sq).check(f_sq)) continue;
+                        const int b_pt = pt_idx(board.at(Square(behind_sq)).type());
+                        if (b_pt < 1 || b_pt > 4) continue; // N, B, R, Q behind
+                        if (f_tier > skewer_tier(b_pt)) {
+                            report.tactics.skewers.push_back(Skewer{
+                                static_cast<int8_t>(c),
+                                static_cast<int8_t>(s_sq),
+                                static_cast<int8_t>(f_sq),
+                                static_cast<int8_t>(behind_sq),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        std::sort(
+            report.tactics.masked_batteries.begin(),
+            report.tactics.masked_batteries.end(),
+            [](const MaskedBattery& a, const MaskedBattery& b) {
+                if (a.side != b.side) return a.side < b.side;
+                if (a.slider != b.slider) return a.slider < b.slider;
+                if (a.blocker != b.blocker) return a.blocker < b.blocker;
+                return a.target < b.target;
+            }
+        );
+        std::sort(
+            report.tactics.skewers.begin(),
+            report.tactics.skewers.end(),
+            [](const Skewer& a, const Skewer& b) {
+                if (a.side != b.side) return a.side < b.side;
+                if (a.attacker != b.attacker) return a.attacker < b.attacker;
+                if (a.front != b.front) return a.front < b.front;
+                return a.behind < b.behind;
+            }
+        );
     }
 
     // ------------------------------------------------------------------------

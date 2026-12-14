@@ -1,5 +1,5 @@
 // PROVENANCE: CONTRACT_ABI
-// C ABI and yyjson serializer for minotaur_telemetry.wasm (schema v0.3.0).
+// C ABI and yyjson serializer for minotaur_telemetry.wasm (schema v0.4.0).
 
 #include "telemetry_api.h"
 #include "telemetry_core.h"
@@ -112,6 +112,7 @@ void serialize_side(
     yyjson_mut_val* dev = yyjson_mut_obj_add_obj(doc, s, "development");
     yyjson_mut_obj_add_int(doc, dev, "minors_off_back_rank", sr.minors_off_back_rank);
     yyjson_mut_obj_add_bool(doc, dev, "castled", sr.castled);
+    yyjson_mut_obj_add_bool(doc, dev, "rooks_connected", sr.rooks_connected);
 
     yyjson_mut_val* pawns = yyjson_mut_obj_add_obj(doc, s, "pawns");
     yyjson_mut_obj_add_int(doc, pawns, "islands", sr.pawn_islands);
@@ -119,6 +120,22 @@ void serialize_side(
     add_sq_array(doc, pawns, "doubled", sr.doubled_pawns);
     add_sq_array(doc, pawns, "backward", sr.backward_pawns);
     add_sq_array(doc, pawns, "passed", sr.passed_pawns);
+    add_sq_array(doc, pawns, "fixed", sr.fixed_pawns);
+    add_sq_array(doc, pawns, "candidate_passed", sr.candidate_passed_pawns);
+
+    yyjson_mut_val* cc_obj = yyjson_mut_obj_add_obj(doc, s, "color_complex");
+    const char* cc_keys[2] = {"light", "dark"};
+    for (int ci = 0; ci < 2; ++ci) {
+        const auto& cc = sr.color_complex[ci];
+        yyjson_mut_val* cco = yyjson_mut_obj_add_obj(doc, cc_obj, cc_keys[ci]);
+        add_sq_array(doc, cco, "bishops", cc.bishops);
+        add_sq_array(doc, cco, "pawns", cc.pawns);
+        add_sq_array(doc, cco, "fixed_pawns", cc.fixed_pawns);
+        add_sq_array(doc, cco, "enemy_pawns", cc.enemy_pawns);
+        add_sq_array(doc, cco, "holes", cc.holes);
+        yyjson_mut_obj_add_int(doc, cco, "control_net", cc.control_net);
+        yyjson_mut_obj_add_int(doc, cco, "center_control_net", cc.center_control_net);
+    }
 
     yyjson_mut_val* king = yyjson_mut_obj_add_obj(doc, s, "king");
     yyjson_mut_obj_add_str(doc, king, "sq", kSquareNames[sr.king_sq]);
@@ -267,6 +284,23 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
         yyjson_mut_obj_add_int(doc, tac, "legal_move_count", p.legal_move_count);
         yyjson_mut_obj_add_int(doc, tac, "exposure_see_cp", p.exposure_see_cp);
         yyjson_mut_obj_add_int(doc, tac, "best_capture_see_cp", p.best_capture_see_cp);
+
+        if (p.bishop_context.has_value()) {
+            const auto& bc = *p.bishop_context;
+            yyjson_mut_val* bco = yyjson_mut_obj_add_obj(doc, po, "bishop_context");
+            yyjson_mut_obj_add_str(doc, bco, "complex", bc.is_light ? "light" : "dark");
+            yyjson_mut_obj_add_bool(doc, bco, "unopposed", bc.unopposed);
+            add_sq_array(doc, bco, "same_color_own_pawns", bc.same_color_own_pawns);
+            add_sq_array(doc, bco, "same_color_fixed_pawns", bc.same_color_fixed_pawns);
+            add_sq_array(doc, bco, "enemy_same_color_pawns", bc.enemy_same_color_pawns);
+            if (bc.on_long_diagonal != nullptr) {
+                yyjson_mut_obj_add_str(doc, bco, "on_long_diagonal", bc.on_long_diagonal);
+            } else {
+                yyjson_mut_obj_add_null(doc, bco, "on_long_diagonal");
+            }
+        } else {
+            yyjson_mut_obj_add_null(doc, po, "bishop_context");
+        }
     }
 
     // squares[64]
@@ -321,6 +355,45 @@ CHESS_TELEMETRY_API char* telemetry_analyze(const char* fen, uint32_t flags) {
     yyjson_mut_val* sides_obj = yyjson_mut_obj_add_obj(doc, root, "sides");
     serialize_side(doc, sides_obj, "w", rep.sides[0], include_raw_mgeg);
     serialize_side(doc, sides_obj, "b", rep.sides[1], include_raw_mgeg);
+
+    // tactics{masked_batteries, skewers}
+    yyjson_mut_val* tactics_obj = yyjson_mut_obj_add_obj(doc, root, "tactics");
+    yyjson_mut_val* mb_arr = yyjson_mut_obj_add_arr(doc, tactics_obj, "masked_batteries");
+    for (const auto& mb : rep.tactics.masked_batteries) {
+        yyjson_mut_val* mbo = yyjson_mut_arr_add_obj(doc, mb_arr);
+        yyjson_mut_obj_add_str(doc, mbo, "side", mb.side == 0 ? "w" : "b");
+        yyjson_mut_obj_add_str(doc, mbo, "slider", kSquareNames[mb.slider]);
+        yyjson_mut_obj_add_str(doc, mbo, "blocker", kSquareNames[mb.blocker]);
+        yyjson_mut_obj_add_str(doc, mbo, "target", kSquareNames[mb.target]);
+        yyjson_mut_obj_add_bool(doc, mbo, "targets_king", mb.targets_king);
+    }
+    yyjson_mut_val* sk_arr = yyjson_mut_obj_add_arr(doc, tactics_obj, "skewers");
+    for (const auto& sk : rep.tactics.skewers) {
+        yyjson_mut_val* sko = yyjson_mut_arr_add_obj(doc, sk_arr);
+        yyjson_mut_obj_add_str(doc, sko, "side", sk.side == 0 ? "w" : "b");
+        yyjson_mut_obj_add_str(doc, sko, "attacker", kSquareNames[sk.attacker]);
+        yyjson_mut_obj_add_str(doc, sko, "front", kSquareNames[sk.front]);
+        yyjson_mut_obj_add_str(doc, sko, "behind", kSquareNames[sk.behind]);
+    }
+
+    // endgame{passed_pawns, opposition}
+    yyjson_mut_val* eg_obj = yyjson_mut_obj_add_obj(doc, root, "endgame");
+    yyjson_mut_val* pp_arr = yyjson_mut_obj_add_arr(doc, eg_obj, "passed_pawns");
+    for (const auto& pp : rep.endgame.passed_pawns) {
+        yyjson_mut_val* ppo = yyjson_mut_arr_add_obj(doc, pp_arr);
+        yyjson_mut_obj_add_str(doc, ppo, "side", pp.side == 0 ? "w" : "b");
+        yyjson_mut_obj_add_str(doc, ppo, "sq", kSquareNames[pp.sq]);
+        yyjson_mut_obj_add_str(doc, ppo, "promo_sq", kSquareNames[pp.promo_sq]);
+        yyjson_mut_obj_add_int(doc, ppo, "steps_to_queen", pp.steps_to_queen);
+        yyjson_mut_obj_add_bool(doc, ppo, "blocked", pp.blocked);
+        yyjson_mut_obj_add_bool(doc, ppo, "promo_controlled_by_enemy", pp.promo_controlled_by_enemy);
+        yyjson_mut_val* ros = yyjson_mut_obj_add_obj(doc, ppo, "rule_of_square");
+        yyjson_mut_obj_add_str(doc, ros, "from", kSquareNames[pp.rule_of_square.from]);
+        yyjson_mut_obj_add_str(doc, ros, "to", kSquareNames[pp.rule_of_square.to]);
+        yyjson_mut_obj_add_bool(doc, ros, "enemy_king_in_square", pp.rule_of_square.enemy_king_in_square);
+        add_sq_array(doc, ppo, "key_squares", pp.key_squares);
+    }
+    yyjson_mut_obj_add_str(doc, eg_obj, "opposition", rep.endgame.opposition);
 
     // moves[]
     yyjson_mut_val* moves_arr = yyjson_mut_obj_add_arr(doc, root, "moves");
