@@ -20,7 +20,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@minotaur-chess/telemetry": "^0.3.0"
+    "@minotaur-chess/telemetry": "^0.4.0"
   },
   "peerDependenciesMeta": {
     "@minotaur-chess/telemetry": {

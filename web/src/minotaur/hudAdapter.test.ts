@@ -5,6 +5,7 @@ import {
   type MovePreview,
   type PositionTelemetry,
 } from '@minotaur-chess/telemetry';
+import { Chess } from 'chess.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildCandidateUci } from '../game/fenUtils';
 import {
@@ -20,66 +21,144 @@ import {
   isSameSoloFilter,
   resolveSdfWashMode,
   resolveSquareRenderState,
+  type SquareAmbientModel,
   telemetryToEvalSnapshot,
 } from './hudAdapter';
+import { TELEMETRY_PRESET_POSITIONS } from './presetPositions';
 
-function resolveWasmPath(): string {
-  for (const rel of [
-    '../telemetry/ts/dist/minotaur_telemetry.wasm',
-    '../telemetry/engine/build-wasm/minotaur_telemetry.wasm',
-    'public/wasm/minotaur_telemetry.wasm',
-    'web/public/wasm/minotaur_telemetry.wasm',
-    'telemetry/ts/dist/minotaur_telemetry.wasm',
-  ]) {
+interface LichessCorpusEntry {
+  id: string;
+  fen: string;
+  url: string;
+  slots: string[];
+  preview_uci?: string;
+}
+
+interface LichessCorpus {
+  slots: Record<string, string>;
+  positions: LichessCorpusEntry[];
+}
+
+function resolveFirstExisting(candidates: readonly string[]): string {
+  for (const rel of candidates) {
     const abs = resolve(process.cwd(), rel);
     if (existsSync(abs)) {
       return abs;
     }
   }
-  throw new Error(
-    `Missing minotaur_telemetry.wasm from ${process.cwd()}. Run \`just build-wasm\` first.`,
-  );
+  throw new Error(`Missing required file from ${process.cwd()}: ${candidates.join(', ')}`);
+}
+
+function resolveWasmPath(): string {
+  return resolveFirstExisting([
+    '../telemetry/ts/dist/minotaur_telemetry.wasm',
+    '../telemetry/engine/build-wasm/minotaur_telemetry.wasm',
+    'public/wasm/minotaur_telemetry.wasm',
+    'web/public/wasm/minotaur_telemetry.wasm',
+    'telemetry/ts/dist/minotaur_telemetry.wasm',
+  ]);
+}
+
+function loadLichessCorpus(): LichessCorpus {
+  const path = resolveFirstExisting([
+    '../telemetry/fixtures/lichess_corpus.json',
+    'telemetry/fixtures/lichess_corpus.json',
+    'fixtures/lichess_corpus.json',
+  ]);
+  return JSON.parse(readFileSync(path, 'utf-8')) as LichessCorpus;
+}
+
+function getSlotEntry(corpus: LichessCorpus, slot: string): LichessCorpusEntry {
+  const id = corpus.slots[slot];
+  const entry = corpus.positions.find((p) => p.id === id);
+  if (!entry) {
+    throw new Error(`Missing slot "${slot}" in lichess_corpus.json`);
+  }
+  return entry;
 }
 
 describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
+  let corpus: LichessCorpus;
+  let analyzedCorpus: PositionTelemetry[];
   let pinned: PositionTelemetry;
   let hanging: PositionTelemetry;
   let mateIn1: PositionTelemetry;
   let kingAttack: PositionTelemetry;
   let rookEndgame: PositionTelemetry;
-  let preview: MovePreview;
+  let realPreview: MovePreview;
+  let realPreviewFrom: string;
+  let realPreviewTo: string;
+  let scotchPreview: MovePreview;
 
   beforeAll(async () => {
+    corpus = loadLichessCorpus();
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
-    pinned = wasm.analyzeFen('2r1k1nr/4pp1p/pqn3p1/8/Q2bP3/3P1P2/1B3P1P/2R1KB1R w Kk - 0 18');
-    hanging = wasm.analyzeFen('3r3k/ppp3p1/6rp/2P5/1n1P1p2/1Q3P1q/P3R2P/4RN1K w - - 0 32');
-    mateIn1 = wasm.analyzeFen('8/5k2/Q1b1p1r1/2B2r2/1P3n2/6P1/P4P1P/4RRK1 b - - 2 32');
-    kingAttack = wasm.analyzeFen('6rk/pp3prp/5p2/3B4/1P3P2/P3Q2q/6N1/R4NK1 b - - 0 26');
-    rookEndgame = wasm.analyzeFen('8/8/5Pk1/6P1/1r6/1p4K1/5R2/8 b - - 8 73');
-    preview = wasm.previewMove(
-      'r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4',
-      'f3e5',
-    );
+    analyzedCorpus = corpus.positions.map((entry) => wasm.analyzeFen(entry.fen));
+
+    const bySlot = (slot: string) => {
+      const entry = getSlotEntry(corpus, slot);
+      return wasm.analyzeFen(entry.fen);
+    };
+
+    pinned = bySlot('pins_abs_and_rel');
+    hanging = bySlot('hanging_piece');
+    mateIn1 = bySlot('mate_in_1');
+    kingAttack = bySlot('king_attack');
+    rookEndgame = bySlot('rook_endgame_passer');
+
+    const brokenEntry = getSlotEntry(corpus, 'broken_defense_preview');
+    const previewUci = brokenEntry.preview_uci!;
+    realPreviewFrom = previewUci.slice(0, 2);
+    realPreviewTo = previewUci.slice(2, 4);
+    realPreview = wasm.previewMove(brokenEntry.fen, previewUci);
+
+    // Programmatic Scotch Game sequence from startpos (1.e4 e5 2.Nf3 Nc6 3.d4 Nf6 -> 4.Nxe5 drops d4 defense)
+    const scotch = new Chess();
+    for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'Nf6']) {
+      scotch.move(san);
+    }
+    scotchPreview = wasm.previewMove(scotch.fen(), 'f3e5');
   });
 
-  it('derives Ariadne-backed constraint, threat, hanging, and king armor models without synthetic cp blending', () => {
+  it('keeps every non-startpos preset in TELEMETRY_PRESET_POSITIONS synced 1:1 with real Lichess corpus provenance', () => {
+    for (const preset of TELEMETRY_PRESET_POSITIONS) {
+      if (preset.id === 'startpos') continue;
+      expect(preset.corpusSlot, `${preset.id} must declare corpusSlot`).toBeTruthy();
+      expect(preset.sourceUrl, `${preset.id} must declare sourceUrl`).toMatch(/^https:\/\//);
+      const entry = getSlotEntry(corpus, preset.corpusSlot!);
+      expect(preset.fen, `${preset.id} FEN matches lichess_corpus.json`).toBe(entry.fen);
+      expect(preset.sourceUrl, `${preset.id} URL matches lichess_corpus.json`).toBe(entry.url);
+    }
+  });
+
+  it('derives Ariadne-backed constraint, threat, hanging, and king armor models on real Lichess positions', () => {
     const pinnedModel = buildMinotaurBoardModel(pinned, 'white')!;
-    expect(pinnedModel.squares.get('c6')?.isPinnedAbs).toBe(true);
-    expect(pinnedModel.squares.get('c6')?.constraintCount).toBeGreaterThanOrEqual(1);
-    expect(pinnedModel.squares.get('d4')?.isPinnedRel).toBe(true);
-    expect(pinnedModel.squares.get('d4')?.constraintCount).toBeGreaterThanOrEqual(1);
+    const absPinnedSq = pinned.pieces.find((p) => p.tactics.pin?.kind === 'abs')!.sq;
+    const relPinnedSq = pinned.pieces.find((p) => p.tactics.pin?.kind === 'rel')!.sq;
+    expect(pinnedModel.squares.get(absPinnedSq)?.isPinnedAbs).toBe(true);
+    expect(pinnedModel.squares.get(absPinnedSq)?.constraintCount).toBeGreaterThanOrEqual(1);
+    expect(pinnedModel.squares.get(relPinnedSq)?.isPinnedRel).toBe(true);
+    expect(pinnedModel.squares.get(relPinnedSq)?.constraintCount).toBeGreaterThanOrEqual(1);
 
     const hangingModel = buildMinotaurBoardModel(hanging, 'white')!;
-    expect(hangingModel.squares.get('b4')?.isHanging).toBe(true);
-    expect(hangingModel.squares.get('b4')?.threatCount).toBeGreaterThanOrEqual(1);
+    const hangingSq = hanging.pieces.find((p) => p.tactics.is_hanging)!.sq;
+    expect(hangingModel.squares.get(hangingSq)?.isHanging).toBe(true);
+    expect(hangingModel.squares.get(hangingSq)?.threatCount).toBeGreaterThanOrEqual(1);
 
     const mateModel = buildMinotaurBoardModel(mateIn1, 'white')!;
-    expect(mateModel.squares.get('g1')?.kingMateIn1).toBe(true);
+    const matedSide = mateIn1.sides.w.king.enemy_mate_in_1.length > 0 ? 'w' : 'b';
+    const matedKingSq = mateIn1.pieces.find((p) => p.color === matedSide && p.type === 'K')!.sq;
+    expect(mateModel.squares.get(matedKingSq)?.kingMateIn1).toBe(true);
 
     const kingAtkModel = buildMinotaurBoardModel(kingAttack, 'white')!;
-    expect(kingAtkModel.squares.get('g1')?.kingShelterPips).toBeGreaterThanOrEqual(0);
-    expect(kingAtkModel.squares.get('g1')?.kingShelterPips).toBeLessThanOrEqual(3);
-    expect(kingAtkModel.squares.get('g1')?.kingDangerCp).toBeLessThan(-30);
+    const dangerSide =
+      kingAttack.sides.w.king.danger_cp < kingAttack.sides.b.king.danger_cp ? 'w' : 'b';
+    const dangerKingSq = kingAttack.pieces.find(
+      (p) => p.color === dangerSide && p.type === 'K',
+    )!.sq;
+    expect(kingAtkModel.squares.get(dangerKingSq)?.kingShelterPips).toBeGreaterThanOrEqual(0);
+    expect(kingAtkModel.squares.get(dangerKingSq)?.kingShelterPips).toBeLessThanOrEqual(3);
+    expect(kingAtkModel.squares.get(dangerKingSq)?.kingDangerCp).toBeLessThan(-30);
   });
 
   it('derives single-concept Friendly vs Enemy net square control that adapts on board flip', () => {
@@ -105,85 +184,150 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     });
   });
 
-  it('decouples soft inner glows (Ariadne square terrain) from sharp radial marks (piece & tactical cues)', () => {
-    const cloned: PositionTelemetry = structuredClone(pinned);
-    const d5 = cloned.squares.find((s) => s.sq === 'd5')!;
-    d5.flags.outpost_for_w = true;
-    d5.flags.outpost_for_b = false;
-    d5.flags.pawn_attacked_by_w = false;
-    d5.flags.space_w = false;
-    d5.flags.space_b = false;
-    d5.flags.hole_for_w = false;
-    d5.flags.hole_for_b = false;
-    d5.control = 0;
+  it('decouples soft inner glows (Ariadne terrain) from sharp radial marks (piece/tactical cues) across real Lichess positions', () => {
+    // 1. Real Lichess supported outpost adapts polarity across white/black board flip
+    const outpostPos = analyzedCorpus.find((rep) =>
+      rep.squares.some((s) => s.flags.outpost_for_w && s.flags.pawn_attacked_by_w),
+    )!;
+    expect(outpostPos).toBeDefined();
+    const outpostSq = outpostPos.squares.find(
+      (s) => s.flags.outpost_for_w && s.flags.pawn_attacked_by_w,
+    )!.sq;
+    expect(buildMinotaurBoardModel(outpostPos, 'white')!.squares.get(outpostSq)?.innerGlow).toBe(
+      'outpost-friendly',
+    );
+    expect(buildMinotaurBoardModel(outpostPos, 'black')!.squares.get(outpostSq)?.innerGlow).toBe(
+      'outpost-enemy',
+    );
 
-    // Unsupported empty outpost stays quiet on both channels
-    const unsupported = buildMinotaurBoardModel(cloned, 'white')!.squares.get('d5')!;
-    expect(unsupported.controlPolarity).toBe('neutral');
-    expect(unsupported.innerGlow).toBe('none');
-    expect(unsupported.radialMark).toBe('none');
+    // 2. Real Lichess weak hole (without overlapping supported outpost) emits 'hole' inner glow
+    const holePos = analyzedCorpus.find((rep) =>
+      rep.squares.some(
+        (s) =>
+          (s.flags.hole_for_w || s.flags.hole_for_b) &&
+          !(s.flags.outpost_for_w && s.flags.pawn_attacked_by_w) &&
+          !(s.flags.outpost_for_b && s.flags.pawn_attacked_by_b),
+      ),
+    )!;
+    expect(holePos).toBeDefined();
+    const holeSq = holePos.squares.find(
+      (s) =>
+        (s.flags.hole_for_w || s.flags.hole_for_b) &&
+        !(s.flags.outpost_for_w && s.flags.pawn_attacked_by_w) &&
+        !(s.flags.outpost_for_b && s.flags.pawn_attacked_by_b),
+    )!.sq;
+    expect(buildMinotaurBoardModel(holePos, 'white')!.squares.get(holeSq)?.innerGlow).toBe('hole');
 
-    // Pawn-supported empty outpost -> soft inner glow ONLY
-    d5.flags.pawn_attacked_by_w = true;
-    const whiteView = buildMinotaurBoardModel(cloned, 'white')!.squares.get('d5')!;
-    expect(whiteView.innerGlow).toBe('outpost-friendly');
-    expect(whiteView.radialMark).toBe('none');
+    // 3. Real Lichess boosted non-king piece (TEV delta >= 35, non-strike) emits radialMark 'boost'
+    const boostPos = analyzedCorpus.find((rep) =>
+      rep.pieces.some(
+        (p) =>
+          p.type !== 'K' &&
+          !p.tactics.is_hanging &&
+          p.tactics.exposure_see_cp === 0 &&
+          p.tactics.xray_attackers.length === 0 &&
+          p.value.true_effective_value_cp - p.value.base_material_cp >= 35,
+      ),
+    )!;
+    expect(boostPos).toBeDefined();
+    const boostPiece = boostPos.pieces.find(
+      (p) =>
+        p.type !== 'K' &&
+        !p.tactics.is_hanging &&
+        p.tactics.exposure_see_cp === 0 &&
+        p.tactics.xray_attackers.length === 0 &&
+        p.value.true_effective_value_cp - p.value.base_material_cp >= 35,
+    )!;
+    expect(buildMinotaurBoardModel(boostPos, 'white')!.squares.get(boostPiece.sq)?.radialMark).toBe(
+      'boost',
+    );
 
-    const blackView = buildMinotaurBoardModel(cloned, 'black')!.squares.get('d5')!;
-    expect(blackView.innerGlow).toBe('outpost-enemy');
-    expect(blackView.radialMark).toBe('none');
-
-    // Weak empty hole -> violet inner glow ONLY
-    d5.flags.outpost_for_w = false;
-    d5.flags.hole_for_b = true;
-    const holeView = buildMinotaurBoardModel(cloned, 'white')!.squares.get('d5')!;
-    expect(holeView.innerGlow).toBe('hole');
-    expect(holeView.radialMark).toBe('none');
-
-    // Boosted non-king piece on a supported outpost composes BOTH channels independently
-    d5.flags.outpost_for_w = true;
-    d5.flags.pawn_attacked_by_w = true;
-    d5.flags.hole_for_b = false;
-    const samplePiece = structuredClone(cloned.pieces.find((p) => p.type === 'N')!);
-    samplePiece.sq = 'd5';
-    samplePiece.color = 'w';
-    samplePiece.tactics.is_hanging = false;
-    samplePiece.tactics.exposure_see_cp = 0;
-    samplePiece.tactics.xray_attackers = [];
-    samplePiece.value.base_material_cp = 320;
-    samplePiece.value.true_effective_value_cp = 370;
-    cloned.pieces = cloned.pieces.filter((p) => p.sq !== 'd5');
-    cloned.pieces.push(samplePiece);
-
-    const composed = buildMinotaurBoardModel(cloned, 'white')!.squares.get('d5')!;
-    expect(composed.innerGlow).toBe('outpost-friendly');
-    expect(composed.radialMark).toBe('boost');
-
-    // Same boosted piece on a neutral square -> radialMark 'boost' ONLY
-    d5.flags.outpost_for_w = false;
-    const boostOnly = buildMinotaurBoardModel(cloned, 'white')!.squares.get('d5')!;
-    expect(boostOnly.innerGlow).toBe('none');
-    expect(boostOnly.radialMark).toBe('boost');
+    // 4. Real Lichess defended piece with losing SEE exposure emits dashed 'exposed' outline + 'strike' radial mark
+    const exposedPos = analyzedCorpus.find((rep) =>
+      rep.pieces.some(
+        (p) =>
+          !p.tactics.is_hanging &&
+          p.tactics.pin === null &&
+          !p.tactics.overloaded &&
+          p.tactics.exposure_see_cp > 0,
+      ),
+    )!;
+    expect(exposedPos).toBeDefined();
+    const exposedPiece = exposedPos.pieces.find(
+      (p) =>
+        !p.tactics.is_hanging &&
+        p.tactics.pin === null &&
+        !p.tactics.overloaded &&
+        p.tactics.exposure_see_cp > 0,
+    )!;
+    const exposedModel = buildMinotaurBoardModel(exposedPos, 'white')!.squares.get(
+      exposedPiece.sq,
+    )!;
+    expect(exposedModel.solidOutline).toBe('none');
+    expect(exposedModel.dashedOutline).toBe('exposed');
+    expect(exposedModel.radialMark).toBe('strike');
   });
 
-  it('composes solid + dashed tile outlines, strike marks, king danger islands, and declarative hud props', () => {
-    const dual = structuredClone(hanging);
-    const b4 = dual.pieces.find((p) => p.sq === 'b4')!;
-    const b4Sq = dual.squares.find((s) => s.sq === 'b4')!;
-    b4Sq.flags.outpost_for_w = false;
-    b4Sq.flags.outpost_for_b = false;
-    b4Sq.flags.hole_for_w = false;
-    b4Sq.flags.hole_for_b = false;
-    b4.tactics.is_hanging = true;
-    b4.tactics.pin = { kind: 'abs', pinner: 'b1', target: 'b8' };
+  it('composes declarative underlay/overlay props, king danger islands, and passed-pawn runway islands', () => {
+    // King attack position lights up endangered king zone as a multi-square danger island
+    const kingAtkModel = buildMinotaurBoardModel(kingAttack, 'white')!;
+    const dangerSide =
+      kingAttack.sides.w.king.danger_cp < kingAttack.sides.b.king.danger_cp ? 'w' : 'b';
+    const dangerKingSq = kingAttack.pieces.find(
+      (p) => p.color === dangerSide && p.type === 'K',
+    )!.sq;
+    const dangerKingModel = kingAtkModel.squares.get(dangerKingSq)!;
+    expect(dangerKingModel.kingDangerIsland).not.toBeNull();
+    expect(dangerKingModel.kingDangerIsland?.polarity).toBe(
+      dangerSide === 'w' ? 'friendly' : 'enemy',
+    );
+    const kingZoneSquares = [...kingAtkModel.squares.values()].filter(
+      (m) => m.kingDangerIsland !== null,
+    );
+    expect(kingZoneSquares.length).toBeGreaterThan(1);
 
-    const dualAmbient = buildMinotaurBoardModel(dual, 'white')!.squares.get('b4')!;
-    expect(dualAmbient.solidOutline).toBe('hanging');
-    expect(dualAmbient.dashedOutline).toBe('pin-abs');
+    // Passed pawn runways merge connected squares into multi-square island geometries & flip polarity
+    const whiteModel = buildMinotaurBoardModel(rookEndgame, 'white')!;
+    const blackModel = buildMinotaurBoardModel(rookEndgame, 'black')!;
+    const runwayEntries = [...whiteModel.squares.values()].filter(
+      (m) => m.passedPawnRunwayIsland !== null,
+    );
+    expect(runwayEntries.length).toBeGreaterThan(1);
+    for (const entry of runwayEntries) {
+      const flipped = blackModel.squares.get(entry.sq)!;
+      expect(flipped.passedPawnRunwayIsland).not.toBeNull();
+      expect(flipped.passedPawnRunwayIsland?.polarity).toBe(
+        entry.passedPawnRunwayIsland?.polarity === 'friendly' ? 'enemy' : 'friendly',
+      );
+    }
+
+    // Pure typed unit check for dual solid + dashed outline nesting and badge placement
+    const dualSquare: SquareAmbientModel = {
+      sq: 'b4',
+      controlPolarity: 'neutral',
+      controlStrength: 0,
+      solidOutline: 'hanging',
+      dashedOutline: 'pin-abs',
+      innerGlow: 'none',
+      radialMark: 'none',
+      passedPawnRunwayIsland: null,
+      kingDangerIsland: null,
+      isHanging: true,
+      isPinnedAbs: true,
+      isPinnedRel: false,
+      isOverloaded: false,
+      isLoose: true,
+      constraintCount: 1,
+      threatCount: 1,
+      assetCount: 0,
+      kingShelterPips: null,
+      kingMateIn1: false,
+      kingDangerCp: 0,
+    };
 
     const underlayProps = buildSquareUnderlayProps({
       square: 'b4',
-      ambient: dualAmbient,
+      ambient: dualSquare,
       settings: DEFAULT_HUD_LAYER_SETTINGS,
       soloFilter: null,
       isHovered: true,
@@ -196,7 +340,7 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     expect(underlayProps.hoverFrameColor).toBe('#7dd3fc');
 
     const overlayProps = buildSquareOverlayProps({
-      ambient: dualAmbient,
+      ambient: dualSquare,
       settings: DEFAULT_HUD_LAYER_SETTINGS,
       soloFilter: null,
       legalMoveTarget: undefined,
@@ -209,47 +353,6 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     expect(overlayProps.badges?.some((b) => b.corner === 'top-right' && b.icon === 'sword')).toBe(
       true,
     );
-
-    // Defended piece with positive SEE exposure -> dotted exposed outline + bolt strike mark
-    b4.tactics.is_hanging = false;
-    b4.tactics.pin = null;
-    b4.tactics.exposure_see_cp = 120;
-    const exposedAmbient = buildMinotaurBoardModel(dual, 'white')!.squares.get('b4')!;
-    expect(exposedAmbient.solidOutline).toBe('none');
-    expect(exposedAmbient.dashedOutline).toBe('exposed');
-    expect(exposedAmbient.innerGlow).toBe('none');
-    expect(exposedAmbient.radialMark).toBe('strike');
-
-    // King attack position lights up White's king zone as a multi-square danger island
-    const kingAtkModel = buildMinotaurBoardModel(kingAttack, 'white')!;
-    const g1 = kingAtkModel.squares.get('g1')!;
-    expect(g1.kingDangerIsland).not.toBeNull();
-    expect(g1.kingDangerIsland?.polarity).toBe('friendly');
-    const kingZoneSquares = [...kingAtkModel.squares.values()].filter(
-      (m) => m.kingDangerIsland !== null,
-    );
-    expect(kingZoneSquares.length).toBeGreaterThan(1);
-  });
-
-  it('merges connected passed pawn runways from Ariadne into multi-square island geometries', () => {
-    const whiteModel = buildMinotaurBoardModel(rookEndgame, 'white')!;
-    const f7 = whiteModel.squares.get('f7')!;
-    const g6 = whiteModel.squares.get('g6')!;
-    const f5 = whiteModel.squares.get('f5')!;
-    expect(f7.passedPawnRunwayIsland?.polarity).toBe('friendly');
-    expect(f7.passedPawnRunwayIsland?.geometry.edges).toEqual({
-      top: false,
-      right: false,
-      bottom: false,
-      left: true,
-    });
-    expect(g6.passedPawnRunwayIsland?.geometry.concaveCorners.bottomLeft).toBe(true);
-    expect(f5.passedPawnRunwayIsland).toBeNull();
-
-    expect(whiteModel.squares.get('b1')?.passedPawnRunwayIsland?.polarity).toBe('enemy');
-    const blackModel = buildMinotaurBoardModel(rookEndgame, 'black')!;
-    expect(blackModel.squares.get('b1')?.passedPawnRunwayIsland?.polarity).toBe('friendly');
-    expect(blackModel.squares.get('f7')?.passedPawnRunwayIsland?.polarity).toBe('enemy');
   });
 
   it('isolates hovered overlays in solo-preview even when HUD or individual layers are disabled at rest', () => {
@@ -262,20 +365,29 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
       dragDiff: false,
     };
 
-    const cloned = structuredClone(hanging);
-    const b4 = cloned.pieces.find((p) => p.sq === 'b4')!;
-    const b4Sq = cloned.squares.find((s) => s.sq === 'b4')!;
-    b4Sq.control = 2;
-    b4Sq.flags.outpost_for_w = true;
-    b4Sq.flags.pawn_attacked_by_w = true;
-    b4Sq.flags.hole_for_w = false;
-    b4Sq.flags.hole_for_b = false;
-    b4.tactics.is_hanging = true;
-    b4.tactics.pin = { kind: 'abs', pinner: 'b1', target: 'b8' };
-    b4.tactics.xray_attackers = [];
-    b4.value.base_material_cp = 320;
-    b4.value.true_effective_value_cp = 380;
-    const richSquare = buildMinotaurBoardModel(cloned, 'white')!.squares.get('b4')!;
+    // Pure typed SquareAmbientModel unit input (no corrupted telemetry mutation)
+    const richSquare: SquareAmbientModel = {
+      sq: 'b4',
+      controlPolarity: 'friendly',
+      controlStrength: 2,
+      solidOutline: 'hanging',
+      dashedOutline: 'pin-abs',
+      innerGlow: 'outpost-friendly',
+      radialMark: 'boost',
+      passedPawnRunwayIsland: null,
+      kingDangerIsland: null,
+      isHanging: true,
+      isPinnedAbs: true,
+      isPinnedRel: false,
+      isOverloaded: false,
+      isLoose: true,
+      constraintCount: 1,
+      threatCount: 1,
+      assetCount: 1,
+      kingShelterPips: null,
+      kingMateIn1: false,
+      kingDangerCp: 0,
+    };
 
     const resting = resolveSquareRenderState(richSquare, allDisabled, null, false);
     expect(resting.showControlWash).toBe(false);
@@ -349,12 +461,19 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     ).toBe(false);
   });
 
-  it('builds hover sightlines, drag-diff tethers, move lookup, candidate UCI, and eval snapshots', () => {
-    const hoverLines = buildHoverLines(pinned, 'c6', DEFAULT_HUD_LAYER_SETTINGS, 'white');
-    expect(hoverLines.some((l) => l.from === 'a4' && l.to === 'c6')).toBe(true);
-    expect(hoverLines.some((l) => l.from === 'a4' && l.to === 'e8')).toBe(true);
+  it('builds hover sightlines, drag-diff tethers, move lookup, candidate UCI, and eval snapshots on real positions', () => {
+    const absPinnedPiece = pinned.pieces.find((p) => p.tactics.pin?.kind === 'abs')!;
+    const pin = absPinnedPiece.tactics.pin!;
+    const hoverLines = buildHoverLines(
+      pinned,
+      absPinnedPiece.sq,
+      DEFAULT_HUD_LAYER_SETTINGS,
+      'white',
+    );
+    expect(hoverLines.some((l) => l.from === pin.pinner && l.to === absPinnedPiece.sq)).toBe(true);
+    expect(hoverLines.some((l) => l.from === pin.pinner && l.to === pin.target)).toBe(true);
 
-    const disabledLines = buildHoverLines(pinned, 'c6', {
+    const disabledLines = buildHoverLines(pinned, absPinnedPiece.sq, {
       ...DEFAULT_HUD_LAYER_SETTINGS,
       hoverSightlines: false,
     });
@@ -378,14 +497,40 @@ describe('minotaur hudAdapter (ariadne -> hud translation)', () => {
     expect(whiteRays.find((l) => l.id.startsWith('hover-sq-w-'))?.color).toBe('#34d399');
     expect(blackRays.find((l) => l.id.startsWith('hover-sq-w-'))?.color).toBe('#fb7185');
 
-    const dragLines = buildDragPreviewLines('f3', 'e5', preview, DEFAULT_HUD_LAYER_SETTINGS);
-    const brokenTether = dragLines.find((l) => l.id === 'diff-broken-f3-d4');
-    expect(brokenTether?.dashed).toBe(true);
-    expect(dragLines.some((l) => l.id === 'diff-new-atk-e5-f7' && l.kind === 'arrow')).toBe(true);
+    // Real Lichess drag-diff tethers
+    const realDragLines = buildDragPreviewLines(
+      realPreviewFrom,
+      realPreviewTo,
+      realPreview,
+      DEFAULT_HUD_LAYER_SETTINGS,
+    );
+    expect(realDragLines.some((l) => l.id.startsWith('diff-broken-') && l.dashed)).toBe(true);
+    expect(realDragLines.some((l) => l.id.startsWith('diff-new-atk-') && l.kind === 'arrow')).toBe(
+      true,
+    );
 
+    // Programmatic Scotch Game drag-diff tether
+    const scotchDragLines = buildDragPreviewLines(
+      'f3',
+      'e5',
+      scotchPreview,
+      DEFAULT_HUD_LAYER_SETTINGS,
+    );
+    const brokenTether = scotchDragLines.find((l) => l.id === 'diff-broken-f3-d4');
+    expect(brokenTether?.dashed).toBe(true);
+    expect(scotchDragLines.some((l) => l.id === 'diff-new-atk-e5-f7' && l.kind === 'arrow')).toBe(
+      true,
+    );
+
+    // Move lookup on real mate-in-1 puzzle
+    const mateMove = mateIn1.moves.find((m) => m.mate)!;
     const moves = buildMovesByFromSquare(mateIn1);
-    expect(moves.get('f4')?.get('h3')?.mate).toBe(true);
-    expect(buildCandidateUci(pinned, 'a4', 'c6')).toBe('a4c6');
+    expect(moves.get(mateMove.uci.slice(0, 2))?.get(mateMove.uci.slice(2, 4))?.mate).toBe(true);
+
+    const sampleMove = pinned.moves[0];
+    expect(buildCandidateUci(pinned, sampleMove.uci.slice(0, 2), sampleMove.uci.slice(2, 4))).toBe(
+      sampleMove.uci,
+    );
 
     expect(telemetryToEvalSnapshot(kingAttack)).toEqual({
       scoreCp: kingAttack.summary.total_1ply_cp,

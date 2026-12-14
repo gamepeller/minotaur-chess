@@ -1,0 +1,1692 @@
+{
+  "schema_version": 1,
+  "license": "CC0-1.0",
+  "sources": [
+    "https://huggingface.co/datasets/Lichess/chess-puzzles",
+    "https://huggingface.co/datasets/Lichess/chess-position-evaluations"
+  ],
+  "seed": 20260401,
+  "count": 94,
+  "slots": {
+    "broken_defense_preview": "lichess-puzzle-6i13S",
+    "candidate_passed_pawn": "lichess-puzzle-w4s6I",
+    "closed_center_bad_bishop": "lichess-puzzle-GiYGO",
+    "connected_rooks_asymmetric": "lichess-puzzle-v6W8D",
+    "fianchetto_unopposed_bishop": "lichess-puzzle-GiYGO",
+    "french_bad_bishop": "lichess-puzzle-WAreJ",
+    "hanging_piece": "lichess-puzzle-T5v6F",
+    "king_attack": "lichess-puzzle-h18D1",
+    "masked_battery": "lichess-puzzle-GiYGO",
+    "masked_battery_king": "lichess-puzzle-27zv7",
+    "mate_in_1": "lichess-puzzle-2DVeh",
+    "material_imbalance_exchange": "lichess-puzzle-e70x4",
+    "opposite_bishops_endgame": "lichess-puzzle-9r66S",
+    "overloaded_multi_threat": "lichess-puzzle-051q4",
+    "pawn_endgame_inside_square": "lichess-puzzle-9T44F",
+    "pawn_endgame_opposition": "lichess-puzzle-8f6O4-ply2",
+    "pawn_endgame_outside_square": "lichess-puzzle-3g89d",
+    "pawnless_draw_endgame": "lichess-puzzle-59Z2G",
+    "pinned_pawn": "lichess-puzzle-GiYGO",
+    "pinned_piece_hce": "lichess-puzzle-G9591",
+    "pins_abs_and_rel": "lichess-puzzle-GiYGO",
+    "quiet_middlegame": "lichess-puzzle-GiYGO",
+    "rook_endgame_passer": "lichess-puzzle-V955u",
+    "skewer": "lichess-puzzle-z2311-ply2",
+    "supported_outpost": "lichess-puzzle-GiYGO",
+    "weak_hole": "lichess-puzzle-GiYGO",
+    "xray_threat": "lichess-puzzle-GiYGO"
+  },
+  "positions": [
+    {
+      "id": "lichess-eval-14960640",
+      "source": "lichess-eval",
+      "fen": "r2q1rk1/1b1n1ppp/p2bpn2/Ppp5/3P4/2NQ1NP1/1PP2PBP/R1B1R1K1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960640",
+      "eval_offset": 14960640,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960645",
+      "source": "lichess-eval",
+      "fen": "r5kr/p1p4p/1p1nn1pR/8/8/2N2N2/PPP2PP1/2KR4 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960645",
+      "eval_offset": 14960645,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960646",
+      "source": "lichess-eval",
+      "fen": "8/2k4R/8/8/3K4/8/8/Q7 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960646",
+      "eval_offset": 14960646,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960647",
+      "source": "lichess-eval",
+      "fen": "r6k/p2qprbp/1p6/1Pp2P2/3pPBQ1/P7/1NP3PP/1R4K1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960647",
+      "eval_offset": 14960647,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960653",
+      "source": "lichess-eval",
+      "fen": "r1b3k1/4rpbp/3p1np1/p1pP4/2P2PP1/1P2q2P/2Q1N1B1/1RBK1R2 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960653",
+      "eval_offset": 14960653,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960656",
+      "source": "lichess-eval",
+      "fen": "r3kb1r/pp3pp1/2ppbq1p/8/4P3/2NBQ3/PPP2PPP/2KR3R w kq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960656",
+      "eval_offset": 14960656,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960657",
+      "source": "lichess-eval",
+      "fen": "8/7R/1k6/8/3K4/8/8/Q7 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960657",
+      "eval_offset": 14960657,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960660",
+      "source": "lichess-eval",
+      "fen": "4r3/1p1Rrpk1/p2R2pp/8/4P1PP/5P2/PPP5/2K5 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960660",
+      "eval_offset": 14960660,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-14960661",
+      "source": "lichess-eval",
+      "fen": "r1b2k2/pp2n1RB/3bp3/2pp3r/3P1P2/2P1P3/PP1N3P/R3K3 w Q - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=14960661",
+      "eval_offset": 14960661,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-15927276",
+      "source": "lichess-eval",
+      "fen": "r2qkbnr/pp2pppp/2n5/1BpP1b2/4pB2/2N5/PPP2PPP/R2QK1NR b KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=15927276",
+      "eval_offset": 15927276,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-15927293",
+      "source": "lichess-eval",
+      "fen": "4r1k1/pp3ppp/8/5q1n/4N3/1PQ2P1P/PB3PK1/8 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=15927293",
+      "eval_offset": 15927293,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": [],
+      "preview_uci": "h5f4"
+    },
+    {
+      "id": "lichess-eval-1682321",
+      "source": "lichess-eval",
+      "fen": "rn1qkbnr/pp3ppp/2p1p3/3p1b2/8/1P2PN2/PBPP1PPP/RN1QKB1R w KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=1682321",
+      "eval_offset": 1682321,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-1682323",
+      "source": "lichess-eval",
+      "fen": "8/1PK5/6P1/5p2/8/4r3/8/4k3 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=1682323",
+      "eval_offset": 1682323,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-1682328",
+      "source": "lichess-eval",
+      "fen": "8/8/8/8/2B5/1NK5/8/1k6 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=1682328",
+      "eval_offset": 1682328,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-1682343",
+      "source": "lichess-eval",
+      "fen": "r1b2r2/ppp1qpk1/5n2/2p1p1B1/4P3/3P2Q1/PPP2PPP/R4RK1 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=1682343",
+      "eval_offset": 1682343,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-2172876",
+      "source": "lichess-eval",
+      "fen": "8/8/k7/2K5/Pp6/1P6/8/8 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=2172876",
+      "eval_offset": 2172876,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-2172887",
+      "source": "lichess-eval",
+      "fen": "rnb1kb1r/pp3ppp/2pp4/q7/3pPPn1/2NB4/PPPB2PP/R2QK1NR w KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=2172887",
+      "eval_offset": 2172887,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": [],
+      "preview_uci": "c3e2"
+    },
+    {
+      "id": "lichess-eval-2172897",
+      "source": "lichess-eval",
+      "fen": "r1bqkb1r/ppp3pp/3p3B/n3pp2/2B1P3/3P1N2/PPP2PPP/RN1QK2R b KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=2172897",
+      "eval_offset": 2172897,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-24612979",
+      "source": "lichess-eval",
+      "fen": "8/2k4p/1p4p1/p5P1/2K5/P7/7P/8 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=24612979",
+      "eval_offset": 24612979,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-24612984",
+      "source": "lichess-eval",
+      "fen": "rn1qkb1r/pp1bpppp/5n2/2p1N3/3P4/2N5/PPP2PPP/R1BQKB1R b KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=24612984",
+      "eval_offset": 24612984,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-24612998",
+      "source": "lichess-eval",
+      "fen": "3r1qk1/1pnr1p1p/p1b3p1/3pP3/5P2/1PN3P1/P1R2Q1P/3R1BK1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=24612998",
+      "eval_offset": 24612998,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-25705951",
+      "source": "lichess-eval",
+      "fen": "7k/8/n2K2p1/2P4p/5P2/6P1/7P/8 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=25705951",
+      "eval_offset": 25705951,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-25705952",
+      "source": "lichess-eval",
+      "fen": "8/4ppkp/3p1Bn1/R2P2p1/4P3/1N3P1P/2r3PK/8 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=25705952",
+      "eval_offset": 25705952,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-25705957",
+      "source": "lichess-eval",
+      "fen": "8/7Q/kp6/8/5KPB/7q/2P2P2/8 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=25705957",
+      "eval_offset": 25705957,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-29106605",
+      "source": "lichess-eval",
+      "fen": "r1b2rk1/pp3ppp/2n1pn2/8/1bBP1B2/2N2N2/PP3PPP/R4RK1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=29106605",
+      "eval_offset": 29106605,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-29106608",
+      "source": "lichess-eval",
+      "fen": "r2qkb1r/pp3ppp/2nppn2/8/2B1P1b1/2P2N2/PP2QPPP/RNB1K2R b KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=29106608",
+      "eval_offset": 29106608,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-29106613",
+      "source": "lichess-eval",
+      "fen": "1Nr3k1/p3bppp/2p1pn2/2p5/2NpPq2/1P1P4/P1P2PPP/R2Q1RK1 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=29106613",
+      "eval_offset": 29106613,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-32742899",
+      "source": "lichess-eval",
+      "fen": "5Q2/2p5/1p4p1/p5Rp/6k1/1BP3P1/PP1rq3/6K1 b - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=32742899",
+      "eval_offset": 32742899,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": [],
+      "preview_uci": "g4h3"
+    },
+    {
+      "id": "lichess-eval-32742911",
+      "source": "lichess-eval",
+      "fen": "Q7/p1B2p1r/2p1p1p1/1kNp2Pp/3P3P/7R/P1q1KP2/8 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=32742911",
+      "eval_offset": 32742911,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-32742914",
+      "source": "lichess-eval",
+      "fen": "r1bqr1k1/pp3ppp/2n2n2/8/3pN3/P2B4/1PP2PPP/R1BQ1RK1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=32742914",
+      "eval_offset": 32742914,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-32742918",
+      "source": "lichess-eval",
+      "fen": "4r1k1/1bp2pb1/pp1p1qn1/5N2/P2PP3/3B1P2/1P1N1K1Q/6R1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=32742918",
+      "eval_offset": 32742918,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-40928182",
+      "source": "lichess-eval",
+      "fen": "rnbqr1k1/pppp1pbp/5Bp1/8/4P3/1P4P1/P1PP1PBP/RN1QK1NR b KQ - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=40928182",
+      "eval_offset": 40928182,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-40928184",
+      "source": "lichess-eval",
+      "fen": "8/6kN/6p1/5pP1/3K1P2/6P1/8/8 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=40928184",
+      "eval_offset": 40928184,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-40928194",
+      "source": "lichess-eval",
+      "fen": "8/pp3kpp/6p1/8/PPp1p1P1/2Pr4/5KP1/2R5 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=40928194",
+      "eval_offset": 40928194,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": [],
+      "preview_uci": "c1e1"
+    },
+    {
+      "id": "lichess-eval-40928195",
+      "source": "lichess-eval",
+      "fen": "rn1qk2r/ppp1ppbp/3p2p1/5b2/2PPN3/5NP1/PP2PPBP/R1BQK2R b KQkq - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=40928195",
+      "eval_offset": 40928195,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-9338253",
+      "source": "lichess-eval",
+      "fen": "8/1p3Qbk/p1rBN1pp/3pP3/8/1P6/P4PP1/3q2K1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=9338253",
+      "eval_offset": 9338253,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-eval-9338254",
+      "source": "lichess-eval",
+      "fen": "r1bk3r/pp1n2pp/3pQ3/q5p1/5P2/2P1P3/P3N1PP/R4RK1 w - - 0 1",
+      "url": "https://huggingface.co/datasets/Lichess/chess-position-evaluations#row=9338254",
+      "eval_offset": 9338254,
+      "themes": [],
+      "opening_tags": [],
+      "setup_moves": [],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-051q4",
+      "source": "lichess-puzzle",
+      "fen": "r5r1/p1p2p1k/2p2p1p/3b1N2/7R/3n3P/PPP2PP1/R1B3K1 b - - 5 20",
+      "url": "https://lichess.org/training/051q4",
+      "puzzle_id": "051q4",
+      "game_id": "hfCVSbKg#39",
+      "game_url": "https://lichess.org/hfCVSbKg#39",
+      "rating": 1133,
+      "themes": [
+        "crushing",
+        "kingsideAttack",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "g4h4"
+      ],
+      "slots": [
+        "overloaded_multi_threat"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-05as7-ply2",
+      "source": "lichess-puzzle",
+      "fen": "1Q6/8/7p/5p1P/1K6/6P1/1q3k2/8 w - - 0 55",
+      "url": "https://lichess.org/training/05as7",
+      "puzzle_id": "05as7",
+      "game_id": "9k15E27j#107",
+      "game_url": "https://lichess.org/9k15E27j#107",
+      "rating": 830,
+      "themes": [
+        "crushing",
+        "endgame",
+        "queenEndgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "a3b4",
+        "a1b2"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-1PGbW",
+      "source": "lichess-puzzle",
+      "fen": "R7/8/8/6P1/3r4/1k2KP2/p7/8 b - - 1 58",
+      "url": "https://lichess.org/training/1PGbW",
+      "puzzle_id": "1PGbW",
+      "game_id": "C7vnj67i#115",
+      "game_url": "https://lichess.org/C7vnj67i#115",
+      "rating": 1306,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e2e3"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-1RIQT-ply2",
+      "source": "lichess-puzzle",
+      "fen": "4k3/8/3B4/4N2P/p7/1r1pP3/5P2/3R1K1r w - - 8 49",
+      "url": "https://lichess.org/training/1RIQT",
+      "puzzle_id": "1RIQT",
+      "game_id": "99q7B51s#95",
+      "game_url": "https://lichess.org/99q7B51s#95",
+      "rating": 838,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c4e5",
+        "h4h1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-1Tlfn",
+      "source": "lichess-puzzle",
+      "fen": "8/6p1/K7/8/6p1/8/2P2p2/1Q4k1 b - - 4 65",
+      "url": "https://lichess.org/training/1Tlfn",
+      "puzzle_id": "1Tlfn",
+      "game_id": "MYfkreap#129",
+      "game_url": "https://lichess.org/MYfkreap#129",
+      "rating": 987,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b7b1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-1X87A-ply2",
+      "source": "lichess-puzzle",
+      "fen": "3k1b2/p4p2/1P1p4/5p2/5qp1/1P2R3/P4P2/R2Q1K1r w - - 1 28",
+      "url": "https://lichess.org/training/1X87A",
+      "puzzle_id": "1X87A",
+      "game_id": "a1hmemJW#53",
+      "game_url": "https://lichess.org/a1hmemJW#53",
+      "rating": 2000,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c5b6",
+        "h8h1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-27zv7",
+      "source": "lichess-puzzle",
+      "fen": "6k1/1b5p/p1p1p3/3q1p2/1P1B4/P3P1P1/6QP/6K1 b - - 2 38",
+      "url": "https://lichess.org/training/27zv7",
+      "puzzle_id": "27zv7",
+      "game_id": "XoGYTp2i#75",
+      "game_url": "https://lichess.org/XoGYTp2i#75",
+      "rating": 1304,
+      "themes": [
+        "crushing",
+        "discoveredAttack",
+        "endgame",
+        "long"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b2g2"
+      ],
+      "slots": [
+        "masked_battery_king"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-2DVeh",
+      "source": "lichess-puzzle",
+      "fen": "7k/p5p1/5n2/2p5/P2R3P/6p1/6P1/4rR1K b - - 2 32",
+      "url": "https://lichess.org/training/2DVeh",
+      "puzzle_id": "2DVeh",
+      "game_id": "s3U6k0u2#63",
+      "game_url": "https://lichess.org/s3U6k0u2#63",
+      "rating": 400,
+      "themes": [
+        "endgame",
+        "hangingPiece",
+        "mate",
+        "mateIn1",
+        "oneMove"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f5f1"
+      ],
+      "slots": [
+        "mate_in_1"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-3174a",
+      "source": "lichess-puzzle",
+      "fen": "8/8/1K6/2R5/2P2k2/7p/2r5/8 b - - 1 51",
+      "url": "https://lichess.org/training/3174a",
+      "puzzle_id": "3174a",
+      "game_id": "f2stVg5C#101",
+      "game_url": "https://lichess.org/f2stVg5C#101",
+      "rating": 2605,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b7b6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-3C2v2-ply2",
+      "source": "lichess-puzzle",
+      "fen": "6k1/5p1p/1P4p1/3B4/2P2n2/5P1P/P7/1R3K1r w - - 1 39",
+      "url": "https://lichess.org/training/3C2v2",
+      "puzzle_id": "3C2v2",
+      "game_id": "j4M4oIBb#75",
+      "game_url": "https://lichess.org/j4M4oIBb#75",
+      "rating": 1129,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b5b6",
+        "h2h1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-3g89d",
+      "source": "lichess-puzzle",
+      "fen": "8/3P1k2/8/5K2/p5P1/8/8/8 b - - 0 53",
+      "url": "https://lichess.org/training/3g89d",
+      "puzzle_id": "3g89d",
+      "game_id": "EFVtDoKy#105",
+      "game_url": "https://lichess.org/EFVtDoKy#105",
+      "rating": 2159,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d6d7"
+      ],
+      "slots": [
+        "pawn_endgame_outside_square"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-4F57g-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/6p1/p3k3/1p3p2/1P3P1P/P7/5K2/8 w - - 1 39",
+      "url": "https://lichess.org/training/4F57g",
+      "puzzle_id": "4F57g",
+      "game_id": "HIdRk0co#75",
+      "game_url": "https://lichess.org/HIdRk0co#75",
+      "rating": 2018,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f3f4",
+        "f6e6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-59Z2G",
+      "source": "lichess-puzzle",
+      "fen": "8/5k2/2r1p2p/4R1p1/3B2K1/8/8/8 b - - 1 45",
+      "url": "https://lichess.org/training/59Z2G",
+      "puzzle_id": "59Z2G",
+      "game_id": "NnaPpA0Y#89",
+      "game_url": "https://lichess.org/NnaPpA0Y#89",
+      "rating": 1288,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f3g4"
+      ],
+      "slots": [
+        "pawnless_draw_endgame"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-60FZA",
+      "source": "lichess-puzzle",
+      "fen": "r1b3k1/1p1nqpb1/p2p2p1/2pP3p/P1P5/2NBnN1P/1P1Q2P1/4RR1K b - - 1 18",
+      "url": "https://lichess.org/training/60FZA",
+      "puzzle_id": "60FZA",
+      "game_id": "OpBhneBN#35",
+      "game_url": "https://lichess.org/OpBhneBN#35",
+      "rating": 1489,
+      "themes": [
+        "advantage",
+        "master",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [
+        "Kings_Indian_Defense",
+        "Kings_Indian_Defense_Orthodox_Variation"
+      ],
+      "setup_moves": [
+        "a1e1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-6i13S",
+      "source": "lichess-puzzle",
+      "fen": "2k5/6p1/N1p3r1/1p2B3/1P1P4/7r/P3K3/2R5 b - - 0 37",
+      "url": "https://lichess.org/training/6i13S",
+      "puzzle_id": "6i13S",
+      "game_id": "lbMUInJQ#73",
+      "game_url": "https://lichess.org/lbMUInJQ#73",
+      "rating": 1766,
+      "themes": [
+        "advantage",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d3d4"
+      ],
+      "slots": [
+        "broken_defense_preview"
+      ],
+      "preview_uci": "g6g2"
+    },
+    {
+      "id": "lichess-puzzle-80N6f",
+      "source": "lichess-puzzle",
+      "fen": "8/5p2/1k2p1p1/p3P1P1/1p1K1P2/1PP5/8/8 b - - 0 45",
+      "url": "https://lichess.org/training/80N6f",
+      "puzzle_id": "80N6f",
+      "game_id": "k6e0VasR#89",
+      "game_url": "https://lichess.org/k6e0VasR#89",
+      "rating": 1543,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pawnEndgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c2c3"
+      ],
+      "slots": [],
+      "preview_uci": "a5a4"
+    },
+    {
+      "id": "lichess-puzzle-82N9B",
+      "source": "lichess-puzzle",
+      "fen": "8/4k3/6K1/p2p1P2/4p3/1P2P3/P7/8 b - - 2 43",
+      "url": "https://lichess.org/training/82N9B",
+      "puzzle_id": "82N9B",
+      "game_id": "a5NgUC54#85",
+      "game_url": "https://lichess.org/a5NgUC54#85",
+      "rating": 2162,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "h5g6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-82N9B-ply2",
+      "source": "lichess-puzzle",
+      "fen": "5k2/8/6K1/p2p1P2/4p3/1P2P3/P7/8 w - - 3 44",
+      "url": "https://lichess.org/training/82N9B",
+      "puzzle_id": "82N9B",
+      "game_id": "a5NgUC54#85",
+      "game_url": "https://lichess.org/a5NgUC54#85",
+      "rating": 2162,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "h5g6",
+        "e7f8"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-83D9t",
+      "source": "lichess-puzzle",
+      "fen": "4k1r1/1b3p2/p3p2q/1p5p/1P1B1n1N/P2P3P/2Q1R2K/8 w - - 3 38",
+      "url": "https://lichess.org/training/83D9t",
+      "puzzle_id": "83D9t",
+      "game_id": "7lCgyM1P/black#74",
+      "game_url": "https://lichess.org/7lCgyM1P/black#74",
+      "rating": 2583,
+      "themes": [
+        "middlegame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d5f4"
+      ],
+      "slots": [],
+      "preview_uci": "c2c7"
+    },
+    {
+      "id": "lichess-puzzle-8f6O4-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/8/6K1/7p/6kP/8/8/8 w - - 2 53",
+      "url": "https://lichess.org/training/8f6O4",
+      "puzzle_id": "8f6O4",
+      "game_id": "zXNmtkqm#103",
+      "game_url": "https://lichess.org/zXNmtkqm#103",
+      "rating": 590,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pawnEndgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f6g6",
+        "f4g4"
+      ],
+      "slots": [
+        "pawn_endgame_opposition"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-9T44F",
+      "source": "lichess-puzzle",
+      "fen": "8/1K6/8/p1P5/P1k5/8/8/8 b - - 0 47",
+      "url": "https://lichess.org/training/9T44F",
+      "puzzle_id": "9T44F",
+      "game_id": "zMzND8mY#93",
+      "game_url": "https://lichess.org/zMzND8mY#93",
+      "rating": 788,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pawnEndgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b6b7"
+      ],
+      "slots": [
+        "pawn_endgame_inside_square"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-9r66S",
+      "source": "lichess-puzzle",
+      "fen": "8/p2b4/3P4/2P5/8/P2k3p/4p2K/4B3 b - - 9 52",
+      "url": "https://lichess.org/training/9r66S",
+      "puzzle_id": "9r66S",
+      "game_id": "PfPXsoWB#103",
+      "game_url": "https://lichess.org/PfPXsoWB#103",
+      "rating": 2696,
+      "themes": [
+        "bishopEndgame",
+        "crushing",
+        "endgame",
+        "long"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b4e1"
+      ],
+      "slots": [
+        "opposite_bishops_endgame"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-ARLab-ply2",
+      "source": "lichess-puzzle",
+      "fen": "R7/2B5/8/5k2/3b4/8/1K6/r7 w - - 8 61",
+      "url": "https://lichess.org/training/ARLab",
+      "puzzle_id": "ARLab",
+      "game_id": "q9HmGUCi#119",
+      "game_url": "https://lichess.org/q9HmGUCi#119",
+      "rating": 1023,
+      "themes": [
+        "crushing",
+        "discoveredAttack",
+        "endgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b3b2",
+        "a7d4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-BJffe",
+      "source": "lichess-puzzle",
+      "fen": "1N2r1k1/1B3p1n/p2p1q1P/6p1/3Q4/1P6/P7/K2R4 b - - 0 34",
+      "url": "https://lichess.org/training/BJffe",
+      "puzzle_id": "BJffe",
+      "game_id": "ukUIOZxi#67",
+      "game_url": "https://lichess.org/ukUIOZxi#67",
+      "rating": 1551,
+      "themes": [
+        "middlegame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c6b8"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-C2m0j",
+      "source": "lichess-puzzle",
+      "fen": "2b5/6k1/8/P2P4/6p1/5p2/3K4/7B b - - 2 50",
+      "url": "https://lichess.org/training/C2m0j",
+      "puzzle_id": "C2m0j",
+      "game_id": "mYszQkld#99",
+      "game_url": "https://lichess.org/mYszQkld#99",
+      "rating": 2525,
+      "themes": [
+        "bishopEndgame",
+        "crushing",
+        "endgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c2d2"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-D3P7K",
+      "source": "lichess-puzzle",
+      "fen": "8/5p2/5k2/6p1/p2K2P1/P7/1P6/8 b - - 1 54",
+      "url": "https://lichess.org/training/D3P7K",
+      "puzzle_id": "D3P7K",
+      "game_id": "aYcNCtE3#107",
+      "game_url": "https://lichess.org/aYcNCtE3#107",
+      "rating": 2000,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c4d4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-EywRq",
+      "source": "lichess-puzzle",
+      "fen": "1r6/5p2/3N1P1k/R6p/6p1/6P1/2n2P1P/6K1 b - - 2 35",
+      "url": "https://lichess.org/training/EywRq",
+      "puzzle_id": "EywRq",
+      "game_id": "UStGxjVo#69",
+      "game_url": "https://lichess.org/UStGxjVo#69",
+      "rating": 1801,
+      "themes": [
+        "crushing",
+        "discoveredAttack",
+        "endgame",
+        "veryLong"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e4d6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-F6l04",
+      "source": "lichess-puzzle",
+      "fen": "5k2/8/3N3R/7p/1P1K4/p7/5r2/8 b - - 3 44",
+      "url": "https://lichess.org/training/F6l04",
+      "puzzle_id": "F6l04",
+      "game_id": "D6HLMJK4#87",
+      "game_url": "https://lichess.org/D6HLMJK4#87",
+      "rating": 2685,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f5d6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-G9591",
+      "source": "lichess-puzzle",
+      "fen": "8/4r3/5k2/3P1b2/B2K3p/5R2/8/8 b - - 3 47",
+      "url": "https://lichess.org/training/G9591",
+      "puzzle_id": "G9591",
+      "game_id": "TViyIxVA#93",
+      "game_url": "https://lichess.org/TViyIxVA#93",
+      "rating": 790,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e3f3"
+      ],
+      "slots": [
+        "pinned_piece_hce"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-GiYGO",
+      "source": "lichess-puzzle",
+      "fen": "r4rk1/p1p4p/p2p4/3Pbpq1/5R2/P1N4P/1PPQ2P1/5RK1 w - - 4 22",
+      "url": "https://lichess.org/training/GiYGO",
+      "puzzle_id": "GiYGO",
+      "game_id": "qR6q1piN/black#42",
+      "game_url": "https://lichess.org/qR6q1piN/black#42",
+      "rating": 1470,
+      "themes": [
+        "advantage",
+        "middlegame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "g7e5"
+      ],
+      "slots": [
+        "pins_abs_and_rel",
+        "pinned_pawn",
+        "masked_battery",
+        "xray_threat",
+        "closed_center_bad_bishop",
+        "fianchetto_unopposed_bishop",
+        "supported_outpost",
+        "weak_hole",
+        "quiet_middlegame"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-J167P",
+      "source": "lichess-puzzle",
+      "fen": "8/1p3p2/1P6/p7/6k1/1P2K3/P7/8 b - - 5 47",
+      "url": "https://lichess.org/training/J167P",
+      "puzzle_id": "J167P",
+      "game_id": "LbiKCI0y#93",
+      "game_url": "https://lichess.org/LbiKCI0y#93",
+      "rating": 2879,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e4e3"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-N1Ihh",
+      "source": "lichess-puzzle",
+      "fen": "r1b2k1r/pp2pp1p/6p1/8/2B5/1P3P2/P4P1P/b1BR2K1 w - - 0 15",
+      "url": "https://lichess.org/training/N1Ihh",
+      "puzzle_id": "N1Ihh",
+      "game_id": "MPvxSibk/black#28",
+      "game_url": "https://lichess.org/MPvxSibk/black#28",
+      "rating": 1854,
+      "themes": [
+        "advantage",
+        "long",
+        "middlegame"
+      ],
+      "opening_tags": [
+        "Kings_Indian_Defense",
+        "Kings_Indian_Defense_Other_variations"
+      ],
+      "setup_moves": [
+        "g7a1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-N7N2b-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/6p1/p6p/P1k1p2P/P3P1P1/5K2/8/8 w - - 13 52",
+      "url": "https://lichess.org/training/N7N2b",
+      "puzzle_id": "N7N2b",
+      "game_id": "SCEeh61b#101",
+      "game_url": "https://lichess.org/SCEeh61b#101",
+      "rating": 2146,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pawnEndgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e3f3",
+        "c6c5"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-Pa4mx",
+      "source": "lichess-puzzle",
+      "fen": "r2k1b1r/pbp2pp1/1p5p/4N3/3P1P2/4K1P1/PPPBQ2q/R4R2 b - - 1 19",
+      "url": "https://lichess.org/training/Pa4mx",
+      "puzzle_id": "Pa4mx",
+      "game_id": "RvyuLg3g#37",
+      "game_url": "https://lichess.org/RvyuLg3g#37",
+      "rating": 1324,
+      "themes": [
+        "advantage",
+        "long",
+        "middlegame"
+      ],
+      "opening_tags": [
+        "French_Defense",
+        "French_Defense_Mediterranean_Defense"
+      ],
+      "setup_moves": [
+        "f2e3"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-T5v6F",
+      "source": "lichess-puzzle",
+      "fen": "8/7p/3K4/2p5/2b5/2N2P1P/1k4P1/8 b - - 1 47",
+      "url": "https://lichess.org/training/T5v6F",
+      "puzzle_id": "T5v6F",
+      "game_id": "lNaavl6X#93",
+      "game_url": "https://lichess.org/lNaavl6X#93",
+      "rating": 1339,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pin"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e5d6"
+      ],
+      "slots": [
+        "hanging_piece"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-V955u",
+      "source": "lichess-puzzle",
+      "fen": "8/p2r4/p2P3p/P1B1k1p1/1P2p1P1/4K2P/1b1R4/8 b - - 2 39",
+      "url": "https://lichess.org/training/V955u",
+      "puzzle_id": "V955u",
+      "game_id": "orxQObvR#77",
+      "game_url": "https://lichess.org/orxQObvR#77",
+      "rating": 1348,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d1d2"
+      ],
+      "slots": [
+        "rook_endgame_passer"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-WAreJ",
+      "source": "lichess-puzzle",
+      "fen": "r3k1n1/pbppq1r1/1p2pN2/4P2p/2Pn1Bp1/P2B2P1/1P3P1P/R2Q1RK1 b q - 5 19",
+      "url": "https://lichess.org/training/WAreJ",
+      "puzzle_id": "WAreJ",
+      "game_id": "jVp7uRsT#37",
+      "game_url": "https://lichess.org/jVp7uRsT#37",
+      "rating": 1093,
+      "themes": [
+        "crushing",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [
+        "French_Defense",
+        "French_Defense_Mediterranean_Defense"
+      ],
+      "setup_moves": [
+        "e4f6"
+      ],
+      "slots": [
+        "french_bad_bishop"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-YyG1g",
+      "source": "lichess-puzzle",
+      "fen": "r3r1k1/1R3p1p/p4p1B/6p1/2Q2n1q/7P/P3BPP1/4R1K1 b - - 4 27",
+      "url": "https://lichess.org/training/YyG1g",
+      "puzzle_id": "YyG1g",
+      "game_id": "SmIUuew8#53",
+      "game_url": "https://lichess.org/SmIUuew8#53",
+      "rating": 1892,
+      "themes": [
+        "crushing",
+        "kingsideAttack",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b1b7"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-ZrieZ",
+      "source": "lichess-puzzle",
+      "fen": "2k4r/ppp3p1/8/3P1R1p/7q/P6r/1P2Q2B/R6K b - - 0 31",
+      "url": "https://lichess.org/training/ZrieZ",
+      "puzzle_id": "ZrieZ",
+      "game_id": "r94wMSwq#61",
+      "game_url": "https://lichess.org/r94wMSwq#61",
+      "rating": 1277,
+      "themes": [
+        "middlegame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f1f5"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-c5y0T",
+      "source": "lichess-puzzle",
+      "fen": "r5k1/1p3p1p/p2p2p1/2pPr2n/P3P2q/2N2Q2/1P3P2/R3RNK1 b - - 1 22",
+      "url": "https://lichess.org/training/c5y0T",
+      "puzzle_id": "c5y0T",
+      "game_id": "rINuoxE9#43",
+      "game_url": "https://lichess.org/rINuoxE9#43",
+      "rating": 1404,
+      "themes": [
+        "crushing",
+        "kingsideAttack",
+        "long",
+        "middlegame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d2f1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-d3V2L",
+      "source": "lichess-puzzle",
+      "fen": "6k1/6P1/1P5P/8/3B2K1/1r6/8/8 b - - 0 81",
+      "url": "https://lichess.org/training/d3V2L",
+      "puzzle_id": "d3V2L",
+      "game_id": "SxEIYLsF#161",
+      "game_url": "https://lichess.org/SxEIYLsF#161",
+      "rating": 1182,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "veryLong"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "h5h6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-e70x4",
+      "source": "lichess-puzzle",
+      "fen": "8/p7/4p1P1/5k2/1P1P4/1K3N2/1P6/7r b - - 2 45",
+      "url": "https://lichess.org/training/e70x4",
+      "puzzle_id": "e70x4",
+      "game_id": "SnREnkBG#89",
+      "game_url": "https://lichess.org/SnREnkBG#89",
+      "rating": 1182,
+      "themes": [
+        "crushing",
+        "endgame",
+        "long",
+        "pin"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "h2f3"
+      ],
+      "slots": [
+        "material_imbalance_exchange"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-h18D1",
+      "source": "lichess-puzzle",
+      "fen": "2r5/5p1k/p2q3p/1p1N1b2/5P2/1P5P/P5QK/6R1 b - - 2 30",
+      "url": "https://lichess.org/training/h18D1",
+      "puzzle_id": "h18D1",
+      "game_id": "ZjXwMCqH#59",
+      "game_url": "https://lichess.org/ZjXwMCqH#59",
+      "rating": 1399,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "d2g2"
+      ],
+      "slots": [
+        "king_attack"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-i7g2l",
+      "source": "lichess-puzzle",
+      "fen": "2r5/8/8/5p2/3k3P/P5P1/5P2/3B2K1 b - - 2 44",
+      "url": "https://lichess.org/training/i7g2l",
+      "puzzle_id": "i7g2l",
+      "game_id": "doQTpImx#87",
+      "game_url": "https://lichess.org/doQTpImx#87",
+      "rating": 656,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "a4d1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-k8Ok5",
+      "source": "lichess-puzzle",
+      "fen": "6k1/1p2b1p1/2b1P2p/p4P2/2P5/4K3/7P/1N4R1 b - - 0 37",
+      "url": "https://lichess.org/training/k8Ok5",
+      "puzzle_id": "k8Ok5",
+      "game_id": "stApHDhJ#73",
+      "game_url": "https://lichess.org/stApHDhJ#73",
+      "rating": 1122,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c3c4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-n1S3V",
+      "source": "lichess-puzzle",
+      "fen": "8/7p/3n3k/5p2/3P1P2/2P4P/1R1KB1r1/8 b - - 4 43",
+      "url": "https://lichess.org/training/n1S3V",
+      "puzzle_id": "n1S3V",
+      "game_id": "QSVdaCE5#85",
+      "game_url": "https://lichess.org/QSVdaCE5#85",
+      "rating": 1447,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b5e2"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-n1y4S-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/8/8/1p2k3/1p2P3/5p2/3K1P1P/8 w - - 2 46",
+      "url": "https://lichess.org/training/n1y4S",
+      "puzzle_id": "n1y4S",
+      "game_id": "j2z63foY#89",
+      "game_url": "https://lichess.org/j2z63foY#89",
+      "rating": 1383,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pawnEndgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e1d2",
+        "e6e5"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-n9k6S-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/1p5p/2p2K2/2P4k/p1P5/P4p1P/1P3P2/8 w - - 1 36",
+      "url": "https://lichess.org/training/n9k6S",
+      "puzzle_id": "n9k6S",
+      "game_id": "24iN2fh2#69",
+      "game_url": "https://lichess.org/24iN2fh2#69",
+      "rating": 1284,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pawnEndgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f5f6",
+        "h6h5"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-u5s3L",
+      "source": "lichess-puzzle",
+      "fen": "1R6/1P5p/1K6/7k/8/5p2/7P/2r5 b - - 1 52",
+      "url": "https://lichess.org/training/u5s3L",
+      "puzzle_id": "u5s3L",
+      "game_id": "whGMaqpv#103",
+      "game_url": "https://lichess.org/whGMaqpv#103",
+      "rating": 1808,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b5b6"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-u827C",
+      "source": "lichess-puzzle",
+      "fen": "8/8/3p1k1p/3P4/6K1/3B4/1p6/8 b - - 2 46",
+      "url": "https://lichess.org/training/u827C",
+      "puzzle_id": "u827C",
+      "game_id": "0CwFtHet#91",
+      "game_url": "https://lichess.org/0CwFtHet#91",
+      "rating": 1211,
+      "themes": [
+        "bishopEndgame",
+        "crushing",
+        "endgame",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "f4g4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-v6W8D",
+      "source": "lichess-puzzle",
+      "fen": "2k5/3R4/1P4p1/2NK3p/8/7P/P1P1r1r1/8 b - - 6 39",
+      "url": "https://lichess.org/training/v6W8D",
+      "puzzle_id": "v6W8D",
+      "game_id": "2uvMIOGI#77",
+      "game_url": "https://lichess.org/2uvMIOGI#77",
+      "rating": 1238,
+      "themes": [
+        "crushing",
+        "discoveredAttack",
+        "endgame",
+        "long"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e4d5"
+      ],
+      "slots": [
+        "connected_rooks_asymmetric"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-w255U",
+      "source": "lichess-puzzle",
+      "fen": "8/8/3k4/2p3p1/2P3P1/r3RK2/8/8 b - - 3 48",
+      "url": "https://lichess.org/training/w255U",
+      "puzzle_id": "w255U",
+      "game_id": "wvtEJ2Is#95",
+      "game_url": "https://lichess.org/wvtEJ2Is#95",
+      "rating": 522,
+      "themes": [
+        "endgame"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e4e3"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-w4s6I",
+      "source": "lichess-puzzle",
+      "fen": "7n/5p1k/4p1p1/3b3p/1P1PPP1P/r5P1/2Q2K2/8 b - - 0 31",
+      "url": "https://lichess.org/training/w4s6I",
+      "puzzle_id": "w4s6I",
+      "game_id": "nehWarg5#61",
+      "game_url": "https://lichess.org/nehWarg5#61",
+      "rating": 1214,
+      "themes": [
+        "crushing",
+        "endgame",
+        "pin",
+        "short"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "e3e4"
+      ],
+      "slots": [
+        "candidate_passed_pawn"
+      ]
+    },
+    {
+      "id": "lichess-puzzle-wBnqe",
+      "source": "lichess-puzzle",
+      "fen": "3r2k1/pp4bp/2p3p1/7n/2P5/P1N1P2P/1P1r1P1B/1R1R2K1 b - - 4 19",
+      "url": "https://lichess.org/training/wBnqe",
+      "puzzle_id": "wBnqe",
+      "game_id": "0FlPFPJo#37",
+      "game_url": "https://lichess.org/0FlPFPJo#37",
+      "rating": 1550,
+      "themes": [
+        "crushing",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [
+        "Kings_Indian_Defense",
+        "Kings_Indian_Defense_Other_variations"
+      ],
+      "setup_moves": [
+        "f1d1"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-y6G2A",
+      "source": "lichess-puzzle",
+      "fen": "1k6/1p6/2p5/7p/1R3K2/4N2r/8/8 b - - 1 44",
+      "url": "https://lichess.org/training/y6G2A",
+      "puzzle_id": "y6G2A",
+      "game_id": "Z4fdaQKf#87",
+      "game_url": "https://lichess.org/Z4fdaQKf#87",
+      "rating": 901,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "b3b4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-yFE3Z",
+      "source": "lichess-puzzle",
+      "fen": "r2q3r/1p1knQ2/p1p1p2p/3p2p1/3b4/BPNB4/P1P2PPP/R5K1 w - - 0 16",
+      "url": "https://lichess.org/training/yFE3Z",
+      "puzzle_id": "yFE3Z",
+      "game_id": "EX6ihR17/black#30",
+      "game_url": "https://lichess.org/EX6ihR17/black#30",
+      "rating": 1809,
+      "themes": [
+        "advantage",
+        "middlegame",
+        "short"
+      ],
+      "opening_tags": [
+        "French_Defense",
+        "French_Defense_St_George_Defense"
+      ],
+      "setup_moves": [
+        "g7d4"
+      ],
+      "slots": []
+    },
+    {
+      "id": "lichess-puzzle-z2311-ply2",
+      "source": "lichess-puzzle",
+      "fen": "8/3k3p/2rp2p1/p2N4/2K4P/P4P2/8/2R5 w - - 2 45",
+      "url": "https://lichess.org/training/z2311",
+      "puzzle_id": "z2311",
+      "game_id": "i3kNqm16#87",
+      "game_url": "https://lichess.org/i3kNqm16#87",
+      "rating": 1052,
+      "themes": [
+        "crushing",
+        "endgame",
+        "short",
+        "skewer"
+      ],
+      "opening_tags": [],
+      "setup_moves": [
+        "c3d5",
+        "b6c6"
+      ],
+      "slots": [
+        "skewer"
+      ]
+    }
+  ]
+}

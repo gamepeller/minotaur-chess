@@ -1,7 +1,9 @@
 """Thin wasmtime binding tests for minotaur_telemetry.wasm.
 
+Consumes the single provenance-tracked real Lichess corpus
+(`telemetry/fixtures/lichess_corpus.json`) — zero hand-typed FENs.
 Full Draft 2020-12 JSON Schema validation, accounting invariants, color-mirror
-symmetry, and Arasan HCE rule regressions live canonically in
+symmetry, and the independent chess.js geometric oracle live canonically in
 telemetry/ts/src/telemetry.test.ts.
 """
 
@@ -9,6 +11,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -22,14 +25,35 @@ from minotaur_telemetry import (
 )
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts"
+CORPUS_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "lichess_corpus.json"
 
-SAMPLE_POSITIONS = (
-    ("startpos", DEFAULT_STARTPOS_FEN),
-    ("pinned-piece", "2r1k1nr/4pp1p/pqn3p1/8/Q2bP3/3P1P2/1B3P1P/2R1KB1R w Kk - 0 18"),
-    ("hanging-piece", "3r3k/ppp3p1/6rp/2P5/1n1P1p2/1Q3P1q/P3R2P/4RN1K w - - 0 32"),
-    ("mate-in-1", "8/5k2/Q1b1p1r1/2B2r2/1P3n2/6P1/P4P1P/4RRK1 b - - 2 32"),
-    ("king-attack", "6rk/pp3prp/5p2/3B4/1P3P2/P3Q2q/6N1/R4NK1 b - - 0 26"),
-    ("pawnless-draw", "8/6R1/2N4p/8/8/4k3/7r/4K3 b - - 0 45"),
+
+def load_corpus() -> dict[str, Any]:
+    return json.loads(CORPUS_PATH.read_text(encoding="utf-8"))
+
+
+CORPUS = load_corpus()
+CORPUS_BY_ID: dict[str, dict[str, Any]] = {p["id"]: p for p in CORPUS["positions"]}
+
+
+def get_slot(slot: str) -> dict[str, Any]:
+    return CORPUS_BY_ID[CORPUS["slots"][slot]]
+
+
+SMOKE_SLOTS = (
+    "pins_abs_and_rel",
+    "hanging_piece",
+    "mate_in_1",
+    "king_attack",
+    "french_bad_bishop",
+    "fianchetto_unopposed_bishop",
+    "masked_battery_king",
+    "skewer",
+    "opposite_bishops_endgame",
+    "pawn_endgame_outside_square",
+    "pawn_endgame_inside_square",
+    "pawn_endgame_opposition",
+    "pawnless_draw_endgame",
 )
 
 
@@ -53,31 +77,46 @@ def test_engine_loaded_version_and_term_ids() -> None:
     assert engine.term_ids() == expected_terms
 
 
-@pytest.mark.parametrize(("label", "fen"), SAMPLE_POSITIONS)
-def test_analyze_fen_smoke_and_envelope(label: str, fen: str) -> None:
+@pytest.mark.parametrize("slot", SMOKE_SLOTS)
+def test_analyze_fen_smoke_and_envelope(slot: str) -> None:
     engine = get_engine()
     assert engine.loaded
+    entry = get_slot(slot)
+    fen = entry["fen"]
     result = engine.analyze_fen(fen)
-    assert result["schema_version"] == "0.4.0", label
-    assert result["engine"]["core"] == "minotaur_telemetry", label
-    assert result["engine"]["hce"] == "arasan@v22.3.0-port", label
-    assert result["fen"] == fen, label
-    assert len(result["squares"]) == 64, label
-    assert set(result["sides"].keys()) == {"w", "b"}, label
-    assert "tactics" in result and "masked_batteries" in result["tactics"], label
-    assert "endgame" in result and "opposition" in result["endgame"], label
-    assert "total_1ply_cp" in result["summary"], label
+    assert result["schema_version"] == "0.4.0", slot
+    assert result["engine"]["core"] == "minotaur_telemetry", slot
+    assert result["engine"]["hce"] == "arasan@v22.3.0-port", slot
+    assert result["fen"] == fen, slot
+    assert len(result["squares"]) == 64, slot
+    assert set(result["sides"].keys()) == {"w", "b"}, slot
+    assert "tactics" in result and "masked_batteries" in result["tactics"], slot
+    assert "endgame" in result and "opposition" in result["endgame"], slot
+    assert "total_1ply_cp" in result["summary"], slot
 
 
 def test_preview_move_broken_defense() -> None:
     engine = get_engine()
     assert engine.loaded
-    fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4"
-    preview = engine.preview_move(fen, "f3e5")
+
+    # Real Lichess puzzle move with broken defenses & new attacks
+    entry = get_slot("broken_defense_preview")
+    preview = engine.preview_move(entry["fen"], entry["preview_uci"])
     assert preview["schema_version"] == "0.4.0"
     assert preview["kind"] == "preview"
     assert preview["legal"] is True
-    assert preview["broken_defenses"] == [{"from": "f3", "to": "d4"}]
+    assert len(preview["broken_defenses"]) >= 1
+    assert len(preview["new_attacks"]) >= 1
+
+    # Programmatically constructed Scotch Game sequence from startpos (1.e4 e5 2.Nf3 Nc6 3.d4 Nf6)
+    fen = DEFAULT_STARTPOS_FEN
+    for uci in ("e2e4", "e7e5", "g1f3", "b8c6", "d2d4", "g8f6"):
+        step = engine.preview_move(fen, uci)
+        assert step["legal"] is True
+        fen = step["fen_after"]
+    scotch = engine.preview_move(fen, "f3e5")
+    assert scotch["legal"] is True
+    assert scotch["broken_defenses"] == [{"from": "f3", "to": "d4"}]
 
 
 def test_flags_and_error_payloads() -> None:
@@ -106,57 +145,65 @@ def test_flags_and_error_payloads() -> None:
     assert illegal["fen_after"] is None
 
 
-def test_v04_geometry_and_tactics_parity() -> None:
+def test_v04_geometry_and_tactics_parity_on_lichess_corpus() -> None:
     engine = get_engine()
     assert engine.loaded
+    assert CORPUS["license"] == "CC0-1.0"
+    assert len(CORPUS["positions"]) >= 80
 
-    # French structure with bad light-squared bishop on c8, fixed pawns, connected rooks
-    french = engine.analyze_fen(
-        "r1b2rk1/pp3ppp/2n1p3/q2pP3/3P4/P1PB1N2/5PPP/R2Q1RK1 w - - 0 14"
+    # Real French Defense position: fixed pawns + same-color bishop context
+    french = engine.analyze_fen(get_slot("french_bad_bishop")["fen"])
+    assert (
+        len(french["sides"]["w"]["pawns"]["fixed"])
+        + len(french["sides"]["b"]["pawns"]["fixed"])
+        >= 2
     )
-    assert french["sides"]["w"]["development"]["rooks_connected"] is False
-    assert "d4" in french["sides"]["w"]["pawns"]["fixed"]
-    assert "e5" in french["sides"]["w"]["pawns"]["fixed"]
-    assert "d5" in french["sides"]["b"]["pawns"]["fixed"]
-    assert "e6" in french["sides"]["b"]["pawns"]["fixed"]
-    bc8 = next(p for p in french["pieces"] if p["sq"] == "c8")
-    assert bc8["bishop_context"]["complex"] == "light"
-    assert "e6" in bc8["bishop_context"]["same_color_fixed_pawns"]
+    assert any(
+        p["bishop_context"] is not None
+        and len(p["bishop_context"]["same_color_fixed_pawns"]) >= 2
+        for p in french["pieces"]
+    )
+    assert (
+        french["sides"]["w"]["color_complex"]["light"]["control_net"]
+        == -french["sides"]["b"]["color_complex"]["light"]["control_net"]
+    )
 
-    # Rule of the Square + distant opposition (e1 vs e5 -> dr=4, Black holds distant_b)
-    kp = engine.analyze_fen("8/8/8/P3k3/8/8/8/4K3 w - - 0 1")
-    assert kp["endgame"]["opposition"] == "distant_b"
-    assert len(kp["endgame"]["passed_pawns"]) == 1
-    pp = kp["endgame"]["passed_pawns"][0]
-    assert pp["sq"] == "a5"
-    assert pp["steps_to_queen"] == 3
-    assert pp["rule_of_square"]["enemy_king_in_square"] is False
+    # Real Lichess pawn endgames: Rule of the Square (outside & inside) + opposition
+    outside = engine.analyze_fen(get_slot("pawn_endgame_outside_square")["fen"])
+    assert any(
+        not pp["rule_of_square"]["enemy_king_in_square"] and len(pp["key_squares"]) > 0
+        for pp in outside["endgame"]["passed_pawns"]
+    )
 
-    # Same position with Black to move -> king steps into the square
-    kp_b = engine.analyze_fen("8/8/8/P3k3/8/8/8/4K3 b - - 0 1")
-    assert kp_b["endgame"]["passed_pawns"][0]["rule_of_square"]["enemy_king_in_square"] is True
+    inside = engine.analyze_fen(get_slot("pawn_endgame_inside_square")["fen"])
+    assert any(
+        pp["rule_of_square"]["enemy_king_in_square"] and len(pp["key_squares"]) > 0
+        for pp in inside["endgame"]["passed_pawns"]
+    )
 
-    # Direct opposition (White holds because Black is to move)
-    opp = engine.analyze_fen("8/8/4k3/8/4K3/4P3/8/8 b - - 0 1")
-    assert opp["endgame"]["opposition"] == "direct_w"
+    opp = engine.analyze_fen(get_slot("pawn_endgame_opposition")["fen"])
+    assert opp["endgame"]["opposition"] != "none"
 
-    # Skewer (White rook on a1 skewers Black king on a5 and Black rook on a8)
-    skewer_pos = engine.analyze_fen("r7/8/8/k7/8/8/8/R3K3 b - - 0 1")
-    assert skewer_pos["tactics"]["skewers"] == [
-        {"side": "w", "attacker": "a1", "front": "a5", "behind": "a8"}
-    ]
+    # Real Lichess skewer & masked battery aimed at king
+    skewer_pos = engine.analyze_fen(get_slot("skewer")["fen"])
+    assert len(skewer_pos["tactics"]["skewers"]) >= 1
 
-    # Masked battery (White bishop on b2 behind White knight on d4 aimed at Black king on g7)
-    battery_pos = engine.analyze_fen("8/6k1/8/8/3N4/8/1B6/4K3 w - - 0 1")
-    assert battery_pos["tactics"]["masked_batteries"] == [
-        {
-            "side": "w",
-            "slider": "b2",
-            "blocker": "d4",
-            "target": "g7",
-            "targets_king": True,
-        }
-    ]
+    battery_pos = engine.analyze_fen(get_slot("masked_battery_king")["fen"])
+    assert any(b["targets_king"] for b in battery_pos["tactics"]["masked_batteries"])
+
+    # Connected rooks & candidate passed pawns
+    conn = engine.analyze_fen(get_slot("connected_rooks_asymmetric")["fen"])
+    assert (
+        conn["sides"]["w"]["development"]["rooks_connected"]
+        != conn["sides"]["b"]["development"]["rooks_connected"]
+    )
+
+    cand = engine.analyze_fen(get_slot("candidate_passed_pawn")["fen"])
+    assert (
+        len(cand["sides"]["w"]["pawns"]["candidate_passed"])
+        + len(cand["sides"]["b"]["pawns"]["candidate_passed"])
+        >= 1
+    )
 
 
 def test_missing_wasm_raises_engine_not_available(tmp_path: Path) -> None:

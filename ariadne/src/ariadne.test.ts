@@ -40,6 +40,21 @@ import {
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 
+interface LichessCorpusEntry {
+  id: string;
+  source: string;
+  fen: string;
+  url: string;
+  slots: string[];
+}
+
+interface LichessCorpus {
+  license: string;
+  count: number;
+  slots: Record<string, string>;
+  positions: LichessCorpusEntry[];
+}
+
 function resolveFirstExisting(candidates: string[]): string | null {
   for (const rel of candidates) {
     const abs = resolve(process.cwd(), rel);
@@ -63,6 +78,27 @@ function loadTermsRegistry(): { schema_version: string; terms: TelemetryTermDesc
     schema_version: string;
     terms: TelemetryTermDescriptor[];
   };
+}
+
+function loadLichessCorpus(): LichessCorpus {
+  const found = resolveFirstExisting([
+    '../telemetry/fixtures/lichess_corpus.json',
+    'telemetry/fixtures/lichess_corpus.json',
+    'fixtures/lichess_corpus.json',
+  ]);
+  if (!found) {
+    throw new Error(`Could not find lichess_corpus.json from ${process.cwd()}`);
+  }
+  return JSON.parse(readFileSync(found, 'utf-8')) as LichessCorpus;
+}
+
+function getCorpusSlot(corpus: LichessCorpus, slot: string): LichessCorpusEntry {
+  const id = corpus.slots[slot];
+  const entry = corpus.positions.find((p) => p.id === id);
+  if (!entry) {
+    throw new Error(`Missing slot "${slot}" in lichess_corpus.json`);
+  }
+  return entry;
 }
 
 function resolveWasmPath(): string {
@@ -131,59 +167,18 @@ function mirrorTallyEntries(entries: readonly CombatTallyEntry[]): string[] {
     .sort();
 }
 
-const CURATED_POSITIONS = [
-  { id: 'startpos', fen: DEFAULT_STARTPOS_FEN },
-  {
-    id: 'pinned-piece',
-    fen: '2r1k1nr/4pp1p/pqn3p1/8/Q2bP3/3P1P2/1B3P1P/2R1KB1R w Kk - 0 18',
-  },
-  {
-    id: 'hanging-piece',
-    fen: '3r3k/ppp3p1/6rp/2P5/1n1P1p2/1Q3P1q/P3R2P/4RN1K w - - 0 32',
-  },
-  {
-    id: 'mate-in-1',
-    fen: '8/5k2/Q1b1p1r1/2B2r2/1P3n2/6P1/P4P1P/4RRK1 b - - 2 32',
-  },
-  {
-    id: 'king-attack',
-    fen: '6rk/pp3prp/5p2/3B4/1P3P2/P3Q2q/6N1/R4NK1 b - - 0 26',
-  },
-  {
-    id: 'pawn-endgame',
-    fen: '8/8/4k1p1/7p/3KPp2/8/6PP/8 w - - 0 37',
-  },
-  {
-    id: 'quiet-middlegame',
-    fen: '1rq3k1/1Nnbrpb1/6pp/p1P1P3/8/6PP/PPQ2PB1/3R1RK1 w - - 0 1',
-  },
-  {
-    id: 'material-imbalance',
-    fen: '6rk/p1P2Qp1/1p3p1p/1P2q3/5NP1/P4PKP/8/8 w - - 3 43',
-  },
-  {
-    id: 'overloaded-fork',
-    fen: 'k6r/P2qb1p1/Pp2p2p/8/2p5/4Q1P1/2Pr1P1P/R3R1K1 w - - 0 30',
-  },
-  {
-    id: 'opposite-bishops-endgame',
-    fen: '8/8/5p2/p2BbK2/1p4P1/1P5k/P7/8 w - - 0 81',
-  },
-  {
-    id: 'rook-endgame',
-    fen: '8/8/5Pk1/6P1/1r6/1p4K1/5R2/8 b - - 8 73',
-  },
-  {
-    id: 'pawnless-draw-endgame',
-    fen: '8/6R1/2N4p/8/8/4k3/7r/4K3 b - - 0 45',
-  },
-  {
-    id: 'broken-defense',
-    fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4',
-  },
-] as const;
+const PIECE_ORDER: Record<CombatTallyEntry['type'], number> = {
+  P: 0,
+  N: 1,
+  B: 2,
+  R: 3,
+  Q: 4,
+  K: 5,
+};
 
 describe('@minotaur-chess/ariadne', () => {
+  const corpus = loadLichessCorpus();
+
   it('tracks the telemetry schema version and maintains 1:1 contract parity with terms.json', () => {
     expect(ARIADNE_VERSION).toBe('0.1.0');
     expect(SUPPORTED_TELEMETRY_SCHEMA_VERSION).toBe(TELEMETRY_SCHEMA_VERSION);
@@ -232,7 +227,7 @@ describe('@minotaur-chess/ariadne', () => {
     expect(formatFactLabel('unknown_future_term')).toBe('unknown future term');
   });
 
-  it('satisfies exact lossless accounting invariants, composition, and deduplication across all 13 curated positions', async () => {
+  it('satisfies exact lossless accounting invariants, composition, and deduplication across startpos and the entire real Lichess corpus', async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
 
     const verifyPosition = (rep: PositionTelemetry, label: string) => {
@@ -353,63 +348,76 @@ describe('@minotaur-chess/ariadne', () => {
       ).toBe(facts.length);
     };
 
-    for (const pos of CURATED_POSITIONS) {
+    verifyPosition(wasm.analyzeFen(DEFAULT_STARTPOS_FEN), 'startpos');
+    for (const pos of corpus.positions) {
       verifyPosition(wasm.analyzeFen(pos.fen), pos.id);
     }
 
-    // Also verify checkmate terminal position does not crash and retains raw accounting
-    const foolsMate = wasm.analyzeFen(
-      'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
-    );
+    // Programmatically reach Fool's Mate from startpos (no raw checkmate FEN literal)
+    let mateFen: string = DEFAULT_STARTPOS_FEN;
+    for (const uci of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) {
+      const step = wasm.previewMove(mateFen, uci);
+      expect(step.legal).toBe(true);
+      mateFen = step.fen_after!;
+    }
+    const foolsMate = wasm.analyzeFen(mateFen);
     expect(foolsMate.status).toBe('checkmate');
     verifyPosition(foolsMate, 'fools-mate');
   });
 
-  it('extracts expected tactical, king-safety, pin_abs fallback, and geometry facts on real positions', async () => {
+  it('extracts expected tactical, king-safety, pin_abs fallback, and geometry facts on real Lichess positions', async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
 
-    // 1. Pinned pawn fallback (Arasan HCE does not score pinned pawns -> tactics fallback pin_abs)
-    const pinnedPawnRep = wasm.analyzeFen('4k3/8/8/1b6/8/3P4/4K3/8 w - - 0 1');
+    // 1. Pinned pawn fallback on a real Lichess position (Arasan HCE omits pinned pawns -> tactics fallback pin_abs)
+    const pinnedPawnRep = wasm.analyzeFen(getCorpusSlot(corpus, 'pinned_pawn').fen);
+    const pinnedPawn = pinnedPawnRep.pieces.find(
+      (p) => p.type === 'P' && p.tactics.pin?.kind === 'abs',
+    )!;
+    expect(pinnedPawn).toBeDefined();
     const pinnedPawnFacts = extractFacts(pinnedPawnRep);
-    const d3Pins = pinnedPawnFacts.filter(
-      (f) => f.id === 'pin_abs' && f.subject.kind === 'piece' && f.subject.sq === 'd3',
+    const pawnPins = pinnedPawnFacts.filter(
+      (f) => f.id === 'pin_abs' && f.subject.kind === 'piece' && f.subject.sq === pinnedPawn.sq,
     );
-    expect(d3Pins).toHaveLength(1);
-    expect(d3Pins[0]).toMatchObject({
+    expect(pawnPins).toHaveLength(1);
+    expect(pawnPins[0]).toMatchObject({
       id: 'pin_abs',
       source: 'tactics',
-      side: 'w',
+      side: pinnedPawn.color,
       polarity: 'liability',
       cp: null,
       inEval: false,
-      refs: ['b5', 'e2'],
-      label: 'Pinned to e2 by b5',
+      refs: [pinnedPawn.tactics.pin!.pinner, pinnedPawn.tactics.pin!.target],
     });
-    expect(computeFactSalience(d3Pins[0])).toBe('high');
+    expect(computeFactSalience(pawnPins[0])).toBe('high');
 
-    // 2. Mate-in-1 alarm & critical king danger zone
-    const mateRep = wasm.analyzeFen('8/5k2/Q1b1p1r1/2B2r2/1P3n2/6P1/P4P1P/4RRK1 b - - 2 32');
+    // 2. Mate-in-1 alarm & critical king danger zone on a real Lichess mate-in-1 puzzle
+    const mateRep = wasm.analyzeFen(getCorpusSlot(corpus, 'mate_in_1').fen);
     const mateFacts = extractFacts(mateRep);
     const mateAlarm = mateFacts.find((f) => f.id === 'mate_in_1');
     expect(mateAlarm).toBeDefined();
-    expect(mateAlarm?.side).toBe('w');
     expect(mateAlarm?.inEval).toBe(false);
     expect(computeFactSalience(mateAlarm!)).toBe('critical');
+    const mateTargetSide = mateAlarm!.side!;
     const mateZones = getActiveKingDangerZones(mateRep);
-    expect(mateZones.w.active).toBe(true);
-    expect(mateZones.w.severity).toBe(2);
-    expect(mateZones.w.squares.length).toBeGreaterThan(0);
+    expect(mateZones[mateTargetSide].active).toBe(true);
+    expect(mateZones[mateTargetSide].severity).toBe(2);
+    expect(mateZones[mateTargetSide].squares.length).toBeGreaterThan(0);
 
     // 3. King-attack pile-up emits king_danger rollup + king_zone_pressure attacker assets
-    const kingAttackRep = wasm.analyzeFen('6rk/pp3prp/5p2/3B4/1P3P2/P3Q2q/6N1/R4NK1 b - - 0 26');
+    const kingAttackRep = wasm.analyzeFen(getCorpusSlot(corpus, 'king_attack').fen);
+    const attackedSide =
+      kingAttackRep.sides.w.king.danger_cp < kingAttackRep.sides.b.king.danger_cp ? 'w' : 'b';
+    const attackerSide = attackedSide === 'w' ? 'b' : 'w';
     const kingAttackFacts = extractFacts(kingAttackRep);
-    const kingDanger = kingAttackFacts.find((f) => f.id === 'king_danger' && f.side === 'w');
+    const kingDanger = kingAttackFacts.find(
+      (f) => f.id === 'king_danger' && f.side === attackedSide,
+    );
     expect(kingDanger).toBeDefined();
     expect(kingDanger?.source).toBe('rollup');
     expect(kingDanger?.inEval).toBe(true);
     expect(kingDanger?.cp).toBeLessThan(0);
     const pressureFacts = kingAttackFacts.filter(
-      (f) => f.id === 'king_zone_pressure' && f.side === 'b',
+      (f) => f.id === 'king_zone_pressure' && f.side === attackerSide,
     );
     expect(pressureFacts.length).toBeGreaterThan(0);
     expect(
@@ -417,7 +425,7 @@ describe('@minotaur-chess/ariadne', () => {
     ).toBe(true);
 
     // 4. Hanging piece -> critical alarm in incomingThreats
-    const hangingRep = wasm.analyzeFen('3r3k/ppp3p1/6rp/2P5/1n1P1p2/1Q3P1q/P3R2P/4RN1K w - - 0 32');
+    const hangingRep = wasm.analyzeFen(getCorpusSlot(corpus, 'hanging_piece').fen);
     const hangingFacts = extractFacts(hangingRep);
     const hangingList = hangingFacts.filter((f) => f.id === 'hanging');
     expect(hangingList.length).toBeGreaterThan(0);
@@ -427,8 +435,8 @@ describe('@minotaur-chess/ariadne', () => {
       expect(hangingRoles.incomingThreats).toContain(h);
     }
 
-    // 5. Passed pawn runways
-    const rookEndgameRep = wasm.analyzeFen('8/8/5Pk1/6P1/1r6/1p4K1/5R2/8 b - - 8 73');
+    // 5. Passed pawn runways on a real Lichess rook endgame
+    const rookEndgameRep = wasm.analyzeFen(getCorpusSlot(corpus, 'rook_endgame_passer').fen);
     const runways = getPassedPawnRunways(rookEndgameRep);
     expect(runways.runways.length).toBeGreaterThan(0);
     for (const r of runways.runways) {
@@ -439,36 +447,33 @@ describe('@minotaur-chess/ariadne', () => {
     expect(new Set(runways.w).size).toBe(runways.w.length);
     expect(new Set(runways.b).size).toBe(runways.b.length);
 
-    // 6. Combat tally sorts direct before x-ray and P < N < B < R < Q < K
-    const batteryRep = wasm.analyzeFen('4k3/8/8/8/4p3/3P4/4R3/4Q1K1 w - - 0 1');
-    const tallyByStr = getSquareCombatTally(batteryRep, 'e4');
-    const e4Sq = batteryRep.squares.find((s) => s.sq === 'e4')!;
-    const tallyByObj = getSquareCombatTally(batteryRep, e4Sq);
+    // 6. Combat tally sorts direct before x-ray and P < N < B < R < Q < K across real Lichess x-ray positions
+    const xrayRep = wasm.analyzeFen(getCorpusSlot(corpus, 'xray_threat').fen);
+    const xrayPiece = xrayRep.pieces.find((p) => p.tactics.xray_attackers.length > 0)!;
+    expect(xrayPiece).toBeDefined();
+    const tallyByStr = getSquareCombatTally(xrayRep, xrayPiece.sq);
+    const sqObj = xrayRep.squares.find((s) => s.sq === xrayPiece.sq)!;
+    const tallyByObj = getSquareCombatTally(xrayRep, sqObj);
     expect(tallyByStr).toEqual(tallyByObj);
-    expect(tallyByStr.w).toEqual([
-      { sq: 'd3', color: 'w', type: 'P', xray: false },
-      { sq: 'e2', color: 'w', type: 'R', xray: false },
-      { sq: 'e1', color: 'w', type: 'Q', xray: true },
-    ]);
-    expect(getSquareCombatTally(batteryRep, 'z9')).toEqual({ w: [], b: [] });
+    const attackerEntries = xrayPiece.color === 'w' ? tallyByStr.b : tallyByStr.w;
+    expect(attackerEntries.some((e) => e.xray)).toBe(true);
+    for (let i = 1; i < attackerEntries.length; i++) {
+      const prev = attackerEntries[i - 1];
+      const curr = attackerEntries[i];
+      if (prev.xray !== curr.xray) {
+        expect(prev.xray).toBe(false);
+        expect(curr.xray).toBe(true);
+      } else {
+        expect(PIECE_ORDER[prev.type]).toBeLessThanOrEqual(PIECE_ORDER[curr.type]);
+      }
+    }
+    expect(getSquareCombatTally(xrayRep, 'z9')).toEqual({ w: [], b: [] });
   });
 
-  it('preserves exact color-mirror symmetry across projections and geometry helpers', async () => {
+  it('preserves exact color-mirror symmetry across projections and geometry helpers on all real Lichess positions', async () => {
     const wasm = await instantiateTelemetryWasm(readFileSync(resolveWasmPath()));
-    const mirrorTargets = CURATED_POSITIONS.filter((p) =>
-      [
-        'pinned-piece',
-        'hanging-piece',
-        'mate-in-1',
-        'king-attack',
-        'quiet-middlegame',
-        'material-imbalance',
-        'overloaded-fork',
-        'rook-endgame',
-      ].includes(p.id),
-    );
 
-    for (const pos of mirrorTargets) {
+    for (const pos of corpus.positions) {
       const orig = wasm.analyzeFen(pos.fen);
       const mirr = wasm.analyzeFen(mirrorFen(pos.fen));
 

@@ -22,6 +22,7 @@ HUD_SRC_DIR = REPO_ROOT / "hud" / "src"
 ARIADNE_SRC_DIR = REPO_ROOT / "ariadne" / "src"
 TELEMETRY_TS_SRC_DIR = REPO_ROOT / "telemetry" / "ts" / "src"
 CONTRACTS_DIR = REPO_ROOT / "telemetry" / "contracts"
+FIXTURES_DIR = REPO_ROOT / "telemetry" / "fixtures"
 WASM_DIR = WEB_DIR / "public" / "wasm"
 PR_WORKFLOW_TEMPLATE = REPO_ROOT / "tools" / "sandbox_templates" / "pr-to-monorepo.yml"
 SANDBOX_AGENTS_TEMPLATE = REPO_ROOT / "tools" / "sandbox_templates" / "SANDBOX_AGENTS.md"
@@ -353,9 +354,11 @@ def export_sandbox(
                 "sha256": sha256_file(artifact),
             }
 
-    # 6. Copy shared telemetry contracts (schemas, term registry) so `npm test` runs standalone.
+    # 6. Copy shared telemetry contracts & real Lichess test fixtures so `npm test` runs standalone.
     if CONTRACTS_DIR.is_dir():
         shutil.copytree(CONTRACTS_DIR, out_dir / "contracts", dirs_exist_ok=True)
+    if FIXTURES_DIR.is_dir():
+        shutil.copytree(FIXTURES_DIR, out_dir / "fixtures", dirs_exist_ok=True)
 
     # 7. Copy project docs if present (read-only reference; stripped on upstream PRs).
     docs_src = REPO_ROOT / "docs"
