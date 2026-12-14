@@ -57,6 +57,8 @@ Completed in [ADR-0004](adr/0004-sovereign-board-flexlayout-workbench.md):
 - [ ] **Active-Recall Mask Mode *(optional preset)*:** Inspect bare board → mark weak squares/threats → reveal lossless HUD mask to self-check board vision.
 
 ### 1.4 Full Browser Workbench & Permissive Default Engines (`web/`)
+- [ ] **HUD Visual Calibration & Ergonomics Pass:** Dedicated visual polish pass tuning default alpha ramps, stroke widths, contrast ratios across all curated palettes, token sizing, and `Lab` / `Quiet Play` / `Active Recall` preset ergonomics after the foundational shader pipeline & peripheral kit land.
+- [ ] **Inspector Panel Wiring for `v0.4.0` Terms & Expanded Ariadne Facts:** Surface all `v0.4.0` telemetry fields (fixed/candidate pawns, connected rooks, masked batteries, skewers, color complexes, bishop context, endgame passed-pawn clocks/Rule of the Square/opposition) and the 15 new `FACT_CATALOG` entries inside `PositionSummaryPanel`, `SquareReceiptPanel`, and `LiveContextPanel`.
 - [ ] **PGN / FEN / Move-Tree Navigation & Ply Scrubber:** Load FEN or PGN, step through full move history and variations, and scrub plies with live **Ply-Scrubbing X-Ray** watching holes, pins, and tethers bloom/snap in real time.
 - [ ] **Expanded Live Play & Clock:** Extend existing `Maia-2` auto-reply into full play-vs.-bot mode (supporting both `Maia-2` at selectable Elo and the configured UCI engine, side selection, and an optional configurable clock like `5+3`).
 - [ ] **HUD Layer Studio Polish:** Extend the Phase 1.1 `HUD Controls` and `Visual Key` panels with Phase 1.2 piece-set selection and configurable hold-to-peek hotkey bindings.
