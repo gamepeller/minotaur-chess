@@ -67,6 +67,8 @@ interface ActiveDragState {
   piece: PieceCode;
   startX: number;
   startY: number;
+  lastX: number;
+  lastY: number;
   activated: boolean;
   boardRect: DOMRect;
 }
@@ -74,6 +76,15 @@ interface ActiveDragState {
 interface RightDragState {
   pointerId: number;
   from: string;
+  color: string;
+  boardRect: DOMRect;
+}
+
+function resolveRightMarkColor(e: ReactPointerEvent<HTMLDivElement>): string {
+  if (e.shiftKey) return '#10b981';
+  if (e.altKey) return '#38bdf8';
+  if (e.ctrlKey || e.metaKey) return '#f43f5e';
+  return '#f59e0b';
 }
 
 interface FlipOffset {
@@ -116,6 +127,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
   const dragGhostRef = useRef<HTMLDivElement>(null);
   const activeDragRef = useRef<ActiveDragState | null>(null);
   const rightDragRef = useRef<RightDragState | null>(null);
+  const suppressContextMenuRef = useRef(false);
   const lastHoveredRef = useRef<string | null>(null);
   const skipNextFlipRef = useRef(false);
 
@@ -124,6 +136,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
   );
   const [userHighlights, setUserHighlights] = useState<ReadonlySet<string>>(() => new Set());
   const [userArrows, setUserArrows] = useState<readonly UserBoardArrow[]>([]);
+  const [draftUserArrow, setDraftUserArrow] = useState<UserBoardArrow | null>(null);
 
   const piecesMap = useMemo(() => parseFenPlacement(position), [position]);
   const visualSquares = useMemo(() => getVisualSquareOrder(orientation), [orientation]);
@@ -132,6 +145,8 @@ export const ChessBoardStage = memo(function ChessBoardStage({
   // Clear user right-click marks whenever the board position changes.
   useEffect(() => {
     void position;
+    rightDragRef.current = null;
+    setDraftUserArrow(null);
     setUserHighlights((prev) => (prev.size > 0 ? new Set() : prev));
     setUserArrows((prev) => (prev.length > 0 ? [] : prev));
   }, [position]);
@@ -208,6 +223,30 @@ export const ChessBoardStage = memo(function ChessBoardStage({
     ghost.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   }, []);
 
+  const cancelActiveLeftDrag = useCallback((): boolean => {
+    const drag = activeDragRef.current;
+    if (!drag) return false;
+    activeDragRef.current = null;
+    suppressContextMenuRef.current = true;
+
+    const el = boardRef.current;
+    if (el) {
+      try {
+        if (el.hasPointerCapture(drag.pointerId)) {
+          el.releasePointerCapture(drag.pointerId);
+        }
+      } catch {
+        // Ignore release errors in synthetic environments.
+      }
+    }
+
+    if (drag.activated) {
+      setDraggingPiece(null);
+      onDragEnd?.();
+    }
+    return true;
+  }, [onDragEnd]);
+
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       const el = boardRef.current;
@@ -216,21 +255,38 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       const sq = clientPointToSquare(e.clientX, e.clientY, rect, orientation);
       if (!sq) return;
 
-      // Right mouse button: mark square or draw user arrow
-      if (e.button === 2 && allowRightClickMarks) {
-        e.preventDefault();
-        try {
-          el.setPointerCapture(e.pointerId);
-        } catch {
-          // Ignore capture errors in synthetic test environments.
+      // Right mouse button: cancel any active piece drag immediately, otherwise mark square/arrow
+      if (e.button === 2) {
+        if (cancelActiveLeftDrag()) {
+          e.preventDefault();
+          return;
         }
-        rightDragRef.current = { pointerId: e.pointerId, from: sq };
+        if (allowRightClickMarks) {
+          e.preventDefault();
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore capture errors in synthetic test environments.
+          }
+          rightDragRef.current = {
+            pointerId: e.pointerId,
+            from: sq,
+            color: resolveRightMarkColor(e),
+            boardRect: rect,
+          };
+          setDraftUserArrow(null);
+        }
         return;
       }
 
       if (e.button !== 0) return;
+      suppressContextMenuRef.current = false;
 
-      // Clear user right-click marks on any left click
+      // Cancel any in-progress right-click drag and clear user right-click marks on left click
+      if (rightDragRef.current) {
+        rightDragRef.current = null;
+        setDraftUserArrow(null);
+      }
       if (userHighlights.size > 0) setUserHighlights(new Set());
       if (userArrows.length > 0) setUserArrows([]);
 
@@ -248,6 +304,8 @@ export const ChessBoardStage = memo(function ChessBoardStage({
           piece,
           startX: e.clientX,
           startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
           activated: false,
           boardRect: rect,
         };
@@ -261,6 +319,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       allowRightClickMarks,
       piecesMap,
       onSquareClick,
+      cancelActiveLeftDrag,
       userHighlights.size,
       userArrows.length,
     ],
@@ -271,11 +330,36 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       const el = boardRef.current;
       if (!el) return;
       const drag = activeDragRef.current;
-      const rect = drag ? drag.boardRect : el.getBoundingClientRect();
+      const rDrag = rightDragRef.current;
+      const rect = drag?.boardRect ?? rDrag?.boardRect ?? el.getBoundingClientRect();
       const sq = clientPointToSquare(e.clientX, e.clientY, rect, orientation);
       emitHover(sq);
 
+      // Live preview while right-click dragging an arrow across squares
+      if (rDrag && rDrag.pointerId === e.pointerId) {
+        if (sq && sq !== rDrag.from) {
+          setDraftUserArrow((prev) =>
+            prev && prev.from === rDrag.from && prev.to === sq && prev.color === rDrag.color
+              ? prev
+              : { from: rDrag.from, to: sq, color: rDrag.color, preview: true },
+          );
+        } else {
+          setDraftUserArrow((prev) => (prev === null ? prev : null));
+        }
+        return;
+      }
+
       if (!drag || drag.pointerId !== e.pointerId) return;
+
+      // W3C Pointer Events: chorded right-click while holding left button fires pointermove
+      // with `(buttons & 2) !== 0` or `button === 2` (no second pointerdown) — cancel drag immediately!
+      if ((e.buttons & 2) !== 0 || e.button === 2) {
+        cancelActiveLeftDrag();
+        return;
+      }
+
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
 
       if (!drag.activated) {
         const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
@@ -287,14 +371,14 @@ export const ChessBoardStage = memo(function ChessBoardStage({
 
       updateDragGhostPosition(e.clientX, e.clientY, drag.boardRect);
     },
-    [orientation, emitHover, onDragStart, updateDragGhostPosition],
+    [orientation, emitHover, cancelActiveLeftDrag, onDragStart, updateDragGhostPosition],
   );
 
   // Sync ghost position on initial mount of draggingPiece
   useLayoutEffect(() => {
     const drag = activeDragRef.current;
     if (draggingPiece && drag?.activated) {
-      updateDragGhostPosition(drag.startX, drag.startY, drag.boardRect);
+      updateDragGhostPosition(drag.lastX, drag.lastY, drag.boardRect);
     }
   }, [draggingPiece, updateDragGhostPosition]);
 
@@ -341,6 +425,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       const rDrag = rightDragRef.current;
       if (!rDrag || rDrag.pointerId !== e.pointerId) return;
       rightDragRef.current = null;
+      setDraftUserArrow(null);
 
       const el = boardRef.current;
       if (el) {
@@ -354,7 +439,8 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       }
       if (cancelled || !el) return;
 
-      const rect = el.getBoundingClientRect();
+      const liveRect = el.getBoundingClientRect();
+      const rect = liveRect.width > 0 ? liveRect : rDrag.boardRect;
       const targetSq = clientPointToSquare(e.clientX, e.clientY, rect, orientation);
       if (!targetSq) return;
 
@@ -367,11 +453,16 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         });
       } else {
         setUserArrows((prev) => {
-          const exists = prev.some((a) => a.from === rDrag.from && a.to === targetSq);
-          if (exists) {
-            return prev.filter((a) => !(a.from === rDrag.from && a.to === targetSq));
+          const existing = prev.find((a) => a.from === rDrag.from && a.to === targetSq);
+          if (existing) {
+            if ((existing.color ?? '#f59e0b') === rDrag.color) {
+              return prev.filter((a) => !(a.from === rDrag.from && a.to === targetSq));
+            }
+            return prev.map((a) =>
+              a.from === rDrag.from && a.to === targetSq ? { ...a, color: rDrag.color } : a,
+            );
           }
-          return [...prev, { from: rDrag.from, to: targetSq, color: '#f59e0b' }];
+          return [...prev, { from: rDrag.from, to: targetSq, color: rDrag.color }];
         });
       }
     },
@@ -415,11 +506,21 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       data-hud-board-stage="true"
       data-hud-reduced-motion={reducedMotion ? 'true' : 'false'}
       onPointerDown={handlePointerDown}
+      onMouseDown={(e) => {
+        if (e.button === 2 && cancelActiveLeftDrag()) {
+          e.preventDefault();
+        }
+      }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       onPointerLeave={handlePointerLeave}
-      onContextMenu={allowRightClickMarks ? (e) => e.preventDefault() : undefined}
+      onContextMenu={(e) => {
+        if (cancelActiveLeftDrag() || suppressContextMenuRef.current || allowRightClickMarks) {
+          e.preventDefault();
+          suppressContextMenuRef.current = false;
+        }
+      }}
       className={`relative aspect-square w-full select-none overflow-hidden rounded-sm touch-none shadow-2xl ring-1 ring-neutral-800 ${className}`}
     >
       {/* Base 8×8 Checkerboard & Coordinates */}
@@ -514,7 +615,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
             <div
               key={ghost.id}
               data-hud-ghost={ghost.cell}
-              className="minotaur-hud-anim-fade-in absolute flex items-center justify-center p-[4%]"
+              className="minotaur-hud-anim-fade-in absolute flex items-center justify-center"
               style={{
                 left: `${g.col * 12.5}%`,
                 top: `${g.row * 12.5}%`,
@@ -523,7 +624,12 @@ export const ChessBoardStage = memo(function ChessBoardStage({
                 opacity: ghost.opacity,
               }}
             >
-              <PieceSprite code={ghost.sprite} pieceSet={pieceSet} customPieces={customPieces} />
+              <PieceSprite
+                code={ghost.sprite}
+                pieceSet={pieceSet}
+                customPieces={customPieces}
+                className="relative h-[98%] w-[98%] select-none pointer-events-none"
+              />
             </div>
           );
         })}
@@ -555,7 +661,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
               key={`${sq}:${code}`}
               data-piece-square={sq}
               data-piece-code={code}
-              className="absolute flex items-center justify-center p-[3.5%]"
+              className="absolute flex items-center justify-center"
               style={{
                 left: `${g.col * 12.5}%`,
                 top: `${g.row * 12.5}%`,
@@ -584,7 +690,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
                 code={code}
                 pieceSet={pieceSet}
                 customPieces={customPieces}
-                className="relative h-full w-full select-none pointer-events-none"
+                className="relative h-[98%] w-[98%] select-none pointer-events-none"
               />
             </div>
           );
@@ -601,11 +707,12 @@ export const ChessBoardStage = memo(function ChessBoardStage({
       )}
 
       {/* Z5_VECTOR: Straight/arc/elbow/via[] paths, auto-separated opposing arcs & user arrows */}
-      {(userArrows.length > 0 || (frame && frame.edges.length > 0)) && (
+      {(userArrows.length > 0 || draftUserArrow !== null || (frame && frame.edges.length > 0)) && (
         <VectorSvgLayer
           orientation={orientation}
           edges={frame?.edges ?? []}
           userArrows={userArrows}
+          draftUserArrow={draftUserArrow}
         />
       )}
 
@@ -614,7 +721,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
         <div
           ref={dragGhostRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-0 z-30 flex items-center justify-center p-[2%] drop-shadow-xl"
+          className="pointer-events-none absolute left-0 top-0 z-30 flex items-center justify-center drop-shadow-xl"
           style={{
             width: '12.5%',
             height: '12.5%',
@@ -625,7 +732,7 @@ export const ChessBoardStage = memo(function ChessBoardStage({
             code={draggingPiece.piece}
             pieceSet={pieceSet}
             customPieces={customPieces}
-            className="h-full w-full scale-110 select-none pointer-events-none"
+            className="h-[98%] w-[98%] scale-105 select-none pointer-events-none"
           />
         </div>
       )}

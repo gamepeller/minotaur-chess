@@ -20,6 +20,7 @@ import type {
   GhostEntityItem,
   GridExpr,
   ParamValues,
+  PassFrequency,
   PassOutput,
   PassSpec,
   PipelineFrame,
@@ -38,10 +39,16 @@ export interface PassDependencyClass {
   readonly dependsOnHover: boolean;
   readonly dependsOnDrag: boolean;
   readonly dependsOnTime: boolean;
+  readonly dependsOnFrame?: boolean;
 }
 
 function classifyName(name: string, deps: { hover: boolean; drag: boolean; time: boolean }): void {
-  if (name.startsWith('hover.') || name === 'select.cell' || name === 'select.active') {
+  if (
+    name.startsWith('hover.') ||
+    name.startsWith('select.') ||
+    name.startsWith('external.') ||
+    name.startsWith('dynamic.')
+  ) {
     deps.hover = true;
   }
   if (name.startsWith('drag.')) {
@@ -164,8 +171,13 @@ function scanSubpixelExpr(
 export function analyzePassDependencies(
   pass: PassSpec,
   techniqueWhen?: WhenExpr,
+  techniqueFrequency?: PassFrequency,
 ): PassDependencyClass {
   const deps = { hover: false, drag: false, time: false };
+  const explicitFreq = pass.frequency ?? techniqueFrequency;
+  if (explicitFreq === 'hover') deps.hover = true;
+  if (explicitFreq === 'drag') deps.drag = true;
+
   scanWhen(techniqueWhen, deps);
   scanWhen(pass.when, deps);
 
@@ -208,6 +220,7 @@ export function analyzePassDependencies(
     dependsOnHover: deps.hover,
     dependsOnDrag: deps.drag,
     dependsOnTime: deps.time,
+    ...(explicitFreq === 'frame' ? { dependsOnFrame: true } : {}),
   };
 }
 
@@ -747,10 +760,14 @@ export class PipelineEngine {
     this.cache.clear();
   }
 
-  private getDeps(pass: PassSpec, techWhen?: WhenExpr): PassDependencyClass {
+  private getDeps(
+    pass: PassSpec,
+    techWhen?: WhenExpr,
+    techFrequency?: PassFrequency,
+  ): PassDependencyClass {
     let cached = this.depCache.get(pass);
     if (!cached) {
-      cached = analyzePassDependencies(pass, techWhen);
+      cached = analyzePassDependencies(pass, techWhen, techFrequency);
       this.depCache.set(pass, cached);
     }
     return cached;
@@ -764,7 +781,7 @@ export class PipelineEngine {
     resolution: number,
   ): string {
     const v = scene.versions;
-    if (!v) {
+    if (!v || deps.dependsOnFrame) {
       this.sceneCounter += 1;
       return `uncached:${this.sceneCounter}`;
     }
@@ -840,7 +857,7 @@ export class PipelineEngine {
           continue;
         }
 
-        const deps = this.getDeps(pass, tech.when);
+        const deps = this.getDeps(pass, tech.when, tech.frequency);
         const cacheKey = this.buildCacheKey(pass, deps, scene, paramsKey, resolution);
         const cached = this.cache.get(pass.id);
 

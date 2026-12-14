@@ -6,12 +6,15 @@ export interface UserBoardArrow {
   readonly from: string;
   readonly to: string;
   readonly color?: string;
+  readonly preview?: boolean;
 }
 
 export interface VectorSvgLayerProps {
   orientation: BoardOrientation;
   edges: readonly CompositedEdgePath[];
   userArrows?: readonly UserBoardArrow[];
+  /** Live in-progress arrow rendered while the user is right-click dragging across squares. */
+  draftUserArrow?: UserBoardArrow | null;
 }
 
 function animClass(anim: AnimationKind): string {
@@ -189,6 +192,48 @@ function renderMidStamp(
   );
 }
 
+function renderUserBoardArrow(
+  arrow: UserBoardArrow,
+  orientation: BoardOrientation,
+  key: string,
+  opacity: number,
+  isPreview: boolean,
+) {
+  const startPt = squareToBoardCenter(arrow.from, orientation, 800);
+  const endPt = squareToBoardCenter(arrow.to, orientation, 800);
+  if (!startPt || !endPt) return null;
+  const vec = unitVec(startPt, endPt);
+  if (vec.dist < 1) return null;
+  const color = arrow.color ?? '#f59e0b';
+  const width = 13;
+  const headLen = Math.max(18, width * 2.5);
+  const pStart: Pt = { x: startPt.x + vec.ux * 18, y: startPt.y + vec.uy * 18 };
+  const tipPt: Pt = { x: endPt.x - vec.ux * 14, y: endPt.y - vec.uy * 14 };
+  const pEnd: Pt = {
+    x: tipPt.x - vec.ux * (headLen - 2),
+    y: tipPt.y - vec.uy * (headLen - 2),
+  };
+  return (
+    <g
+      key={key}
+      opacity={opacity}
+      data-user-arrow={isPreview ? undefined : `${arrow.from}-${arrow.to}`}
+      data-user-arrow-preview={isPreview ? `${arrow.from}-${arrow.to}` : undefined}
+    >
+      <line
+        x1={pStart.x}
+        y1={pStart.y}
+        x2={pEnd.x}
+        y2={pEnd.y}
+        stroke={color}
+        strokeWidth={width}
+        strokeLinecap="round"
+      />
+      {renderEndCap(tipPt, vec.ux, vec.uy, 'arrow', color, width, 1)}
+    </g>
+  );
+}
+
 /**
  * Z5_VECTOR renderer: single board-wide SVG (`0 0 800 800`) presenting straight, curved
  * (including compositor-auto-separated opposing arcs), elbow, and multi-leg `via[]` rays
@@ -198,8 +243,19 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
   orientation,
   edges,
   userArrows = [],
+  draftUserArrow = null,
 }: VectorSvgLayerProps) {
-  if (edges.length === 0 && userArrows.length === 0) return null;
+  if (edges.length === 0 && userArrows.length === 0 && !draftUserArrow) return null;
+
+  const draftColor = draftUserArrow?.color ?? '#f59e0b';
+  const draftMatchesExactCommitted = draftUserArrow
+    ? userArrows.some(
+        (a) =>
+          a.from === draftUserArrow.from &&
+          a.to === draftUserArrow.to &&
+          (a.color ?? '#f59e0b') === draftColor,
+      )
+    : false;
 
   return (
     <svg
@@ -467,33 +523,32 @@ export const VectorSvgLayer = memo(function VectorSvgLayer({
         );
       })}
 
-      {/* User right-click drawn board arrows */}
+      {/* User right-click drawn board arrows (dimmed if currently hovered for toggle-off) */}
       {userArrows.map((arrow) => {
-        const startPt = squareToBoardCenter(arrow.from, orientation, 800);
-        const endPt = squareToBoardCenter(arrow.to, orientation, 800);
-        if (!startPt || !endPt) return null;
-        const vec = unitVec(startPt, endPt);
-        if (vec.dist < 1) return null;
-        const color = arrow.color ?? '#f59e0b';
-        const pStart: Pt = { x: startPt.x + vec.ux * 18, y: startPt.y + vec.uy * 18 };
-        const tipPt: Pt = { x: endPt.x - vec.ux * 14, y: endPt.y - vec.uy * 14 };
-        const pEnd: Pt = { x: tipPt.x - vec.ux * 22, y: tipPt.y - vec.uy * 22 };
-        return (
-          <g key={`user-arrow:${arrow.from}:${arrow.to}`}>
-            <line
-              x1={pStart.x}
-              y1={pStart.y}
-              x2={pEnd.x}
-              y2={pEnd.y}
-              stroke={color}
-              strokeWidth={13}
-              strokeOpacity={0.78}
-              strokeLinecap="round"
-            />
-            {renderEndCap(tipPt, vec.ux, vec.uy, 'arrow', color, 13, 0.85)}
-          </g>
+        const isBeingToggledOff =
+          draftUserArrow !== null &&
+          draftUserArrow.from === arrow.from &&
+          draftUserArrow.to === arrow.to &&
+          (arrow.color ?? '#f59e0b') === draftColor;
+        return renderUserBoardArrow(
+          arrow,
+          orientation,
+          `user-arrow:${arrow.from}:${arrow.to}`,
+          isBeingToggledOff ? 0.35 : 0.82,
+          false,
         );
       })}
+
+      {/* Live in-progress user arrow preview during right-click drag */}
+      {draftUserArrow &&
+        !draftMatchesExactCommitted &&
+        renderUserBoardArrow(
+          draftUserArrow,
+          orientation,
+          `user-arrow-preview:${draftUserArrow.from}:${draftUserArrow.to}`,
+          0.58,
+          true,
+        )}
     </svg>
   );
 });

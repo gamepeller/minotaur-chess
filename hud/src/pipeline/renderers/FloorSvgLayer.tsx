@@ -36,54 +36,55 @@ function renderRadialMark(
 ) {
   return (
     <g transform={`translate(${cx - 50}, ${cy - 50})`}>
-      {RADIAL_ANGLES.map((angle) => (
-        <path
-          key={`arc-${angle}`}
-          d="M 19 8 A 42 42 0 0 1 81 8"
-          fill="none"
-          stroke={arcColor}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-          strokeOpacity={0.85}
-          transform={`rotate(${angle} 50 50)`}
-        />
-      ))}
+      {/* Four rounded corner arcs strictly within [11.5..88.5], keeping corners clear for badges */}
+      <g fill="none" stroke={arcColor} strokeWidth={1.6} strokeOpacity={0.5} strokeLinecap="round">
+        <path d="M 11.5 25 A 13.5 13.5 0 0 1 25 11.5" />
+        <path d="M 75 11.5 A 13.5 13.5 0 0 1 88.5 25" />
+        <path d="M 88.5 75 A 13.5 13.5 0 0 1 75 88.5" />
+        <path d="M 25 88.5 A 13.5 13.5 0 0 1 11.5 75" />
+      </g>
+
+      {/* Four cardinal geometric marks along N/E/S/W mid-edges strictly within [6.5..93.5] */}
       {RADIAL_ANGLES.map((angle) => {
+        const transform = angle === 0 ? undefined : `rotate(${angle} 50 50)`;
         if (glyph === 'chevron') {
           return (
             <path
               key={`glyph-${angle}`}
-              d="M 41 18 L 50 7 L 59 18 L 54 18 L 50 12.5 L 46 18 Z"
+              d="M 42.5 16.5 L 50 8.5 L 57.5 16.5 L 53.7 16.5 L 50 12.5 L 46.3 16.5 Z"
               fill={fillColor}
               stroke={strokeColor}
-              strokeWidth={1.4}
+              strokeOpacity={0.85}
+              strokeWidth={1.25}
               strokeLinejoin="round"
-              transform={`rotate(${angle} 50 50)`}
+              transform={transform}
             />
           );
         }
         if (glyph === 'bolt') {
           return (
-            <path
+            <polygon
               key={`glyph-${angle}`}
-              d="M 52 5 L 44 15 L 50 15 L 47.5 23 L 56.5 12.5 L 50.5 12.5 Z"
+              points="51.8,6.5 45.2,13.2 49.4,13.2 48.2,18.5 54.8,11.8 50.6,11.8"
               fill={fillColor}
               stroke={strokeColor}
-              strokeWidth={1.2}
+              strokeOpacity={0.88}
+              strokeWidth={1.25}
               strokeLinejoin="round"
-              transform={`rotate(${angle} 50 50)`}
+              transform={transform}
             />
           );
         }
         return (
           <path
             key={`glyph-${angle}`}
-            d="M 50 6 L 56 14 L 50 22 L 44 14 Z"
+            d="M 50 7.5 L 54.5 12.5 L 50 17.5 L 45.5 12.5 Z"
             fill={fillColor}
             stroke={strokeColor}
-            strokeWidth={1.2}
+            strokeOpacity={0.85}
+            strokeWidth={1.25}
             strokeLinejoin="round"
-            transform={`rotate(${angle} 50 50)`}
+            transform={transform}
           />
         );
       })}
@@ -177,7 +178,8 @@ export const FloorSvgLayer = memo(function FloorSvgLayer({
           }
 
           case 'frame': {
-            const inset = Math.min(36, sprite.resolvedInset);
+            const minInset = (sprite.strokeWidth + (sprite.backingColor ? 2 : 0)) / 2;
+            const inset = Math.min(36, Math.max(minInset, sprite.resolvedInset));
             const size = Math.max(12, 100 - inset * 2);
             const rx = Math.max(1, sprite.radius - Math.max(0, inset - sprite.inset) * 0.25);
             return (

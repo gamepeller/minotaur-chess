@@ -14,6 +14,7 @@ import type {
   NumberOrParam,
   ParamRef,
   ParamSchema,
+  PassFrequency,
   PassSpec,
   RasterFieldMaterial,
   RasterFieldPassSpec,
@@ -438,6 +439,7 @@ export function technique(spec: {
   defaultEnabled?: boolean;
   showInLegend?: boolean;
   when?: WhenExpr;
+  frequency?: PassFrequency;
   params?: readonly ParamSchema[];
   passes: readonly PassSpec[];
   swatchProbe?: SwatchProbeSpec;
@@ -451,6 +453,7 @@ export function technique(spec: {
     defaultEnabled: spec.defaultEnabled ?? true,
     showInLegend: spec.showInLegend ?? true,
     when: spec.when,
+    frequency: spec.frequency,
     params: spec.params ?? [],
     passes: spec.passes,
     swatchProbe: spec.swatchProbe,

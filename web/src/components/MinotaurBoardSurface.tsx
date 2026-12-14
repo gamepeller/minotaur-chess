@@ -77,6 +77,7 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
   }
   const versionsRef = useRef({
     positionKey: staticBuffers,
+    highlightMaskKey: null as Float32Array | null,
     hoverKey: '',
     dragKey: '',
     position: 1,
@@ -93,9 +94,10 @@ export const MinotaurBoardSurface = memo(function MinotaurBoardSurface({
       v.positionKey = staticBuffers;
       v.position += 1;
     }
-    const nextHoverKey = `${hoveredSquare ?? ''}|${selectedSquare ?? ''}|${hoveredMaiaMove?.uci ?? ''}|${showEngineHints ? '1' : '0'}|${highlightMask ? 'H' : ''}`;
-    if (v.hoverKey !== nextHoverKey) {
+    const nextHoverKey = `${hoveredSquare ?? ''}|${selectedSquare ?? ''}|${hoveredMaiaMove?.uci ?? ''}|${hoveredMaiaMove ? hoveredMaiaMove.probability.toFixed(4) : ''}|${showEngineHints ? '1' : '0'}`;
+    if (v.hoverKey !== nextHoverKey || v.highlightMaskKey !== highlightMask) {
       v.hoverKey = nextHoverKey;
+      v.highlightMaskKey = highlightMask;
       v.hover += 1;
     }
     const nextDragKey = `${dragFrom ?? ''}|${dragFrom ? (hoveredSquare ?? '') : ''}|${dragPreview?.uci ?? ''}|${dragPreview?.legal ? '1' : '0'}`;

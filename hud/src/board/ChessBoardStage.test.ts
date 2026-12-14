@@ -1,4 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { CompositedFloorSprite } from '../pipeline/ir';
+import { FloorSvgLayer } from '../pipeline/renderers/FloorSvgLayer';
+import { VectorSvgLayer } from '../pipeline/renderers/VectorSvgLayer';
+import { DEFAULT_BOARD_COLORS } from './boardColors';
 import {
   ALL_SQUARES,
   clientPointToSquare,
@@ -10,6 +16,7 @@ import {
   squareToVisualGrid,
   visualGridToSquare,
 } from './boardGeometry';
+import { ChessBoardStage } from './ChessBoardStage';
 import { ALL_PIECE_CODES, parseFenPlacement } from './fenPlacement';
 import { getPieceDataUri, getPieceSvgMarkup, PIECE_SET_LIST } from './pieceSets';
 
@@ -92,5 +99,84 @@ describe('hud native board geometry, FEN field-0 parser & permissive piece sets'
         expect(uri.startsWith('data:image/svg+xml;utf8,')).toBe(true);
       }
     }
+  });
+
+  it('never applies board-relative percentage padding to 12.5% piece wrappers and fills pieces near 100% of square', () => {
+    const html = renderToStaticMarkup(
+      createElement(ChessBoardStage, {
+        position: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        orientation: 'white',
+        boardColors: DEFAULT_BOARD_COLORS,
+      }),
+    );
+    // Percentage padding (`p-[...%]`) on a 12.5% child scales against the full board width and shrinks pieces!
+    expect(html).not.toMatch(/data-piece-square="[^"]+"[^>]*class="[^"]*p-\[\d/);
+    expect(html).toContain('h-[98%] w-[98%]');
+  });
+
+  it('keeps radial boost/strike floor marks strictly bounded inside their 100x100 square cell', () => {
+    for (const glyph of ['chevron', 'bolt', 'diamond'] as const) {
+      const sprite: CompositedFloorSprite = {
+        id: `test:${glyph}`,
+        passId: 'radial.test',
+        priority: 40,
+        cellIndex: squareToIndex('d4'),
+        shape: 'radial',
+        inset: 0,
+        resolvedInset: 0,
+        radius: 0,
+        strokeWidth: 2,
+        linecap: 'round',
+        backingOpacity: 0,
+        opacity: 1,
+        cornerLength: 0,
+        glowSpread: 0,
+        glyph,
+        stroke: '#34d399',
+        fill: '#34d399',
+        glyphStroke: '#064e3b',
+        animation: 'none',
+      };
+      const svg = renderToStaticMarkup(
+        createElement(FloorSvgLayer, { orientation: 'white', sprites: [sprite] }),
+      );
+      // Extract all path/polygon coordinates inside the local 100x100 square <g>
+      const dMatches = [...svg.matchAll(/(?:d|points)="([^"]+)"/g)].map((m) => m[1]);
+      expect(dMatches.length).toBeGreaterThanOrEqual(8);
+      for (const expr of dMatches) {
+        // Strip SVG arc flags (`A rx ry rot large sweep x y`) and verify every coordinate stays in [5..95]
+        const tokens = expr.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+        for (const n of tokens) {
+          // Allow 0/1 arc sweep flags, otherwise every coordinate/radius must be strictly within [5..95]
+          if (n === 0 || n === 1) continue;
+          expect(n).toBeGreaterThanOrEqual(5);
+          expect(n).toBeLessThanOrEqual(95);
+        }
+      }
+    }
+  });
+
+  it('renders live draftUserArrow previews and dims matching committed arrows when toggling off', () => {
+    const previewHtml = renderToStaticMarkup(
+      createElement(VectorSvgLayer, {
+        orientation: 'white',
+        edges: [],
+        userArrows: [],
+        draftUserArrow: { from: 'e2', to: 'e4', color: '#f59e0b', preview: true },
+      }),
+    );
+    expect(previewHtml).toContain('data-user-arrow-preview="e2-e4"');
+
+    const toggleOffHtml = renderToStaticMarkup(
+      createElement(VectorSvgLayer, {
+        orientation: 'white',
+        edges: [],
+        userArrows: [{ from: 'e2', to: 'e4', color: '#f59e0b' }],
+        draftUserArrow: { from: 'e2', to: 'e4', color: '#f59e0b', preview: true },
+      }),
+    );
+    expect(toggleOffHtml).toContain('data-user-arrow="e2-e4"');
+    expect(toggleOffHtml).toContain('opacity="0.35"');
+    expect(toggleOffHtml).not.toContain('data-user-arrow-preview');
   });
 });

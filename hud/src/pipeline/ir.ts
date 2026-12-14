@@ -489,12 +489,16 @@ export interface EdgePathMaterial {
   readonly animation?: AnimationKind;
 }
 
+export type PassFrequency = 'position' | 'hover' | 'drag' | 'frame';
+
 interface PassSpecBase {
   readonly id: string;
   readonly label?: string;
   readonly when?: WhenExpr;
   readonly zPass: ZPass;
   readonly priority?: number;
+  /** Optional explicit cache invalidation frequency override (auto-inferred from inputs when omitted). */
+  readonly frequency?: PassFrequency;
 }
 
 export interface RasterFieldPassSpec extends PassSpecBase {
@@ -566,6 +570,7 @@ export interface TechniqueSpec {
   readonly defaultEnabled: boolean;
   readonly showInLegend?: boolean;
   readonly when?: WhenExpr;
+  readonly frequency?: PassFrequency;
   readonly params: readonly ParamSchema[];
   readonly passes: readonly PassSpec[];
   readonly swatchProbe?: SwatchProbeSpec;

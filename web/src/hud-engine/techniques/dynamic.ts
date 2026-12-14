@@ -330,13 +330,14 @@ export const DYNAMIC_TECHNIQUES: readonly TechniqueSpec[] = [
     detail: 'Maia-2',
     defaultEnabled: true,
     showInLegend: false,
-    when: when.flag('maia.hasHover'),
+    frequency: 'hover',
+    when: when.flag('hover.maiaActive'),
     params: [],
     passes: [
       pass.edgePath({
         id: 'maia.hoverMove',
         label: 'Maia-2 Candidate Move',
-        edgeBuffer: 'maia.moves',
+        edgeBuffer: 'hover.maiaMoves',
         material: {
           routing: 'straight',
           stroke: MINOTAUR_THEME.maiaSky,
@@ -349,8 +350,8 @@ export const DYNAMIC_TECHNIQUES: readonly TechniqueSpec[] = [
       }),
     ],
     swatchProbe: {
-      edges: { 'maia.moves': [{ from: 'd4', to: 'e5', label: '42%' }] },
-      flags: { 'maia.hasHover': true },
+      edges: { 'hover.maiaMoves': [{ from: 'd4', to: 'e5', label: '42.0%' }] },
+      flags: { 'hover.maiaActive': true },
     },
   }),
 
@@ -363,7 +364,8 @@ export const DYNAMIC_TECHNIQUES: readonly TechniqueSpec[] = [
     detail: 'Spotlight',
     defaultEnabled: true,
     showInLegend: false,
-    when: when.flag('highlight.active'),
+    frequency: 'hover',
+    when: when.flag('external.highlightActive'),
     params: [],
     passes: [
       pass.floorSprite({
@@ -383,7 +385,7 @@ export const DYNAMIC_TECHNIQUES: readonly TechniqueSpec[] = [
     ],
     swatchProbe: {
       cellValues: { 'external.highlight': { d4: 1, e5: 1 } },
-      flags: { 'highlight.active': true },
+      flags: { 'external.highlightActive': true },
     },
   }),
 ];

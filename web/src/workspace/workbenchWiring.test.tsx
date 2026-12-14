@@ -216,4 +216,161 @@ describe('workbench DOM mount & cross-panel wiring', () => {
     expect(anchor.style.top).toBe('390px');
     expect(slider.getAttribute('aria-valuenow')).toBe('640');
   });
+
+  it('renders a live user-drawn arrow preview during right-click drag and commits/toggles on release', () => {
+    const store = createWorkbenchStore({ persist: false });
+    store.getState().setTelemetry(startposTelemetry);
+
+    const { container } = render(
+      <WorkbenchStoreProvider store={store}>
+        <OverlayDragProvider>
+          <SovereignBoardLayer />
+        </OverlayDragProvider>
+      </WorkbenchStoreProvider>,
+    );
+
+    const stage = container.querySelector('[data-hud-board-stage="true"]') as HTMLElement;
+    expect(stage).toBeTruthy();
+
+    // Stub a clean 800x800 bounding rect (100px per square)
+    stage.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 800,
+        bottom: 800,
+        width: 800,
+        height: 800,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    // White orientation: e2 = col 4, row 6 -> (450, 650); e4 = col 4, row 4 -> (450, 450); e5 = (450, 350)
+    fireEvent.pointerDown(stage, { pointerId: 7, button: 2, clientX: 450, clientY: 650 });
+    expect(container.querySelector('[data-user-arrow-preview]')).toBeNull();
+
+    // Dragging to e4 shows live preview immediately BEFORE release
+    fireEvent.pointerMove(stage, { pointerId: 7, clientX: 450, clientY: 450 });
+    expect(container.querySelector('[data-user-arrow-preview="e2-e4"]')).toBeTruthy();
+    expect(container.querySelector('[data-user-arrow="e2-e4"]')).toBeNull();
+
+    // Moving further to e5 updates the live preview to e2-e5
+    fireEvent.pointerMove(stage, { pointerId: 7, clientX: 450, clientY: 350 });
+    expect(container.querySelector('[data-user-arrow-preview="e2-e5"]')).toBeTruthy();
+    expect(container.querySelector('[data-user-arrow-preview="e2-e4"]')).toBeNull();
+
+    // Releasing on e5 clears preview and commits the arrow
+    fireEvent.pointerUp(stage, { pointerId: 7, button: 2, clientX: 450, clientY: 350 });
+    expect(container.querySelector('[data-user-arrow-preview]')).toBeNull();
+    expect(container.querySelector('[data-user-arrow="e2-e5"]')).toBeTruthy();
+  });
+
+  it('cancels an active piece drag immediately on chorded right-click without making a move', () => {
+    const store = createWorkbenchStore({ persist: false });
+    store.getState().setTelemetry(startposTelemetry);
+    const initialFen = store.getState().game.fen;
+
+    const { container } = render(
+      <WorkbenchStoreProvider store={store}>
+        <OverlayDragProvider>
+          <SovereignBoardLayer />
+        </OverlayDragProvider>
+      </WorkbenchStoreProvider>,
+    );
+
+    const stage = container.querySelector('[data-hud-board-stage="true"]') as HTMLElement;
+    stage.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 800,
+        bottom: 800,
+        width: 800,
+        height: 800,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    // Pick up White e2 pawn (col 4, row 6 -> 450, 650) and drag toward e4 (450, 450)
+    fireEvent.pointerDown(stage, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      clientX: 450,
+      clientY: 650,
+    });
+    fireEvent.pointerMove(stage, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      clientX: 450,
+      clientY: 450,
+    });
+    expect(store.getState().interaction.mode.kind).toBe('dragging');
+
+    // W3C chorded right-click while holding left button (buttons: 1 | 2 = 3, button: 2)
+    fireEvent.pointerMove(stage, {
+      pointerId: 1,
+      button: 2,
+      buttons: 3,
+      clientX: 450,
+      clientY: 450,
+    });
+    expect(store.getState().interaction.mode.kind).not.toBe('dragging');
+
+    // Releasing left mouse button on e4 must NOT play e2-e4
+    fireEvent.pointerUp(stage, { pointerId: 1, button: 0, buttons: 0, clientX: 450, clientY: 450 });
+    expect(store.getState().game.fen).toBe(initialFen);
+    expect(container.querySelector('[data-user-arrow]')).toBeNull();
+  });
+
+  it('updates Maia hover arrow move and exact decimal percentage live without stale pass caching', () => {
+    const store = createWorkbenchStore({ persist: false });
+    store.getState().setTelemetry(startposTelemetry);
+
+    const { container } = render(
+      <WorkbenchStoreProvider store={store}>
+        <OverlayDragProvider>
+          <SovereignBoardLayer />
+        </OverlayDragProvider>
+      </WorkbenchStoreProvider>,
+    );
+
+    // Hover Maia move #1: e2e4 (42.7%)
+    act(() => {
+      store.getState().dispatchInteraction({
+        type: 'MAIA_HOVER',
+        move: { uci: 'e2e4', san: 'e4', from: 'e2', to: 'e4', probability: 0.427 },
+      });
+    });
+    expect(container.textContent).toContain('42.7%');
+
+    // Switch directly to Maia move #2 on the same position: d2d4 (28.1%)
+    act(() => {
+      store.getState().dispatchInteraction({
+        type: 'MAIA_HOVER',
+        move: { uci: 'd2d4', san: 'd4', from: 'd2', to: 'd4', probability: 0.281 },
+      });
+    });
+    expect(container.textContent).toContain('28.1%');
+    expect(container.textContent).not.toContain('42.7%');
+
+    // Same move with updated Elo probability (51.4%) must also invalidate cleanly
+    act(() => {
+      store.getState().dispatchInteraction({
+        type: 'MAIA_HOVER',
+        move: { uci: 'd2d4', san: 'd4', from: 'd2', to: 'd4', probability: 0.514 },
+      });
+    });
+    expect(container.textContent).toContain('51.4%');
+    expect(container.textContent).not.toContain('28.1%');
+
+    // Clearing Maia hover removes the arrow cleanly
+    act(() => {
+      store.getState().dispatchInteraction({ type: 'MAIA_HOVER', move: null });
+    });
+    expect(container.textContent).not.toContain('51.4%');
+  });
 });

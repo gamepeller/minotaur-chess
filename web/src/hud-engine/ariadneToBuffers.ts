@@ -548,7 +548,7 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
             from: hoveredMaiaMove.from,
             to: hoveredMaiaMove.to,
             weight: hoveredMaiaMove.probability,
-            label: `${Math.round(hoveredMaiaMove.probability * 100)}%`,
+            label: `${(hoveredMaiaMove.probability * 100).toFixed(1)}%`,
           },
         ]
       : [];
@@ -578,8 +578,8 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
         'hover.isPassedPawn': Boolean(hoveredPasser),
         'hover.enemyKingInSquare': Boolean(hoveredPasser?.ruleOfSquare.enemyKingInSquare),
         'drag.destSeeNeg': Boolean(dragLegal && dragPreview && dragPreview.dest_see_cp < 0),
-        'maia.hasHover': maiaMoves.length > 0,
-        'highlight.active': Boolean(highlightMask),
+        'hover.maiaActive': maiaMoves.length > 0,
+        'external.highlightActive': Boolean(highlightMask),
       },
       strings: {
         'hover.piece.type': hoverPiece?.type ?? null,
@@ -605,7 +605,7 @@ export function ariadneToBuffers(params: BindSceneFrameParams): SceneMemory {
       'drag.newAttacks': dragNewAttacks,
       'drag.newDefenses': dragNewDefenses,
       'drag.uncoveredLines': dragUncoveredLines,
-      'maia.moves': maiaMoves,
+      'hover.maiaMoves': maiaMoves,
     },
     entities: staticBuffers?.entities ?? { 'board.pieces': [] },
     versions,
